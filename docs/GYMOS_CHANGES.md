@@ -14,3 +14,9 @@ GymOS is derived from **Fitness360 (`gymkhana-fitness-360/gymkhana`)** under the
 - **CI/CD & Documentation:**
   - Disabled automatic production deploys in `.github/workflows/deploy-production.yml` (`workflow_dispatch` manual gate only).
   - Added `docs/DATABASE_AND_STORAGE.md` and `DEVELOPMENT_STATUS.md`.
+
+## Phase 2, Phase A & Phase B Changes
+
+- **Schema & Migrations:** Added `20261126000100_gymos_tenancy_trials_rbac`, `20261126000200_gymos_saas_billing_support`, and `20261126000300_gymos_security_recovery_notifications` plus `prisma/seed-gymos.ts`, `scripts/validate-phase2-postgres.ts`, `scripts/verify-legacy-data-preservation.mjs`, and `src/lib/saas/verify-upi-payment.ts` (validated end-to-end against PostgreSQL 16 in CI run `45753237573`).
+- **Duration Rule Fix:** Fixed `getMembershipDuration` in `src/domains/kernel/business-rules.ts` to parse explicit `"N days"` before matching `"HALF"`/`"YEAR"`/`"QUARTER"` so `"30 days"` resolves to `30` (not `90`) and `"Half-Yearly"` resolves to `180` (not `365`).
+- **CI & Validation Fixes:** Pinned `ubuntu-24.04` with `postgresql-client-16` in `.github/workflows/ci.yml`, fixed pre-Phase-2 baselining and `pg_restore --list` `SIGPIPE` handling in `scripts/run-phase2-local-pg.{sh,ps1}`, added demo gym seeding to `payment-integration`, and aligned stale payment integration and Playwright E2E assertions with current `PAYMENT_RULES` and `GymOS` branding.
