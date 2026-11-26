@@ -6,6 +6,7 @@ import {
   ACCOUNT_HEADER_NAME,
 } from "@/lib/account-constants";
 import { DEFAULT_DEMO_ACCOUNT_ID } from "@/lib/gym-constants";
+import { isPublicDemoEnabled } from "@/lib/security/feature-gates";
 
 export type AccountOption = {
   id: string;
@@ -25,18 +26,24 @@ export function readRequestedAccountIdFromRequest(request: NextRequest): string 
  * Accounts the user may access (franchise / agency multi-org).
  */
 export async function listAccountsForUser(userId: string): Promise<AccountOption[]> {
-  const memberships = await prisma.accountMembership.findMany({
-    where: { userId, isActive: true },
+  const allMemberships = await prisma.accountMembership.findMany({
+    where: { userId },
     include: { Account: { select: { id: true, name: true } } },
     orderBy: { Account: { name: "asc" } },
   });
 
-  if (memberships.length > 0) {
-    return memberships.map((m) => ({
+  const activeMemberships = allMemberships.filter((m) => m.isActive);
+  if (activeMemberships.length > 0) {
+    return activeMemberships.map((m) => ({
       id: m.Account.id,
       name: m.Account.name,
       role: m.role,
     }));
+  }
+
+  // If explicit memberships exist and all are disabled, do not fall back to legacy user.accountId
+  if (allMemberships.length > 0) {
+    return [];
   }
 
   const user = await prisma.user.findUnique({
@@ -53,7 +60,7 @@ export async function listAccountsForUser(userId: string): Promise<AccountOption
     }
   }
 
-  if (process.env.NODE_ENV !== "production") {
+  if (isPublicDemoEnabled()) {
     const demo = await prisma.account.findUnique({
       where: { id: DEFAULT_DEMO_ACCOUNT_ID },
       select: { id: true, name: true },
@@ -79,12 +86,19 @@ export async function resolveAccountIdForUser(
 export async function getAccountMemberRole(
   userId: string,
   accountId: string,
+  gymId?: string | null,
 ): Promise<AccountMemberRole | null> {
   const membership = await prisma.accountMembership.findUnique({
     where: { userId_accountId: { userId, accountId } },
-    select: { role: true, isActive: true },
+    select: { role: true, gymId: true, isActive: true },
   });
-  if (membership?.isActive) return membership.role;
+  if (membership) {
+    if (!membership.isActive) return null;
+    if (membership.gymId !== null && gymId && membership.gymId !== gymId) {
+      return null;
+    }
+    return membership.role;
+  }
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
@@ -94,6 +108,18 @@ export async function getAccountMemberRole(
     return user.role === "ADMIN" ? "ADMIN" : "STAFF";
   }
   return null;
+}
+
+export async function getEffectiveRoleForGym(
+  userId: string,
+  gymId: string,
+): Promise<AccountMemberRole | null> {
+  const gym = await prisma.gym.findUnique({
+    where: { id: gymId },
+    select: { accountId: true },
+  });
+  if (!gym) return null;
+  return getAccountMemberRole(userId, gym.accountId, gymId);
 }
 
 export async function userCanAccessAccount(

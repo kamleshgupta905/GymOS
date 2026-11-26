@@ -1,10 +1,9 @@
-import { NextRequest } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
 import { cachedJson } from '@/lib/api-cache';
-import { auth } from '@/lib/auth';
 import { withRateLimit } from '@/lib/middleware/rate-limit';
 import { createLogger } from "@/lib/logger";
 import { ApiErrors, successResponse } from "@/lib/api-response";
-import { requirePermission, PermissionError } from "@/lib/permissions";
+import { requireAuthorizedGymContext } from "@/lib/rbac/route-guard";
 import { recordAttendanceHandler } from "@/domains/attendance/handlers/record-attendance";
 import { listAttendanceHandler } from "@/domains/attendance/handlers/list-attendance";
 import { getAttendanceService } from "@/domains/attendance/adapters";
@@ -17,19 +16,10 @@ export async function GET(request: NextRequest) {
   if (rl) return rl;
 
   try {
-    const session = await auth();
-    if (!session?.user) {
-      return ApiErrors.unauthorized();
-    }
-
-    try {
-      requirePermission(session, "canViewMembers");
-    } catch (error) {
-      if (error instanceof PermissionError) {
-        return ApiErrors.forbidden();
-      }
-      throw error;
-    }
+    const authCtx = await requireAuthorizedGymContext(request, {
+      permission: "canViewMembers",
+    });
+    if (authCtx instanceof NextResponse) return authCtx;
 
     const response = await listAttendanceHandler(request, getAttendanceService());
     if (!response.ok) {
@@ -48,19 +38,10 @@ export async function POST(request: NextRequest) {
   if (rl) return rl;
 
   try {
-    const session = await auth();
-    if (!session?.user) {
-      return ApiErrors.unauthorized();
-    }
-
-    try {
-      requirePermission(session, "canEditMembers");
-    } catch (error) {
-      if (error instanceof PermissionError) {
-        return ApiErrors.forbidden();
-      }
-      throw error;
-    }
+    const authCtx = await requireAuthorizedGymContext(request, {
+      permission: "canEditMembers",
+    });
+    if (authCtx instanceof NextResponse) return authCtx;
 
     const response = await recordAttendanceHandler(request, getAttendanceService());
     if (!response.ok) {

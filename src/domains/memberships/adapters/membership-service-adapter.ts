@@ -27,13 +27,13 @@ function toMembershipDTO(m: Membership): MembershipDTO {
 }
 
 export class MembershipServiceAdapter implements IMembershipService {
-  async getCurrentMembership(memberId: string): Promise<MembershipDTO | null> {
-    const row = await getCurrentMembership(memberId);
+  async getCurrentMembership(memberId: string, gymId: string): Promise<MembershipDTO | null> {
+    const row = await getCurrentMembership(memberId, gymId);
     return row ? toMembershipDTO(row) : null;
   }
 
-  hasActiveMembership(memberId: string): Promise<boolean> {
-    return hasActiveMembership(memberId);
+  hasActiveMembership(memberId: string, gymId: string): Promise<boolean> {
+    return hasActiveMembership(memberId, gymId);
   }
 
   async createOrExtendMembership(
@@ -60,7 +60,7 @@ export class MembershipServiceAdapter implements IMembershipService {
     return libCalculateMembershipEndDate(startDate, durationDays);
   }
 
-  shouldExtendMembership(memberId: string) {
-    return shouldExtendMembership(memberId);
+  shouldExtendMembership(memberId: string, gymId: string) {
+    return shouldExtendMembership(memberId, gymId);
   }
 }

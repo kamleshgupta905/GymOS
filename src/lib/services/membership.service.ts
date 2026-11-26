@@ -64,15 +64,16 @@ export async function createOrExtendMembership(
   const { memberId, gymId, planId, amount, paymentDate, duration, userId, sourcePaymentId } = input;
 
   const run = async (db: DbClient): Promise<MembershipResult> => {
-    const memberRow = await db.member.findUnique({
-      where: { id: memberId },
+    if (!gymId) {
+      throw new Error("gymId is required for membership");
+    }
+
+    const memberRow = await db.member.findFirst({
+      where: { id: memberId, gymId },
       select: { gymId: true },
     });
     if (!memberRow) {
       throw new Error("Member not found for membership");
-    }
-    if (memberRow.gymId !== gymId) {
-      throw new Error("Gym mismatch for membership");
     }
 
     // Fetch plan and current membership in parallel for better performance
@@ -95,7 +96,7 @@ export async function createOrExtendMembership(
         return p;
       }),
       db.membership.findFirst({
-        where: { memberId },
+        where: { memberId, gymId },
         orderBy: { endDate: "desc" },
       }),
     ]);
@@ -124,8 +125,8 @@ export async function createOrExtendMembership(
       wasExtended = true;
       previousEndDate = toDateOnlyIST(currentMembership.endDate);
 
-      await db.membership.update({
-        where: { id: currentMembership.id },
+      await db.membership.updateMany({
+        where: { id: currentMembership.id, gymId },
         data: { lifecycleStatus: "RENEWED" },
       });
     } else {
@@ -154,14 +155,14 @@ export async function createOrExtendMembership(
     });
 
     // Update member and get previous status in one query
-    const previousMember = await db.member.findUnique({
-      where: { id: memberId },
+    const previousMember = await db.member.findFirst({
+      where: { id: memberId, gymId },
       select: { status: true },
     });
     const previousStatus = previousMember?.status;
 
-    await db.member.update({
-      where: { id: memberId },
+    await db.member.updateMany({
+      where: { id: memberId, gymId },
       data: {
         nextRenewalDate,
         lastPaymentDate: paymentDateOnly,
@@ -222,11 +223,15 @@ export async function createOrExtendMembership(
 /**
  * Check if member has active membership
  */
-export async function hasActiveMembership(memberId: string): Promise<boolean> {
+export async function hasActiveMembership(memberId: string, gymId: string): Promise<boolean> {
+  if (!gymId) {
+    throw new Error("gymId is required to check active membership");
+  }
   const today = todayIST();
   const membership = await prisma.membership.findFirst({
     where: {
       memberId,
+      gymId,
       endDate: { gte: today },
     },
   });
@@ -236,9 +241,12 @@ export async function hasActiveMembership(memberId: string): Promise<boolean> {
 /**
  * Get member's current/latest membership
  */
-export async function getCurrentMembership(memberId: string) {
+export async function getCurrentMembership(memberId: string, gymId: string) {
+  if (!gymId) {
+    throw new Error("gymId is required to fetch current membership");
+  }
   return prisma.membership.findFirst({
-    where: { memberId },
+    where: { memberId, gymId },
     orderBy: { endDate: "desc" },
     include: { Plan: true },
   });
@@ -249,7 +257,7 @@ export async function getCurrentMembership(memberId: string) {
  * Uses business rules for consistent calculation
  * 
  * Formula: endDate = startDate + (duration - 1)
- * Example: Start March 15 + 30 days = End April 13 (March 15-April 13 = 30 days)
+ * Example: Start March 15 with 30 days = End April 13 (March 15-April 13 = 30 days)
  * 
  * endDate is INCLUSIVE (last day of membership)
  */
@@ -264,10 +272,14 @@ export function calculateMembershipEndDate(
  * Determine if a membership should be extended or created new
  */
 export async function shouldExtendMembership(
-  memberId: string
+  memberId: string,
+  gymId: string
 ): Promise<{ shouldExtend: boolean; currentEndDate?: Date }> {
+  if (!gymId) {
+    throw new Error("gymId is required to check membership extension");
+  }
   const today = todayIST();
-  const current = await getCurrentMembership(memberId);
+  const current = await getCurrentMembership(memberId, gymId);
   
   if (!current) {
     return { shouldExtend: false };

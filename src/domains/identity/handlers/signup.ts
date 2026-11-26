@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { ApiErrors } from "@/lib/api-handler";
 import { parseJsonBody } from "@/lib/security/parse-json-body";
+import { isPublicSignupEnabled } from "@/lib/security/feature-gates";
 import {
   normalizeAuthEmail,
   provisionOwnerAccount,
@@ -15,10 +16,7 @@ const signupSchema = z.object({
 });
 
 export async function signupHandler(request: NextRequest) {
-  if (
-    process.env.NODE_ENV === "production" &&
-    process.env.ENABLE_PUBLIC_SIGNUP !== "true"
-  ) {
+  if (!isPublicSignupEnabled()) {
     return ApiErrors.forbidden("Public signup is disabled until security verification is complete");
   }
 

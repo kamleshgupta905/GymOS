@@ -199,25 +199,31 @@ export async function logMemberModification(log: MemberAuditLog): Promise<void> 
 /**
  * Get member ID for a new member. Uses admin-reserved ID if phone matches, else next sequential.
  */
-export async function getNextMemberId(phone?: string | null, gymId?: string): Promise<string> {
+export async function getNextMemberId(
+  phone: string | null | undefined,
+  gymId: string,
+): Promise<string> {
+  if (!gymId) {
+    throw new Error("gymId is required to generate member ID");
+  }
   if (phone) {
     const adminId = getAdminMemberIdForPhone(phone);
     if (adminId) return adminId;
   }
-  if (gymId) {
-    return generateNextMemberCode(gymId);
-  }
-  return getNextSequentialMemberId();
+  return generateNextMemberCode(gymId);
 }
 
 /**
- * Get the next sequential member ID (e.g. MEM-610, MEM-611).
- * Queries max from externalId matching MEM-\d+, adds 1.
+ * Get the next sequential member ID (e.g. MEM-610, MEM-611) for a specific gym.
+ * Queries max from id matching MEM-\d+ within that gym, adds 1.
  * Base: 610 if no existing member numbers (MEM-001 to MEM-609 are legacy members).
  */
-export async function getNextSequentialMemberId(): Promise<string> {
+export async function getNextSequentialMemberId(gymId: string): Promise<string> {
+  if (!gymId) {
+    throw new Error("gymId is required to generate sequential member ID");
+  }
   const members = await prisma.member.findMany({
-    where: { id: { startsWith: 'MEM-' } },
+    where: { gymId, id: { startsWith: 'MEM-' } },
     select: { id: true },
   });
   let maxNum = 609; // Base: MEM-001 to MEM-609 are legacy members
@@ -233,16 +239,19 @@ export async function getNextSequentialMemberId(): Promise<string> {
 }
 
 /**
- * Get protected member statistics
+ * Get protected member statistics scoped to a single gym
  */
-export async function getProtectedMemberStats() {
+export async function getProtectedMemberStats(gymId: string) {
+  if (!gymId) {
+    throw new Error("gymId is required to fetch protected member stats");
+  }
   const [total, protectedCount, latestProtected] = await Promise.all([
-    prisma.member.count(),
+    prisma.member.count({ where: { gymId } }),
     prisma.member.count({
-      where: { id: { startsWith: 'MEM-' } },
+      where: { gymId, id: { startsWith: 'MEM-' } },
     }),
     prisma.member.findFirst({
-      where: { id: { startsWith: 'MEM-' } },
+      where: { gymId, id: { startsWith: 'MEM-' } },
       orderBy: { id: 'desc' },
     }),
   ]);

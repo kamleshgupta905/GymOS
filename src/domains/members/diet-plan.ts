@@ -22,3 +22,20 @@ export async function assignDietPlan(
     },
   });
 }
+
+export async function getDietAssignmentInGym(gymId: string, id: string) {
+  return prisma.dietPlanAssignment.findFirst({
+    where: { id, gymId },
+    select: { id: true, gymId: true, memberId: true },
+  });
+}
+
+export async function markDietComplianceChecked(gymId: string, id: string) {
+  await prisma.dietPlanAssignment.updateMany({
+    where: { id, gymId },
+    data: { complianceCheckedAt: new Date() },
+  });
+  return prisma.dietPlanAssignment.findFirst({
+    where: { id, gymId },
+  });
+}

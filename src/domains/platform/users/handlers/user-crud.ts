@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { hash } from "bcryptjs";
-import { Role } from "@prisma/client";
+import { AccountMemberRole, Role } from "@prisma/client";
 import type { NextRequest } from "next/server";
 import type { Session } from "next-auth";
 import { prisma } from "@/lib/prisma";
 import { ApiErrors } from "@/lib/api-handler";
 import { createLogger } from "@/lib/logger";
+import { getAccountMemberRole } from "@/lib/account-scope";
+import { isAccountAdminRole } from "@/lib/rbac/account-roles";
 import {
   resolveAccountIdForRequest,
   userBelongsToAccount,
@@ -16,26 +18,36 @@ const logger = createLogger("platform-users");
 
 export const updateUserBodySchema = z
   .object({
-    contactNumber: z.string().optional(),
-    password: z.string().optional(),
-    name: z.string().optional(),
+    contactNumber: z.string().min(3).optional(),
+    password: z.string().min(8).max(128).optional(),
+    name: z.string().min(1).max(100).optional(),
     role: z.nativeEnum(Role).optional(),
+    accountRole: z.nativeEnum(AccountMemberRole).optional(),
     isActive: z.boolean().optional(),
   })
-  .passthrough();
+  .strict();
 
 async function requireAdminAccount(
   session: Session,
   request: NextRequest,
-): Promise<string | NextResponse> {
-  if (session.user?.role !== "ADMIN") {
+): Promise<{ accountId: string; actorRole: AccountMemberRole | null } | NextResponse> {
+  if (!session.user?.id) {
     return ApiErrors.unauthorized();
   }
   const accountId = await resolveAccountIdForRequest(session.user.id, request);
   if (!accountId) {
     return ApiErrors.badRequest("No account context available.");
   }
-  return accountId;
+  const actorRole = await getAccountMemberRole(session.user.id, accountId);
+  if (
+    !isAccountAdminRole({
+      accountMemberRole: actorRole,
+      userRole: session.user.role,
+    })
+  ) {
+    return ApiErrors.forbidden("Admin access required");
+  }
+  return { accountId, actorRole };
 }
 
 export async function getUserForAccount(
@@ -43,8 +55,9 @@ export async function getUserForAccount(
   request: NextRequest,
   userId: string,
 ) {
-  const accountId = await requireAdminAccount(session, request);
-  if (accountId instanceof NextResponse) return accountId;
+  const adminCtx = await requireAdminAccount(session, request);
+  if (adminCtx instanceof NextResponse) return adminCtx;
+  const { accountId } = adminCtx;
 
   if (!(await userBelongsToAccount(userId, accountId))) {
     return ApiErrors.notFound("User");
@@ -58,13 +71,19 @@ export async function getUserForAccount(
       name: true,
       role: true,
       isActive: true,
+      isSuperAdmin: true,
       createdAt: true,
       updatedAt: true,
     },
   });
 
   if (!user) return ApiErrors.notFound("User");
-  return NextResponse.json(user);
+  if (user.isSuperAdmin && !session.user.isSuperAdmin) {
+    return ApiErrors.notFound("User");
+  }
+  const { isSuperAdmin: _omit, ...safeUser } = user;
+  void _omit;
+  return NextResponse.json(safeUser);
 }
 
 export async function updateUserForAccount(
@@ -73,16 +92,28 @@ export async function updateUserForAccount(
   userId: string,
   body: z.infer<typeof updateUserBodySchema>,
 ) {
-  const accountId = await requireAdminAccount(session, request);
-  if (accountId instanceof NextResponse) return accountId;
+  const adminCtx = await requireAdminAccount(session, request);
+  if (adminCtx instanceof NextResponse) return adminCtx;
+  const { accountId, actorRole } = adminCtx;
 
   if (!(await userBelongsToAccount(userId, accountId))) {
     return ApiErrors.notFound("User");
   }
 
-  const { contactNumber, password, name, role, isActive } = body;
+  const { contactNumber, password, name, role, accountRole, isActive } = body;
   const existingUser = await prisma.user.findUnique({ where: { id: userId } });
   if (!existingUser) return ApiErrors.notFound("User");
+  if (existingUser.isSuperAdmin && !session.user.isSuperAdmin) {
+    return ApiErrors.notFound("User");
+  }
+
+  if (
+    accountRole === "OWNER" &&
+    actorRole !== "OWNER" &&
+    !session.user.isSuperAdmin
+  ) {
+    return ApiErrors.forbidden("Only an Account Owner can assign the OWNER role");
+  }
 
   if (contactNumber && contactNumber !== existingUser.contactNumber) {
     const contactTaken = await prisma.user.findUnique({
@@ -98,20 +129,42 @@ export async function updateUserForAccount(
   if (name) updateData.name = name;
   if (role) updateData.role = role;
   if (typeof isActive === "boolean") updateData.isActive = isActive;
-  if (password) updateData.passwordHash = await hash(password, 12);
+  if (password) {
+    updateData.passwordHash = await hash(password, 12);
+    updateData.mustChangePassword = true;
+    updateData.lastPasswordChange = new Date();
+  }
 
-  const user = await prisma.user.update({
-    where: { id: userId },
-    data: updateData,
-    select: {
-      id: true,
-      contactNumber: true,
-      name: true,
-      role: true,
-      isActive: true,
-      createdAt: true,
-      updatedAt: true,
-    },
+  const nextMembershipRole: AccountMemberRole | undefined =
+    accountRole ??
+    (role === Role.ADMIN ? "ADMIN" : role ? "STAFF" : undefined);
+
+  const user = await prisma.$transaction(async (tx) => {
+    const updatedUser = await tx.user.update({
+      where: { id: userId },
+      data: updateData,
+      select: {
+        id: true,
+        contactNumber: true,
+        name: true,
+        role: true,
+        isActive: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    if (nextMembershipRole !== undefined || typeof isActive === "boolean") {
+      await tx.accountMembership.updateMany({
+        where: { userId, accountId },
+        data: {
+          ...(nextMembershipRole !== undefined ? { role: nextMembershipRole } : {}),
+          ...(typeof isActive === "boolean" ? { isActive } : {}),
+        },
+      });
+    }
+
+    return updatedUser;
   });
 
   return NextResponse.json(user);
@@ -122,8 +175,9 @@ export async function deleteUserForAccount(
   request: NextRequest,
   userId: string,
 ) {
-  const accountId = await requireAdminAccount(session, request);
-  if (accountId instanceof NextResponse) return accountId;
+  const adminCtx = await requireAdminAccount(session, request);
+  if (adminCtx instanceof NextResponse) return adminCtx;
+  const { accountId } = adminCtx;
 
   if (!(await userBelongsToAccount(userId, accountId))) {
     return ApiErrors.notFound("User");
@@ -135,6 +189,9 @@ export async function deleteUserForAccount(
 
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) return ApiErrors.notFound("User");
+  if (user.isSuperAdmin && !session.user.isSuperAdmin) {
+    return ApiErrors.notFound("User");
+  }
   if (user.role === Role.ADMIN) {
     return ApiErrors.validationError("Cannot delete admin users");
   }

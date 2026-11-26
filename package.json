@@ -35,6 +35,7 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:seed:gymos": "tsx prisma/seed-gymos.ts",
     "db:validate:phase2": "tsx scripts/validate-phase2-postgres.ts",
+    "db:validate:phase3": "tsx scripts/validate-phase3-security-pg.ts",
     "db:studio": "prisma studio",
     "fitness360:init": "node packages/cli/bin/fitness360.js init --here",
     "import:payments": "tsx scripts/imports/archive/import-payments-xlsx.ts",

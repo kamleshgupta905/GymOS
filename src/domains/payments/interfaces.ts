@@ -31,6 +31,7 @@ export interface IPaymentService extends IPaymentQueries {
   ): Promise<PaymentOperationResultDTO[]>;
   deleteDuplicatePayment(
     paymentId: string,
+    gymId: string,
     userId: string,
     reason: string
   ): Promise<void>;

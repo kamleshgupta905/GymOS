@@ -3,7 +3,7 @@
 Auto-generated route inventory (`npm run audit:api-routes`). Regenerate after API changes.
 
 **Generated:** 2026-11-26  
-**Routes:** 170 · **Migrated:** 141 · **Partial:** 29 · **Direct Prisma:** 0
+**Routes:** 171 · **Migrated:** 143 · **Partial:** 28 · **Direct Prisma:** 0
 
 Regenerate: `npm run audit:api-routes`
 
@@ -38,6 +38,7 @@ Regenerate: `npm run audit:api-routes`
 | `/api/audit` | admin | no | yes | migrated |
 | `/api/auth/[...nextauth]` | identity | no | yes | migrated |
 | `/api/auth/admin-recovery` | identity | no | yes | migrated |
+| `/api/auth/change-password` | identity | no | yes | migrated |
 | `/api/auth/password-reset` | identity | no | yes | migrated |
 | `/api/auth/signup` | identity | no | yes | migrated |
 | `/api/bills` | billing | no | yes | migrated |
@@ -73,7 +74,7 @@ Regenerate: `npm run audit:api-routes`
 | `/api/custom-entities/[id]/records` | platform | no | yes | migrated |
 | `/api/dashboard/collections` | analytics | no | yes | migrated |
 | `/api/dashboard/sidebar-counts` | analytics | no | yes | migrated |
-| `/api/diet-assignments/[id]/compliance` | platform | yes | yes | partial |
+| `/api/diet-assignments/[id]/compliance` | platform | no | yes | migrated |
 | `/api/errors` | platform | no | yes | migrated |
 | `/api/expenses` | finance | no | yes | migrated |
 | `/api/expenses/[id]` | finance | yes | yes | partial |

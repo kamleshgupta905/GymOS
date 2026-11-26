@@ -11,6 +11,13 @@ import { Session } from "next-auth";
 import { auth } from "./auth";
 import { withRateLimit, Tier } from "./middleware/rate-limit";
 import { requirePermission, Permission, PermissionError } from "./permissions";
+import { isAccountAdminRole } from "@/lib/rbac/account-roles";
+import {
+  getAccountMemberRole,
+  readRequestedAccountIdFromRequest,
+  resolveAccountIdForUser,
+} from "@/lib/account-scope";
+import { readRequestedGymIdFromRequest, resolveGymIdForUser } from "@/lib/gym-scope";
 import { ApiErrors, getErrorMessage, parseBodyWithLimit, validateEnum } from "./api-response";
 import { BusinessRuleViolation } from "./crud-business-validation";
 import { createLogger } from "./logger";
@@ -67,15 +74,56 @@ export function createApiHandler<T = unknown>(
         return ApiErrors.unauthorized();
       }
 
-      // Admin check
-      if (adminOnly && session?.user?.role !== "ADMIN") {
+      if (
+        !isPublic &&
+        session?.user?.mustChangePassword &&
+        !request.nextUrl.pathname.startsWith("/api/auth/change-password")
+      ) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Password change required before accessing this resource",
+            code: "PASSWORD_CHANGE_REQUIRED",
+          },
+          { status: 403 },
+        );
+      }
+
+      let accountMemberRole = null;
+      if ((adminOnly || permission) && session?.user?.id) {
+        const accountId = await resolveAccountIdForUser(
+          session.user.id,
+          readRequestedAccountIdFromRequest(request),
+        );
+        if (accountId) {
+          const gymId = await resolveGymIdForUser(
+            session.user.id,
+            readRequestedGymIdFromRequest(request),
+            request,
+          );
+          accountMemberRole = await getAccountMemberRole(
+            session.user.id,
+            accountId,
+            gymId,
+          );
+        }
+      }
+
+      // Admin check (AccountMembership OWNER/ADMIN overrides legacy role)
+      if (
+        adminOnly &&
+        !isAccountAdminRole({
+          accountMemberRole,
+          userRole: session?.user?.role ?? null,
+        })
+      ) {
         return ApiErrors.forbidden("Admin access required");
       }
 
       // Permission check
       if (permission && session) {
         try {
-          requirePermission(session, permission);
+          requirePermission(session, permission, accountMemberRole);
         } catch (error) {
           if (error instanceof PermissionError) {
             return ApiErrors.permissionDenied(permission);

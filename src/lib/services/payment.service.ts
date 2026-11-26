@@ -142,15 +142,12 @@ export async function createPayment(
   });
 
   const runWrite = async (db: DbClient): Promise<Omit<PaymentResult, "isDuplicate">> => {
-    const memberRow = await db.member.findUnique({
-      where: { id: memberId },
+    const memberRow = await db.member.findFirst({
+      where: { id: memberId, gymId },
       select: { gymId: true },
     });
     if (!memberRow) {
       throw new Error("Member not found for payment");
-    }
-    if (memberRow.gymId !== gymId) {
-      throw new Error("Gym mismatch for member payment");
     }
 
     const duplicateCheck = await checkDuplicatePayment(
@@ -346,15 +343,23 @@ export async function createBulkPayments(
  */
 export async function deleteDuplicatePayment(
   paymentId: string,
+  gymId: string,
   userId: string,
   reason: string
 ): Promise<void> {
-  const payment = await prisma.payment.findUnique({ where: { id: paymentId } });
+  if (!gymId) {
+    throw new Error("gymId is required to delete payment");
+  }
+
+  const payment = await prisma.payment.findFirst({
+    where: { id: paymentId, gymId },
+  });
   if (!payment) {
     throw new Error("Payment not found");
   }
 
   await logAction(userId, "payment_deleted", "Payment", paymentId, {
+    gymId,
     memberId: payment.memberId,
     amount: payment.amount,
     paymentDate: payment.paymentDate
@@ -363,5 +368,10 @@ export async function deleteDuplicatePayment(
     reason,
   });
 
-  await prisma.payment.delete({ where: { id: paymentId } });
+  const result = await prisma.payment.deleteMany({
+    where: { id: paymentId, gymId },
+  });
+  if (result.count === 0) {
+    throw new Error("Payment not found");
+  }
 }

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { ApiErrors, successResponse } from "@/lib/api-response";
-import { withRateLimit } from "@/lib/middleware/rate-limit";
+import { withDurableRateLimit } from "@/lib/middleware/pg-rate-limit";
 import { parseJsonBody } from "@/lib/security/parse-json-body";
 import { verifyMemberOtp } from "@/domains/member-auth/otp";
 import { signMemberSession } from "@/lib/member-session";
@@ -13,7 +13,7 @@ const bodySchema = z.object({
 });
 
 export async function POST(request: NextRequest) {
-  const rl = withRateLimit(request, "strict");
+  const rl = await withDurableRateLimit(request, "strict");
   if (rl) return rl;
 
   const parsed = await parseJsonBody(request, bodySchema);

@@ -107,6 +107,7 @@ export interface MemberDetailDTO extends MemberDTO {
 
 export interface ListMembersParams {
   gymId: string;
+  trainerId?: string;
   search?: string;
   status?: MemberStatusValue;
   expiryFilter?: MemberExpiryFilterValue;

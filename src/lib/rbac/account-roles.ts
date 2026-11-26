@@ -12,6 +12,34 @@ const STAFF_READ_PERMISSIONS: Permission[] = [
   "canViewReports",
 ];
 
+const TRAINER_PERMISSIONS: Permission[] = [
+  "canViewMembers",
+];
+
+const RECEPTIONIST_PERMISSIONS: Permission[] = [
+  "canViewMembers",
+  "canEditMembers",
+  "canViewPayments",
+  "canEditPayments",
+  "canViewRenewals",
+  "canViewReminders",
+  "canViewWhatsAppReminders",
+];
+
+const MANAGER_PERMISSIONS: Permission[] = [
+  "canViewMembers",
+  "canEditMembers",
+  "canViewPayments",
+  "canEditPayments",
+  "canViewRenewals",
+  "canEditRenewals",
+  "canViewReminders",
+  "canEditReminders",
+  "canViewReports",
+  "canViewWhatsAppReminders",
+  "canSendWhatsAppReminders",
+];
+
 const FULL_PERMISSIONS: Permission[] = [
   "canViewMembers",
   "canEditMembers",
@@ -32,11 +60,24 @@ function permissionsForAccountRole(role: AccountMemberRole): Permission[] {
     case "OWNER":
     case "ADMIN":
       return FULL_PERMISSIONS;
+    case "MANAGER":
+      return MANAGER_PERMISSIONS;
+    case "RECEPTIONIST":
+      return RECEPTIONIST_PERMISSIONS;
+    case "TRAINER":
+      return TRAINER_PERMISSIONS;
     case "STAFF":
       return STAFF_READ_PERMISSIONS;
     default:
       return STAFF_READ_PERMISSIONS;
   }
+}
+
+export function isAccountAdminRole(ctx: EffectivePermissionContext): boolean {
+  if (ctx.accountMemberRole) {
+    return ctx.accountMemberRole === "OWNER" || ctx.accountMemberRole === "ADMIN";
+  }
+  return ctx.userRole === "ADMIN";
 }
 
 function permissionsForLegacyUserRole(role: Role): Permission[] {

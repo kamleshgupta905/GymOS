@@ -1,5 +1,6 @@
 import type { User } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { isPublicSignupEnabled } from "@/lib/security/feature-gates";
 import {
   normalizeAuthEmail,
   provisionOwnerAccount,
@@ -53,10 +54,7 @@ export async function resolveOAuthUser(profile: OAuthProfile): Promise<User> {
     return existingByEmail;
   }
 
-  if (
-    process.env.NODE_ENV === "production" &&
-    process.env.ENABLE_PUBLIC_SIGNUP !== "true"
-  ) {
+  if (!isPublicSignupEnabled()) {
     throw new Error("Public signup is disabled until security verification is complete");
   }
 

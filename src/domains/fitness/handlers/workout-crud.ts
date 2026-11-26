@@ -1,13 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import type { Session } from "next-auth";
-import { auth } from "@/lib/auth";
 import { parseJsonBody } from "@/lib/security/parse-json-body";
 import { ApiErrors } from "@/lib/api-handler";
 import { successResponse } from "@/lib/api-response";
 import { requirePermission, PermissionError } from "@/lib/permissions";
-import { requireApiGymId } from "@/lib/api/gym-context";
 import { memberBelongsToGym } from "@/lib/gym-scope";
+import { requireAuthorizedGymContext } from "@/lib/rbac/route-guard";
 import {
   createWorkout,
   deleteWorkout,
@@ -48,36 +46,19 @@ function parseOptionalInt(value: unknown): number | null {
   return Number.isNaN(n) ? null : n;
 }
 
-async function requireMemberAccess(
-  session: Session,
-  request: NextRequest,
-  memberId: string,
-): Promise<string | NextResponse> {
-  try {
-    requirePermission(session, "canViewMembers");
-  } catch (error) {
-    if (error instanceof PermissionError) return ApiErrors.forbidden();
-    throw error;
-  }
-
-  const gymId = await requireApiGymId(session, request);
-  if (gymId instanceof NextResponse) return gymId;
-
-  const allowed = await memberBelongsToGym(memberId, gymId);
-  if (!allowed) return ApiErrors.notFound("Member");
-
-  return gymId;
-}
-
 export async function listWorkoutsHandler(request: NextRequest) {
-  const session = await auth();
-  if (!session?.user) return ApiErrors.unauthorized();
-
   const memberId = request.nextUrl.searchParams.get("memberId");
   if (!memberId) return ApiErrors.validationError("Member ID required");
 
-  const gymId = await requireMemberAccess(session, request, memberId);
-  if (gymId instanceof NextResponse) return gymId;
+  const authCtx = await requireAuthorizedGymContext(request, {
+    permission: "canViewMembers",
+    trainerMemberId: memberId,
+  });
+  if (authCtx instanceof NextResponse) return authCtx;
+  const { gymId } = authCtx;
+
+  const allowed = await memberBelongsToGym(memberId, gymId);
+  if (!allowed) return ApiErrors.notFound("Member");
 
   const result = await listWorkoutsForMember(gymId, memberId, {
     startDate: request.nextUrl.searchParams.get("startDate"),
@@ -88,16 +69,6 @@ export async function listWorkoutsHandler(request: NextRequest) {
 }
 
 export async function createWorkoutHandler(request: NextRequest) {
-  const session = await auth();
-  if (!session?.user) return ApiErrors.unauthorized();
-
-  try {
-    requirePermission(session, "canEditMembers");
-  } catch (error) {
-    if (error instanceof PermissionError) return ApiErrors.forbidden();
-    throw error;
-  }
-
   const parsedBody = await parseJsonBody(request, mutatingBodySchema);
   if (!parsedBody.ok) return parsedBody.response;
   const { memberId, name, description, date, duration, caloriesBurned, notes, exercises } = parsedBody.data;
@@ -106,8 +77,20 @@ export async function createWorkoutHandler(request: NextRequest) {
     return ApiErrors.validationError("Member ID and workout name required");
   }
 
-  const gymId = await requireApiGymId(session, request);
-  if (gymId instanceof NextResponse) return gymId;
+  const authCtx = await requireAuthorizedGymContext(request, {
+    trainerMemberId: memberId,
+  });
+  if (authCtx instanceof NextResponse) return authCtx;
+  const { session, gymId, accountMemberRole, isTrainer } = authCtx;
+
+  if (!isTrainer) {
+    try {
+      requirePermission(session, "canEditMembers", accountMemberRole);
+    } catch (error) {
+      if (error instanceof PermissionError) return ApiErrors.forbidden();
+      throw error;
+    }
+  }
 
   const allowed = await memberBelongsToGym(memberId, gymId);
   if (!allowed) return ApiErrors.notFound("Member");
@@ -137,21 +120,14 @@ export async function createWorkoutHandler(request: NextRequest) {
 }
 
 export async function deleteWorkoutHandler(request: NextRequest) {
-  const session = await auth();
-  if (!session?.user) return ApiErrors.unauthorized();
-
-  try {
-    requirePermission(session, "canEditMembers");
-  } catch (error) {
-    if (error instanceof PermissionError) return ApiErrors.forbidden();
-    throw error;
-  }
+  const authCtx = await requireAuthorizedGymContext(request, {
+    permission: "canEditMembers",
+  });
+  if (authCtx instanceof NextResponse) return authCtx;
+  const { gymId } = authCtx;
 
   const workoutId = request.nextUrl.searchParams.get("workoutId");
   if (!workoutId) return ApiErrors.validationError("Workout ID required");
-
-  const gymId = await requireApiGymId(session, request);
-  if (gymId instanceof NextResponse) return gymId;
 
   const deleted = await deleteWorkout(gymId, workoutId);
   if (deleted.count === 0) return ApiErrors.notFound("Workout");

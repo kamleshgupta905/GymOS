@@ -20,7 +20,8 @@ const expiryFilterSchema = z
 
 export async function listMembersHandler(
   req: NextRequest,
-  memberQueries: IMemberQueries
+  memberQueries: IMemberQueries,
+  trainerId?: string,
 ): Promise<NextResponse<ListMembersResultDTO | { error: string }>> {
   try {
     const { gymId } = await getGymContext(req);
@@ -43,6 +44,7 @@ export async function listMembersHandler(
     const sortByResolved = sortBy ?? "joinDate_desc";
     const result = await memberQueries.listMembers({
       gymId,
+      trainerId,
       page,
       limit,
       search,

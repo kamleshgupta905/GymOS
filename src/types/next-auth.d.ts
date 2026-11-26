@@ -6,6 +6,8 @@ declare module "next-auth" {
     user: {
       id: string;
       role: Role;
+      isSuperAdmin?: boolean;
+      mustChangePassword?: boolean;
     } & DefaultSession["user"];
   }
 
@@ -16,6 +18,8 @@ declare module "next-auth" {
   interface User {
     role: Role;
     isActive?: boolean;
+    isSuperAdmin?: boolean;
+    mustChangePassword?: boolean;
     /** Set on credentials sign-in; drives JWT/session max age in `auth.ts`. */
     rememberMe?: boolean;
   }
@@ -26,6 +30,8 @@ declare module "next-auth/jwt" {
     id: string;
     role: Role;
     isActive?: boolean;
+    isSuperAdmin?: boolean;
+    mustChangePassword?: boolean;
     rememberMe?: boolean;
     /** Last DB sync for `isActive` (middleware reads JWT only). */
     isActiveCheckedAt?: number;

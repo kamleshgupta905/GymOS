@@ -154,6 +154,7 @@ jobs:
           npx prisma validate
           npm run db:seed:gymos
           npm run db:validate:phase2
+          npm run db:validate:phase3
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymkhana_ci
           DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymkhana_ci

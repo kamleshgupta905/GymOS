@@ -2,11 +2,11 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { ApiErrors } from "@/lib/api-handler";
+import { verifyPublicApiKey } from "@/lib/security/public-api-key";
 
 /** Public v1 members list — API key + gymId (AUDIT-013). */
 export async function listPublicMembersV1(request: NextRequest) {
-  const apiKey = request.headers.get("x-api-key");
-  if (!apiKey || apiKey !== process.env.PUBLIC_API_KEY) {
+  if (!verifyPublicApiKey(request)) {
     return ApiErrors.unauthorized("Invalid API key");
   }
 

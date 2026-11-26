@@ -90,7 +90,7 @@ export async function deletePaymentHandler(
       await tx.membership.deleteMany({
         where: { gymId, sourcePaymentId: paymentId },
       });
-      await tx.payment.delete({ where: { id: paymentId } });
+      await tx.payment.deleteMany({ where: { id: paymentId, gymId } });
     });
 
     await logAction(userId, "payment_deleted", "Payment", paymentId, {

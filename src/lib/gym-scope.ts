@@ -9,23 +9,31 @@ import {
   readRequestedAccountIdFromRequest,
   resolveAccountIdForUser,
 } from "@/lib/account-scope";
+import { isPublicDemoEnabled } from "@/lib/security/feature-gates";
 import type { NextRequest } from "next/server";
 
 /**
  * Demo mode is opt-in AND non-production only. It must never activate from
  * NODE_ENV alone (e.g. an internet-exposed staging build) or in production.
- * Requires `ALLOW_DEMO_ACCOUNT_AUTO_LINK=true` and a non-production runtime.
  */
 export function isDemoModeEnabled(): boolean {
-  return (
-    process.env.NODE_ENV !== "production" &&
-    process.env.ALLOW_DEMO_ACCOUNT_AUTO_LINK === "true"
-  );
+  return isPublicDemoEnabled();
+}
+
+/** Explicit request-level gym specifier (header or query string — not stale browser cookie). */
+export function readExplicitGymIdFromRequest(request: NextRequest): string | null {
+  const header = request.headers.get(GYM_HEADER_NAME);
+  if (header && header.trim()) return header.trim();
+  const param = request.nextUrl.searchParams.get("gymId");
+  if (param && param.trim()) return param.trim();
+  return null;
 }
 
 export function readRequestedGymIdFromRequest(request: NextRequest): string | null {
   const header = request.headers.get(GYM_HEADER_NAME);
   if (header && header.trim()) return header.trim();
+  const param = request.nextUrl.searchParams.get("gymId");
+  if (param && param.trim()) return param.trim();
   const cookie = request.cookies.get(GYM_COOKIE_NAME)?.value;
   if (cookie && cookie.trim()) return cookie.trim();
   return null;
@@ -47,6 +55,22 @@ async function resolveAccountIdForGymListing(
 export async function listGymsForUser(userId: string, request?: NextRequest) {
   const accountId = await resolveAccountIdForGymListing(userId, request);
   if (accountId) {
+    const membership = await prisma.accountMembership.findFirst({
+      where: { userId, accountId },
+      select: { gymId: true, isActive: true },
+    });
+
+    if (membership) {
+      if (!membership.isActive) return [];
+      if (membership.gymId) {
+        return prisma.gym.findMany({
+          where: { accountId, id: membership.gymId },
+          orderBy: { name: "asc" },
+          select: { id: true, name: true, address: true },
+        });
+      }
+    }
+
     return prisma.gym.findMany({
       where: { accountId },
       orderBy: { name: "asc" },
@@ -103,10 +127,12 @@ export async function userCanAccessGym(userId: string, gymId: string): Promise<b
   if (!gym) return false;
 
   const membership = await prisma.accountMembership.findFirst({
-    where: { userId, accountId: gym.accountId, isActive: true },
-    select: { id: true },
+    where: { userId, accountId: gym.accountId },
+    select: { gymId: true, isActive: true },
   });
-  if (membership) return true;
+  if (membership) {
+    return membership.isActive && (membership.gymId === null || membership.gymId === gymId);
+  }
 
   const user = await prisma.user.findUnique({
     where: { id: userId },

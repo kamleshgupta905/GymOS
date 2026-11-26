@@ -41,7 +41,7 @@ async function runTask(
 
 export async function runUpdateMembershipStatusTask(): Promise<CronJobResult> {
   return runTask("update-membership-status", async () => {
-    const membersUpdated = await updateAllExpiredMemberStatuses();
+    const membersUpdated = await updateAllExpiredMemberStatuses({ allowGlobalCron: true });
     return { membersUpdated };
   });
 }

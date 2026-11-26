@@ -53,7 +53,7 @@ export async function resolveSessionPrincipal(
   );
   const accountMemberRole =
     accountId != null
-      ? await getAccountMemberRole(session.user.id, accountId)
+      ? await getAccountMemberRole(session.user.id, accountId, gymId)
       : null;
 
   return {

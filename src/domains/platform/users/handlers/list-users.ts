@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { hash } from "bcryptjs";
-import { Role } from "@prisma/client";
+import { AccountMemberRole, Role } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { cachedJson } from "@/lib/api-cache";
 import { prisma } from "@/lib/prisma";
 import { ApiErrors } from "@/lib/api-handler";
 import { generateSecurePassword } from "@/lib/password-generator";
 import { createLogger } from "@/lib/logger";
+import { getAccountMemberRole } from "@/lib/account-scope";
+import { isAccountAdminRole } from "@/lib/rbac/account-roles";
 import {
   listUserIdsForAccount,
   resolveAccountIdForRequest,
@@ -18,24 +20,45 @@ const logger = createLogger("api-users");
 
 const mutatingBodySchema = z
   .object({
-    contactNumber: z.string().optional(),
-    name: z.string().optional(),
+    contactNumber: z.string().min(3),
+    name: z.string().min(1).max(100),
     role: z.nativeEnum(Role).optional(),
+    accountRole: z.nativeEnum(AccountMemberRole).optional(),
+    gymId: z.string().uuid().optional().nullable(),
     isActive: z.boolean().optional(),
   })
-  .passthrough();
+  .strict();
 
 export async function listUsersHandler(request: NextRequest) {
   try {
     const session = await auth();
-
-    if (!session || session.user?.role !== "ADMIN") {
+    if (!session?.user?.id) {
       return ApiErrors.unauthorized();
+    }
+    if (session.user.mustChangePassword) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Password change required before accessing this resource",
+          code: "PASSWORD_CHANGE_REQUIRED",
+        },
+        { status: 403 },
+      );
     }
 
     const accountId = await resolveAccountIdForRequest(session.user.id, request);
     if (!accountId) {
       return ApiErrors.badRequest("No account context available.");
+    }
+
+    const actorRole = await getAccountMemberRole(session.user.id, accountId);
+    if (
+      !isAccountAdminRole({
+        accountMemberRole: actorRole,
+        userRole: session.user.role,
+      })
+    ) {
+      return ApiErrors.forbidden("Admin access required");
     }
 
     const userIds = await listUserIdsForAccount(accountId);
@@ -44,7 +67,10 @@ export async function listUsersHandler(request: NextRequest) {
     }
 
     const users = await prisma.user.findMany({
-      where: { id: { in: userIds } },
+      where: {
+        id: { in: userIds },
+        ...(session.user.isSuperAdmin ? {} : { isSuperAdmin: false }),
+      },
       select: {
         id: true,
         contactNumber: true,
@@ -69,9 +95,18 @@ export async function listUsersHandler(request: NextRequest) {
 export async function createUserHandler(request: NextRequest) {
   try {
     const session = await auth();
-
-    if (!session || session.user?.role !== "ADMIN") {
+    if (!session?.user?.id) {
       return ApiErrors.unauthorized();
+    }
+    if (session.user.mustChangePassword) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Password change required before accessing this resource",
+          code: "PASSWORD_CHANGE_REQUIRED",
+        },
+        { status: 403 },
+      );
     }
 
     const accountId = await resolveAccountIdForRequest(session.user.id, request);
@@ -79,18 +114,40 @@ export async function createUserHandler(request: NextRequest) {
       return ApiErrors.badRequest("No account context available.");
     }
 
+    const actorRole = await getAccountMemberRole(session.user.id, accountId);
+    if (
+      !isAccountAdminRole({
+        accountMemberRole: actorRole,
+        userRole: session.user.role,
+      })
+    ) {
+      return ApiErrors.forbidden("Admin access required");
+    }
+
     const parsedBody = await parseJsonBody(request, mutatingBodySchema);
     if (!parsedBody.ok) return parsedBody.response;
-    const body = parsedBody.data as {
-      contactNumber?: string;
-      name?: string;
-      role?: Role;
-      isActive?: boolean;
-    };
-    const { contactNumber, name, role, isActive = true } = body;
+    const { contactNumber, name, role, accountRole, gymId, isActive = true } =
+      parsedBody.data;
 
-    if (!contactNumber || !name) {
-      return ApiErrors.validationError("Contact number and name are required");
+    const targetAccountRole: AccountMemberRole =
+      accountRole ?? (role === Role.ADMIN ? "ADMIN" : "STAFF");
+
+    if (
+      targetAccountRole === "OWNER" &&
+      actorRole !== "OWNER" &&
+      !session.user.isSuperAdmin
+    ) {
+      return ApiErrors.forbidden("Only an Account Owner can assign the OWNER role");
+    }
+
+    if (gymId) {
+      const gym = await prisma.gym.findFirst({
+        where: { id: gymId, accountId },
+        select: { id: true },
+      });
+      if (!gym) {
+        return ApiErrors.validationError("Invalid gymId for this account");
+      }
     }
 
     const existingUser = await prisma.user.findUnique({
@@ -107,7 +164,8 @@ export async function createUserHandler(request: NextRequest) {
     logger.info("Creating new user with generated password", {
       contactNumber,
       name,
-      role,
+      role: role ?? (targetAccountRole === "OWNER" || targetAccountRole === "ADMIN" ? Role.ADMIN : Role.SUB_ADMIN),
+      accountRole: targetAccountRole,
     });
 
     const user = await prisma.user.create({
@@ -116,13 +174,18 @@ export async function createUserHandler(request: NextRequest) {
         passwordHash,
         mustChangePassword: true,
         name,
-        role: role || Role.SUB_ADMIN,
+        role:
+          role ??
+          (targetAccountRole === "OWNER" || targetAccountRole === "ADMIN"
+            ? Role.ADMIN
+            : Role.SUB_ADMIN),
         isActive,
         accountId,
         AccountMembership: {
           create: {
             accountId,
-            role: role === Role.ADMIN ? "ADMIN" : "STAFF",
+            gymId: gymId ?? null,
+            role: targetAccountRole,
             isActive: true,
           },
         },

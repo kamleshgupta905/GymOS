@@ -1,15 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
 import { cachedJson } from "@/lib/api-cache";
 import { listMembersHandler } from "@/domains/members/handlers/list-members";
 import { admitMemberHandler } from "@/domains/members/handlers/admit-member";
 import { getMemberQueries } from "@/domains/members/adapters";
 import { toApiListMember } from "@/domains/members/mappers/to-api-list-member";
-import { requirePermission, PermissionError } from "@/lib/permissions";
 import { withRateLimit } from "@/lib/middleware/rate-limit";
 import { createLogger } from "@/lib/logger";
 import { ApiErrors } from "@/lib/api-handler";
 import { successResponse } from "@/lib/api-response";
+import { requireAuthorizedGymContext } from "@/lib/rbac/route-guard";
 
 const logger = createLogger("api-members");
 
@@ -18,14 +17,16 @@ export async function GET(request: NextRequest) {
   if (rl) return rl;
 
   try {
-    const session = await auth();
-    if (!session) {
-      return ApiErrors.unauthorized();
-    }
+    const authCtx = await requireAuthorizedGymContext(request, {
+      permission: "canViewMembers",
+    });
+    if (authCtx instanceof NextResponse) return authCtx;
 
-    requirePermission(session, "canViewMembers");
-
-    const response = await listMembersHandler(request, getMemberQueries());
+    const response = await listMembersHandler(
+      request,
+      getMemberQueries(),
+      authCtx.isTrainer ? authCtx.session.user.id : undefined,
+    );
     if (!response.ok) {
       return response;
     }
@@ -38,9 +39,6 @@ export async function GET(request: NextRequest) {
       pagination: result.pagination,
     });
   } catch (error) {
-    if (error instanceof PermissionError) {
-      return ApiErrors.permissionDenied("canViewMembers");
-    }
     logger.error("Failed to fetch members", error as Error);
     return ApiErrors.internal("Failed to fetch members");
   }
@@ -51,12 +49,10 @@ export async function POST(request: NextRequest) {
   if (rl) return rl;
 
   try {
-    const session = await auth();
-    if (!session) {
-      return ApiErrors.unauthorized();
-    }
-
-    requirePermission(session, "canEditMembers");
+    const authCtx = await requireAuthorizedGymContext(request, {
+      permission: "canEditMembers",
+    });
+    if (authCtx instanceof NextResponse) return authCtx;
 
     const response = await admitMemberHandler(request);
     const data = await response.json().catch(() => ({}));
@@ -72,9 +68,6 @@ export async function POST(request: NextRequest) {
     }
     return successResponse(data, response.status);
   } catch (error) {
-    if (error instanceof PermissionError) {
-      return ApiErrors.permissionDenied("canEditMembers");
-    }
     logger.error("Failed to create member", error as Error);
     return ApiErrors.internal("Failed to create member");
   }

@@ -77,6 +77,7 @@ export class PrismaMemberQueries implements IMemberQueries {
   async listMembers(params: ListMembersParams): Promise<ListMembersResultDTO> {
     const {
       gymId,
+      trainerId,
       search,
       status,
       expiryFilter,
@@ -91,6 +92,9 @@ export class PrismaMemberQueries implements IMemberQueries {
       gymId,
       deletedAt: null,
       ...(excludeTest ? excludeTestUsers : {}),
+      ...(trainerId
+        ? { TrainerClient: { some: { gymId, trainerId, isActive: true } } }
+        : {}),
     };
 
     if (search) {

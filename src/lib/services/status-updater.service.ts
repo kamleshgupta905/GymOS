@@ -21,10 +21,15 @@ type DbClient = Prisma.TransactionClient | typeof prisma;
  */
 export async function updateMemberStatusIfExpired(
   memberId: string,
+  gymId: string,
   db: DbClient = prisma
 ): Promise<boolean> {
-  const member = await db.member.findUnique({
-    where: { id: memberId },
+  if (!gymId) {
+    throw new Error("gymId is required to update member status");
+  }
+
+  const member = await db.member.findFirst({
+    where: { id: memberId, gymId },
     include: {
       Membership: {
         orderBy: { endDate: "desc" },
@@ -34,7 +39,7 @@ export async function updateMemberStatusIfExpired(
   });
 
   if (!member) {
-    logger.warn("Member not found for status update", { memberId });
+    logger.warn("Member not found for status update", { memberId, gymId });
     return false;
   }
 
@@ -54,18 +59,20 @@ export async function updateMemberStatusIfExpired(
     const transition = validateStateTransition(member.status, MemberStatus.EXPIRED);
     
     if (transition.valid) {
-      await db.member.update({
-        where: { id: memberId },
+      const updated = await db.member.updateMany({
+        where: { id: memberId, gymId },
         data: { status: MemberStatus.EXPIRED },
       });
 
-      logger.info("Member status updated to EXPIRED", {
-        memberId,
-        memberName: member.name,
-        membershipEndDate: membershipEndDate.toISOString(),
-      });
-
-      return true;
+      if (updated.count > 0) {
+        logger.info("Member status updated to EXPIRED", {
+          memberId,
+          gymId,
+          memberName: member.name,
+          membershipEndDate: membershipEndDate.toISOString(),
+        });
+        return true;
+      }
     }
   }
 
@@ -83,13 +90,17 @@ export async function updateMemberStatusIfExpired(
  * 
  * Returns count of updated members.
  */
-export async function updateAllExpiredMemberStatuses(): Promise<number> {
+export type BulkStatusUpdateScope =
+  | { gymId: string; allowGlobalCron?: never }
+  | { allowGlobalCron: true; gymId?: never };
+
+async function updateAllExpiredMemberStatusesForGym(gymId: string): Promise<number> {
   const today = todayIST();
   let updated = 0;
 
   // 1. Mark members with EXPIRED memberships as EXPIRED (endDate <= today)
   const expiredMemberships = await prisma.membership.findMany({
-    where: { endDate: { lte: today } }, // Changed from lt to lte
+    where: { gymId, endDate: { lte: today } }, // Changed from lt to lte
     include: { Member: true },
   });
 
@@ -101,18 +112,18 @@ export async function updateAllExpiredMemberStatuses(): Promise<number> {
       );
 
       if (transition.valid) {
-        await prisma.member.update({
-          where: { id: membership.memberId },
+        const res = await prisma.member.updateMany({
+          where: { id: membership.memberId, gymId },
           data: { status: MemberStatus.EXPIRED },
         });
-        updated++;
+        updated += res.count;
       }
     }
   }
 
   // 2. Mark members with VALID memberships as ACTIVE (endDate > today)
   const validMemberships = await prisma.membership.findMany({
-    where: { endDate: { gt: today } }, // Changed from gte to gt
+    where: { gymId, endDate: { gt: today } }, // Changed from gte to gt
     include: { Member: true },
   });
 
@@ -124,16 +135,17 @@ export async function updateAllExpiredMemberStatuses(): Promise<number> {
       );
 
       if (transition.valid) {
-        await prisma.member.update({
-          where: { id: membership.memberId },
+        const res = await prisma.member.updateMany({
+          where: { id: membership.memberId, gymId },
           data: { status: MemberStatus.ACTIVE },
         });
-        updated++;
+        updated += res.count;
       }
     }
   }
 
-  logger.info("Bulk status update completed", {
+  logger.info("Bulk status update completed for gym", {
+    gymId,
     expiredMemberships: expiredMemberships.length,
     validMemberships: validMemberships.length,
     updated,
@@ -142,15 +154,37 @@ export async function updateAllExpiredMemberStatuses(): Promise<number> {
   return updated;
 }
 
+export async function updateAllExpiredMemberStatuses(
+  scope: BulkStatusUpdateScope
+): Promise<number> {
+  if ("gymId" in scope && scope.gymId) {
+    return updateAllExpiredMemberStatusesForGym(scope.gymId);
+  }
+  if (!("allowGlobalCron" in scope) || scope.allowGlobalCron !== true) {
+    throw new Error("gymId or explicit allowGlobalCron: true is required");
+  }
+
+  const gyms = await prisma.gym.findMany({ select: { id: true } });
+  let totalUpdated = 0;
+  for (const gym of gyms) {
+    totalUpdated += await updateAllExpiredMemberStatusesForGym(gym.id);
+  }
+  return totalUpdated;
+}
+
 /**
  * Get member with real-time status check.
- * Use this instead of direct prisma.member.findUnique when you need current status.
+ * Use this instead of direct prisma.member.findFirst when you need current status.
  */
-export async function getMemberWithCurrentStatus(memberId: string) {
-  await updateMemberStatusIfExpired(memberId);
-  
-  return prisma.member.findUnique({
-    where: { id: memberId },
+export async function getMemberWithCurrentStatus(memberId: string, gymId: string) {
+  if (!gymId) {
+    throw new Error("gymId is required to fetch member status");
+  }
+
+  await updateMemberStatusIfExpired(memberId, gymId);
+
+  return prisma.member.findFirst({
+    where: { id: memberId, gymId },
     include: {
       Membership: {
         orderBy: { startDate: "desc" },

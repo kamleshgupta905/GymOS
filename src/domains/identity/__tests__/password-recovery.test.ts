@@ -28,9 +28,10 @@ const users = new Map<string, StoredUser>();
 const tokens: StoredToken[] = [];
 const auditLogs: Array<Record<string, unknown>> = [];
 
-let mockSession: { user?: { id: string; role: string } } | null = null;
+let mockSession: { user?: { id: string; role: string; isSuperAdmin?: boolean; mustChangePassword?: boolean } } | null = null;
 let mockAccountId: string | null = "acc-1";
 let mockUserInAccount = true;
+let mockAccountMemberRole: string | null = null;
 
 jest.mock("@/lib/auth", () => ({
   auth: jest.fn(async () => mockSession),
@@ -39,6 +40,10 @@ jest.mock("@/lib/auth", () => ({
 jest.mock("@/lib/account-user-scope", () => ({
   resolveAccountIdForRequest: jest.fn(async () => mockAccountId),
   userBelongsToAccount: jest.fn(async () => mockUserInAccount),
+}));
+
+jest.mock("@/lib/account-scope", () => ({
+  getAccountMemberRole: jest.fn(async () => mockAccountMemberRole),
 }));
 
 jest.mock("@/lib/auth/provision-owner", () => ({

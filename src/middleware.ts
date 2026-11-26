@@ -101,6 +101,34 @@ export async function middleware(request: NextRequest) {
     );
   }
 
+  if (token.mustChangePassword === true) {
+    const allowedWhenChangeRequired =
+      pathname === "/change-password" ||
+      pathname.startsWith("/change-password/") ||
+      pathname === "/api/auth/change-password" ||
+      pathname === "/api/auth/signout" ||
+      pathname === "/api/auth/session" ||
+      pathname === "/api/auth/csrf";
+
+    if (!allowedWhenChangeRequired) {
+      if (pathname.startsWith("/api/")) {
+        return withSecurityHeaders(
+          NextResponse.json(
+            {
+              success: false,
+              error: "Password change required before accessing this resource",
+              code: "PASSWORD_CHANGE_REQUIRED",
+            },
+            { status: 403 },
+          ),
+        );
+      }
+      return withSecurityHeaders(
+        NextResponse.redirect(new URL("/change-password", request.url)),
+      );
+    }
+  }
+
   return withSecurityHeaders(NextResponse.next());
 }
 

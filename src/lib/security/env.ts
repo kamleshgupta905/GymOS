@@ -63,6 +63,9 @@ export function validateServerEnv(): EnvValidationResult {
   if (isProd && readEnvVar("ALLOW_DEMO_ACCOUNT_AUTO_LINK") === "true") {
     errors.push("ALLOW_DEMO_ACCOUNT_AUTO_LINK must not be true in production");
   }
+  if (isProd && readEnvVar("ENABLE_PUBLIC_DEMO") === "true") {
+    errors.push("ENABLE_PUBLIC_DEMO must not be true in production");
+  }
 
   const qrSecret = readEnvVar("QR_SECRET");
   if (isProd && !qrSecret && nextAuthSecret && isWeakSecret(nextAuthSecret)) {

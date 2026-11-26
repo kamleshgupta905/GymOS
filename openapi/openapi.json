@@ -515,6 +515,21 @@
         ]
       }
     },
+    "/auth/change-password": {
+      "post": {
+        "summary": "POST /auth/change-password",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/auth/password-reset": {
       "post": {
         "summary": "POST /auth/password-reset",

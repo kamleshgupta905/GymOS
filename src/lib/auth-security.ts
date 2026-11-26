@@ -1,9 +1,14 @@
 /**
  * Auth Security Module
- * - Brute force protection
- * - Login attempt tracking
- * - Account lockout
+ * - Brute force protection backed by PostgreSQL RateLimitBucket (with safe memory fallback)
+ * - Login attempt tracking & lockout across serverless instances
  */
+
+import { Prisma } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { createLogger } from "@/lib/logger";
+
+const logger = createLogger("auth-security");
 
 const MAX_LOGIN_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes
@@ -15,17 +20,33 @@ interface LoginAttempt {
   lockedUntil: number | null;
 }
 
-// In-memory store (use Redis in production for multi-instance)
 const loginAttempts = new Map<string, LoginAttempt>();
 
-// Lazy cleanup - runs on access instead of setInterval (serverless-compatible)
 let lastCleanup = 0;
 const CLEANUP_INTERVAL_MS = 60_000;
+let lastFallbackWarnAt = 0;
+
+function normalizeLoginIdentifier(identifier: string): string {
+  return identifier.trim().toLowerCase();
+}
+
+function loginBucketKey(identifier: string): string {
+  return `login:attempt:${normalizeLoginIdentifier(identifier)}`;
+}
+
+function warnFallbackOnce(error: unknown) {
+  const now = Date.now();
+  if (now - lastFallbackWarnAt < 60_000) return;
+  lastFallbackWarnAt = now;
+  logger.warn("PostgreSQL login lockout unavailable; falling back to in-memory tracker", {
+    error: error instanceof Error ? error.message : String(error),
+  });
+}
 
 function maybeCleanup(): void {
   const now = Date.now();
   if (now - lastCleanup < CLEANUP_INTERVAL_MS) return;
-  
+
   lastCleanup = now;
   for (const [key, attempt] of loginAttempts.entries()) {
     if (now - attempt.firstAttemptAt > LOCKOUT_DURATION_MS + ATTEMPT_WINDOW_MS) {
@@ -34,17 +55,15 @@ function maybeCleanup(): void {
   }
 }
 
-/**
- * Check if login is allowed for this identifier
- */
-export function checkLoginAllowed(identifier: string): {
+function checkLoginAllowedMemory(key: string): {
   allowed: boolean;
   remainingAttempts: number;
   lockedUntil: Date | null;
   message: string;
+  source: "fallback";
 } {
   maybeCleanup();
-  const attempt = loginAttempts.get(identifier);
+  const attempt = loginAttempts.get(key);
   const now = Date.now();
 
   if (!attempt) {
@@ -53,10 +72,10 @@ export function checkLoginAllowed(identifier: string): {
       remainingAttempts: MAX_LOGIN_ATTEMPTS,
       lockedUntil: null,
       message: "OK",
+      source: "fallback",
     };
   }
 
-  // Check if currently locked
   if (attempt.lockedUntil && now < attempt.lockedUntil) {
     const remainingMs = attempt.lockedUntil - now;
     const remainingMin = Math.ceil(remainingMs / 60_000);
@@ -65,28 +84,29 @@ export function checkLoginAllowed(identifier: string): {
       remainingAttempts: 0,
       lockedUntil: new Date(attempt.lockedUntil),
       message: `Account locked. Try again in ${remainingMin} minute${remainingMin > 1 ? "s" : ""}.`,
+      source: "fallback",
     };
   }
 
-  // Reset if lockout expired
   if (attempt.lockedUntil && now >= attempt.lockedUntil) {
-    loginAttempts.delete(identifier);
+    loginAttempts.delete(key);
     return {
       allowed: true,
       remainingAttempts: MAX_LOGIN_ATTEMPTS,
       lockedUntil: null,
       message: "OK",
+      source: "fallback",
     };
   }
 
-  // Reset if attempt window expired
   if (now - attempt.firstAttemptAt > ATTEMPT_WINDOW_MS) {
-    loginAttempts.delete(identifier);
+    loginAttempts.delete(key);
     return {
       allowed: true,
       remainingAttempts: MAX_LOGIN_ATTEMPTS,
       lockedUntil: null,
       message: "OK",
+      source: "fallback",
     };
   }
 
@@ -96,24 +116,22 @@ export function checkLoginAllowed(identifier: string): {
     remainingAttempts: Math.max(0, remaining),
     lockedUntil: null,
     message: remaining > 0 ? "OK" : "Too many attempts",
+    source: "fallback",
   };
 }
 
-/**
- * Record a failed login attempt
- */
-export function recordFailedLogin(identifier: string): {
+function recordFailedLoginMemory(key: string): {
   locked: boolean;
   remainingAttempts: number;
   lockedUntil: Date | null;
+  source: "fallback";
 } {
   maybeCleanup();
   const now = Date.now();
-  const attempt = loginAttempts.get(identifier);
+  const attempt = loginAttempts.get(key);
 
   if (!attempt || now - attempt.firstAttemptAt > ATTEMPT_WINDOW_MS) {
-    // Start new window
-    loginAttempts.set(identifier, {
+    loginAttempts.set(key, {
       count: 1,
       firstAttemptAt: now,
       lockedUntil: null,
@@ -122,6 +140,7 @@ export function recordFailedLogin(identifier: string): {
       locked: false,
       remainingAttempts: MAX_LOGIN_ATTEMPTS - 1,
       lockedUntil: null,
+      source: "fallback",
     };
   }
 
@@ -133,6 +152,7 @@ export function recordFailedLogin(identifier: string): {
       locked: true,
       remainingAttempts: 0,
       lockedUntil: new Date(attempt.lockedUntil),
+      source: "fallback",
     };
   }
 
@@ -140,14 +160,145 @@ export function recordFailedLogin(identifier: string): {
     locked: false,
     remainingAttempts: MAX_LOGIN_ATTEMPTS - attempt.count,
     lockedUntil: null,
+    source: "fallback",
   };
 }
 
+type BucketRow = {
+  count: number;
+  windowExpiresAt: Date;
+};
+
 /**
- * Clear login attempts on successful login
+ * Check if login is allowed for this identifier (PostgreSQL durable, memory fallback).
  */
-export function clearLoginAttempts(identifier: string): void {
-  loginAttempts.delete(identifier);
+export async function checkLoginAllowed(identifier: string): Promise<{
+  allowed: boolean;
+  remainingAttempts: number;
+  lockedUntil: Date | null;
+  message: string;
+  source: "postgres" | "fallback";
+}> {
+  const key = loginBucketKey(identifier);
+
+  try {
+    const rows = await prisma.$queryRaw<BucketRow[]>(
+      Prisma.sql`
+        SELECT "count", "windowExpiresAt"
+        FROM "RateLimitBucket"
+        WHERE "key" = ${key} AND "windowExpiresAt" > NOW()
+        LIMIT 1
+      `,
+    );
+
+    const row = rows?.[0];
+    if (!row) {
+      return {
+        allowed: true,
+        remainingAttempts: MAX_LOGIN_ATTEMPTS,
+        lockedUntil: null,
+        message: "OK",
+        source: "postgres",
+      };
+    }
+
+    const count = Number(row.count);
+    const expiresAt = new Date(row.windowExpiresAt);
+    if (count >= MAX_LOGIN_ATTEMPTS) {
+      const remainingMs = Math.max(1, expiresAt.getTime() - Date.now());
+      const remainingMin = Math.ceil(remainingMs / 60_000);
+      return {
+        allowed: false,
+        remainingAttempts: 0,
+        lockedUntil: expiresAt,
+        message: `Account locked. Try again in ${remainingMin} minute${remainingMin > 1 ? "s" : ""}.`,
+        source: "postgres",
+      };
+    }
+
+    return {
+      allowed: true,
+      remainingAttempts: Math.max(0, MAX_LOGIN_ATTEMPTS - count),
+      lockedUntil: null,
+      message: "OK",
+      source: "postgres",
+    };
+  } catch (error) {
+    warnFallbackOnce(error);
+    return checkLoginAllowedMemory(normalizeLoginIdentifier(identifier));
+  }
+}
+
+/**
+ * Record a failed login attempt atomically in PostgreSQL RateLimitBucket.
+ */
+export async function recordFailedLogin(identifier: string): Promise<{
+  locked: boolean;
+  remainingAttempts: number;
+  lockedUntil: Date | null;
+  source: "postgres" | "fallback";
+}> {
+  const key = loginBucketKey(identifier);
+
+  try {
+    const rows = await prisma.$queryRaw<BucketRow[]>(
+      Prisma.sql`
+        INSERT INTO "RateLimitBucket" ("key", "count", "windowExpiresAt", "updatedAt")
+        VALUES (${key}, 1, NOW() + (${ATTEMPT_WINDOW_MS} * INTERVAL '1 millisecond'), NOW())
+        ON CONFLICT ("key") DO UPDATE
+        SET
+          "count" = CASE
+            WHEN "RateLimitBucket"."windowExpiresAt" <= NOW() THEN 1
+            ELSE "RateLimitBucket"."count" + 1
+          END,
+          "windowExpiresAt" = CASE
+            WHEN "RateLimitBucket"."windowExpiresAt" <= NOW()
+              THEN NOW() + (${ATTEMPT_WINDOW_MS} * INTERVAL '1 millisecond')
+            WHEN "RateLimitBucket"."count" + 1 >= ${MAX_LOGIN_ATTEMPTS}
+              THEN GREATEST(
+                "RateLimitBucket"."windowExpiresAt",
+                NOW() + (${LOCKOUT_DURATION_MS} * INTERVAL '1 millisecond')
+              )
+            ELSE "RateLimitBucket"."windowExpiresAt"
+          END,
+          "updatedAt" = NOW()
+        RETURNING "count", "windowExpiresAt"
+      `,
+    );
+
+    const row = rows?.[0];
+    if (!row) {
+      throw new Error("Empty result from login RateLimitBucket upsert");
+    }
+
+    const count = Number(row.count);
+    const locked = count >= MAX_LOGIN_ATTEMPTS;
+    return {
+      locked,
+      remainingAttempts: Math.max(0, MAX_LOGIN_ATTEMPTS - count),
+      lockedUntil: locked ? new Date(row.windowExpiresAt) : null,
+      source: "postgres",
+    };
+  } catch (error) {
+    warnFallbackOnce(error);
+    return recordFailedLoginMemory(normalizeLoginIdentifier(identifier));
+  }
+}
+
+/**
+ * Clear login attempts on successful login.
+ */
+export async function clearLoginAttempts(identifier: string): Promise<void> {
+  const normalized = normalizeLoginIdentifier(identifier);
+  loginAttempts.delete(normalized);
+  const key = loginBucketKey(identifier);
+  try {
+    await prisma.$executeRaw(
+      Prisma.sql`DELETE FROM "RateLimitBucket" WHERE "key" = ${key}`,
+    );
+  } catch (error) {
+    warnFallbackOnce(error);
+  }
 }
 
 /**

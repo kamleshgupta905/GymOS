@@ -17,12 +17,13 @@ const updateCommissionSchema = z.object({
 });
 
 import { prisma } from '@/lib/prisma';
-import { auth } from '@/lib/auth';
 import { Prisma } from '@prisma/client';
 import { createLogger } from "@/lib/logger";
 import { ApiErrors } from "@/lib/api-handler";
 import { withRateLimit } from "@/lib/middleware/rate-limit";
-import { getGymContext, GymContextError } from "@/domains/tenancy";
+import { GymContextError } from "@/domains/tenancy";
+import { PermissionError, requirePermission } from "@/lib/permissions";
+import { requireAuthorizedGymContext } from "@/lib/rbac/route-guard";
 
 const logger = createLogger("api-trainers");
 
@@ -32,23 +33,36 @@ export async function GET(request: NextRequest) {
   if (rl) return rl;
 
   try {
-    const session = await auth();
-    if (!session?.user) {
-      return ApiErrors.unauthorized();
+    const authCtx = await requireAuthorizedGymContext(request);
+    if (authCtx instanceof NextResponse) return authCtx;
+    const { session, gymId, accountMemberRole, isTrainer } = authCtx;
+
+    if (!isTrainer) {
+      try {
+        requirePermission(session, "canViewReports", accountMemberRole);
+      } catch (error) {
+        if (error instanceof PermissionError) {
+          return ApiErrors.permissionDenied("canViewReports");
+        }
+        throw error;
+      }
     }
 
-    const { gymId } = await getGymContext(request);
-
     const searchParams = request.nextUrl.searchParams;
-    const trainerId = searchParams.get('trainerId');
+    const requestedTrainerId = searchParams.get('trainerId');
     const month = searchParams.get('month');
     const year = searchParams.get('year');
     const isPaid = searchParams.get('isPaid');
 
     const where: Prisma.TrainerCommissionWhereInput = { gymId };
 
-    if (trainerId) {
-      where.trainerId = trainerId;
+    if (isTrainer) {
+      if (requestedTrainerId && requestedTrainerId !== session.user.id) {
+        return ApiErrors.forbidden("Trainers can only view their own commissions");
+      }
+      where.trainerId = session.user.id;
+    } else if (requestedTrainerId) {
+      where.trainerId = requestedTrainerId;
     }
 
     if (month) {
@@ -119,12 +133,9 @@ export async function POST(request: NextRequest) {
   if (rl) return rl;
 
   try {
-    const session = await auth();
-    if (!session?.user) {
-      return ApiErrors.unauthorized();
-    }
-
-    const { gymId } = await getGymContext(request);
+    const authCtx = await requireAuthorizedGymContext(request, { adminOnly: true });
+    if (authCtx instanceof NextResponse) return authCtx;
+    const { gymId } = authCtx;
 
     const parsedBody = await parseJsonBody(request, createCommissionSchema);
     if (!parsedBody.ok) return parsedBody.response;
@@ -212,30 +223,27 @@ export async function PATCH(request: NextRequest) {
   if (rl) return rl;
 
   try {
-    const session = await auth();
-    if (!session?.user) {
-      return ApiErrors.unauthorized();
-    }
-
-    const { gymId } = await getGymContext(request);
+    const authCtx = await requireAuthorizedGymContext(request, { adminOnly: true });
+    if (authCtx instanceof NextResponse) return authCtx;
+    const { gymId } = authCtx;
 
     const parsedBody = await parseJsonBody(request, updateCommissionSchema);
     if (!parsedBody.ok) return parsedBody.response;
     const { commissionId, isPaid } = parsedBody.data;
 
-    const existing = await prisma.trainerCommission.findFirst({
+    const updated = await prisma.trainerCommission.updateMany({
       where: { id: commissionId, gymId },
-    });
-    if (!existing) {
-      return ApiErrors.notFound("Commission");
-    }
-
-    const commission = await prisma.trainerCommission.update({
-      where: { id: commissionId },
       data: {
         isPaid: isPaid ?? true,
         paidDate: isPaid ? new Date() : null,
       },
+    });
+    if (updated.count === 0) {
+      return ApiErrors.notFound("Commission");
+    }
+
+    const commission = await prisma.trainerCommission.findFirst({
+      where: { id: commissionId, gymId },
       include: {
         User: {
           select: {

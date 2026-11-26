@@ -15,6 +15,8 @@ import { auth } from "@/lib/auth";
 import { ApiErrors } from "@/lib/api-handler";
 import { parseJsonBody } from "@/lib/security/parse-json-body";
 import { findUserByLoginIdentifier } from "@/lib/auth/provision-owner";
+import { getAccountMemberRole } from "@/lib/account-scope";
+import { isAccountAdminRole } from "@/lib/rbac/account-roles";
 import {
   resolveAccountIdForRequest,
   userBelongsToAccount,
@@ -69,8 +71,15 @@ export async function requestPasswordResetHandler(request: NextRequest) {
 export async function issueAdminRecoveryHandler(request: NextRequest) {
   const session = await auth();
   if (!session?.user?.id) return ApiErrors.unauthorized();
-  if (session.user.role !== "ADMIN") {
-    return ApiErrors.forbidden("Admin access required");
+  if (session.user.mustChangePassword) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: "Password change required before accessing this resource",
+        code: "PASSWORD_CHANGE_REQUIRED",
+      },
+      { status: 403 },
+    );
   }
 
   const parsed = await parseJsonBody(request, adminRecoverySchema);
@@ -79,6 +88,16 @@ export async function issueAdminRecoveryHandler(request: NextRequest) {
   const accountId = await resolveAccountIdForRequest(session.user.id, request);
   if (!accountId) {
     return ApiErrors.badRequest("No account context available.");
+  }
+
+  const accountMemberRole = await getAccountMemberRole(session.user.id, accountId);
+  if (
+    !isAccountAdminRole({
+      accountMemberRole,
+      userRole: session.user.role,
+    })
+  ) {
+    return ApiErrors.forbidden("Admin access required");
   }
 
   const { targetUserId } = parsed.data;
@@ -95,9 +114,18 @@ export async function issueAdminRecoveryHandler(request: NextRequest) {
 
   const targetUser = await prisma.user.findUnique({
     where: { id: targetUserId },
-    select: { id: true, isActive: true, contactNumber: true, name: true },
+    select: {
+      id: true,
+      isActive: true,
+      isSuperAdmin: true,
+      contactNumber: true,
+      name: true,
+    },
   });
   if (!targetUser || !targetUser.isActive) {
+    return ApiErrors.notFound("User");
+  }
+  if (targetUser.isSuperAdmin && !session.user.isSuperAdmin) {
     return ApiErrors.notFound("User");
   }
 
@@ -113,6 +141,9 @@ export async function issueAdminRecoveryHandler(request: NextRequest) {
     prisma.passwordResetToken.create({
       data: {
         userId: targetUser.id,
+        accountId,
+        issuedByUserId: session.user.id,
+        purpose: "ADMIN_RECOVERY",
         tokenHash,
         expiresAt,
       },

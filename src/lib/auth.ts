@@ -85,7 +85,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const identifier = credentials.contactNumber as string;
 
-        const gate = checkLoginAllowed(identifier);
+        const gate = await checkLoginAllowed(identifier);
         if (!gate.allowed) {
           throw new Error(gate.message);
         }
@@ -96,12 +96,12 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const user = await findUserByLoginIdentifier(identifier);
 
         if (!user || !user.isActive) {
-          recordFailedLogin(identifier);
+          await recordFailedLogin(identifier);
           throw new Error("Invalid credentials");
         }
 
         if (!user.passwordHash) {
-          recordFailedLogin(identifier);
+          await recordFailedLogin(identifier);
           throw new Error("Sign in with Google or GitHub for this account");
         }
 
@@ -111,15 +111,15 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         );
 
         if (!isPasswordValid) {
-          recordFailedLogin(identifier);
+          await recordFailedLogin(identifier);
           throw new Error("Invalid credentials");
         }
 
-        if (process.env.NODE_ENV === "production" && !user.accountId) {
+        if (process.env.NODE_ENV === "production" && !user.accountId && !user.isSuperAdmin) {
           throw new Error("Invalid credentials");
         }
 
-        clearLoginAttempts(identifier);
+        await clearLoginAttempts(identifier);
 
         if (isDemoModeEnabled()) {
           await ensureUserLinkedToDemoAccount(user.id);
@@ -132,6 +132,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           name: user.name,
           role: user.role,
           isActive: user.isActive,
+          isSuperAdmin: user.isSuperAdmin,
+          mustChangePassword: user.mustChangePassword,
           rememberMe,
         };
       },
@@ -173,12 +175,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         user.name = dbUser.name;
         user.role = dbUser.role;
         user.isActive = dbUser.isActive;
+        user.isSuperAdmin = dbUser.isSuperAdmin;
+        user.mustChangePassword = dbUser.mustChangePassword;
         return true;
       } catch {
         return false;
       }
     },
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger }) {
       const REFRESH_MS = 5 * 60 * 1000;
       const now = Date.now();
 
@@ -188,6 +192,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           id: user.id as string,
           role: user.role as Role,
           isActive: user.isActive !== false,
+          isSuperAdmin: user.isSuperAdmin === true,
+          mustChangePassword: user.mustChangePassword === true,
           isActiveCheckedAt: now,
           rememberMe: user.rememberMe,
         } as JWT;
@@ -195,19 +201,31 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
       if (token.id && typeof token.id === "string") {
         const checkedAt = token.isActiveCheckedAt ?? 0;
-        const stale = now - checkedAt >= REFRESH_MS || token.isActive === undefined;
+        const stale =
+          trigger === "update" ||
+          token.mustChangePassword === true ||
+          now - checkedAt >= REFRESH_MS ||
+          token.isActive === undefined;
         if (!stale) {
           return token as JWT;
         }
 
         const dbUser = await prisma.user.findUnique({
           where: { id: token.id },
-          select: { isActive: true },
+          select: {
+            isActive: true,
+            isSuperAdmin: true,
+            mustChangePassword: true,
+            role: true,
+          },
         });
 
         return {
           ...token,
+          role: (dbUser?.role ?? token.role) as Role,
           isActive: dbUser?.isActive ?? false,
+          isSuperAdmin: dbUser?.isSuperAdmin === true,
+          mustChangePassword: dbUser?.mustChangePassword === true,
           isActiveCheckedAt: now,
         } as JWT;
       }
@@ -217,6 +235,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     session({ session, token }) {
       session.user.id = token.id as string;
       session.user.role = token.role as Role;
+      session.user.isSuperAdmin = token.isSuperAdmin === true;
+      session.user.mustChangePassword = token.mustChangePassword === true;
       return session;
     },
   },

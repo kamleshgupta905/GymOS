@@ -98,9 +98,10 @@ export class PaymentServiceAdapter implements IPaymentService {
 
   deleteDuplicatePayment(
     paymentId: string,
+    gymId: string,
     userId: string,
     reason: string
   ): Promise<void> {
-    return libDeleteDuplicatePayment(paymentId, userId, reason);
+    return libDeleteDuplicatePayment(paymentId, gymId, userId, reason);
   }
 }

@@ -34,8 +34,8 @@ export interface IPlanCommands {
 }
 
 export interface IMembershipQueries {
-  getCurrentMembership(memberId: string): Promise<MembershipDTO | null>;
-  hasActiveMembership(memberId: string): Promise<boolean>;
+  getCurrentMembership(memberId: string, gymId: string): Promise<MembershipDTO | null>;
+  hasActiveMembership(memberId: string, gymId: string): Promise<boolean>;
 }
 
 /**
@@ -47,7 +47,8 @@ export interface IMembershipService extends IMembershipQueries {
   ): Promise<MembershipMutationResultDTO>;
   calculateMembershipEndDate(startDate: Date, durationDays: number): Date;
   shouldExtendMembership(
-    memberId: string
+    memberId: string,
+    gymId: string
   ): Promise<{ shouldExtend: boolean; currentEndDate?: Date }>;
 }
 

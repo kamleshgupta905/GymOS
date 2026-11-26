@@ -108,7 +108,7 @@ export async function createAdmission(
   validatePaymentCreateContext({ amount, paymentDate: paymentDateOnly });
 
   // Create member with member ID
-  const memberId = await getNextMemberId(phone);
+  const memberId = await getNextMemberId(phone, gymId);
   
   const member = await prisma.member.create({
     data: {
