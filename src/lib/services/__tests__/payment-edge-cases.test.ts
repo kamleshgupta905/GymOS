@@ -12,6 +12,7 @@ import { createOrExtendMembership } from "@/lib/services/membership.service";
 import { PaymentStatus, MemberStatus, PaymentMethod } from "@prisma/client";
 import { toDateOnlyIST, addDaysIST } from "@/lib/date-only";
 import { BusinessRuleViolation } from "@/lib/crud-business-validation";
+import { BUSINESS_RULES } from "@/lib/business-rules";
 import {
   DEFAULT_DEMO_ACCOUNT_ID,
   DEFAULT_DEMO_GYM_ID,
@@ -22,7 +23,7 @@ const createTestMember = async (overrides = {}) => {
   const phone = `9${Math.random().toString().slice(2, 11)}`;
   return prisma.member.create({
     data: {
-      id: `MEM-TEST-${Date.now()}`,
+      id: `MEM-TEST-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       gymId: DEFAULT_DEMO_GYM_ID,
       name: "Test Member",
       phone,
@@ -104,9 +105,12 @@ describe("Payment Edge Cases", () => {
       ).rejects.toThrow(BusinessRuleViolation);
     });
 
-    test("allows payment outside 2-day window", async () => {
+    test("allows payment outside configured duplicate day window", async () => {
       const day0 = toDateOnlyIST(new Date());
-      const day3 = addDaysIST(day0, 3);
+      const outsideDay = addDaysIST(
+        day0,
+        BUSINESS_RULES.PAYMENT.DUPLICATE_IST_CALENDAR_DAY_SPAN + 1,
+      );
 
       // Day 0: First payment
       await createPayment({
@@ -119,13 +123,13 @@ describe("Payment Edge Cases", () => {
         userId: testUser.id,
       });
 
-      // Day 3: Not duplicate (outside window)
+      // Outside duplicate span: Not duplicate
       const payment2 = await createPayment({
         memberId: testMember.id,
         gymId: testMember.gymId,
         amount: 700,
         paymentMethod: PaymentMethod.UPI,
-        paymentDate: day3,
+        paymentDate: outsideDay,
         planId: "monthly",
         userId: testUser.id,
       });
@@ -162,8 +166,9 @@ describe("Payment Edge Cases", () => {
       expect(payment2.isDuplicate).toBe(false);
     });
 
-    test("detects duplicate at ₹5 threshold boundary", async () => {
+    test("detects duplicate at configured amount threshold boundary", async () => {
       const today = toDateOnlyIST(new Date());
+      const threshold = BUSINESS_RULES.PAYMENT.DUPLICATE_AMOUNT_THRESHOLD;
 
       await createPayment({
         memberId: testMember.id,
@@ -175,12 +180,12 @@ describe("Payment Edge Cases", () => {
         userId: testUser.id,
       });
 
-      // ₹705 = duplicate (within ₹5)
+      // Within threshold = duplicate
       await expect(
         createPayment({
           memberId: testMember.id,
           gymId: testMember.gymId,
-          amount: 705,
+          amount: 700 + threshold,
           paymentMethod: PaymentMethod.UPI,
           paymentDate: today,
           planId: "monthly",
@@ -188,11 +193,11 @@ describe("Payment Edge Cases", () => {
         })
       ).rejects.toThrow(BusinessRuleViolation);
 
-      // ₹706 = not duplicate (outside ₹5)
+      // Outside threshold = not duplicate
       const payment = await createPayment({
         memberId: testMember.id,
         gymId: testMember.gymId,
-        amount: 706,
+        amount: 700 + threshold + 1,
         paymentMethod: PaymentMethod.UPI,
         paymentDate: today,
         planId: "monthly",

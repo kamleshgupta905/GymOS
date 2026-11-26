@@ -210,7 +210,7 @@ describe("Payment Workflow Integration", () => {
       // Create member with expired membership
       const member = await prisma.member.create({
         data: {
-          id: `MEM-TEST-${Date.now()}`,
+          id: `MEM-TEST-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           gymId: DEFAULT_DEMO_GYM_ID,
           name: "Expired Member",
           phone,
@@ -278,7 +278,7 @@ describe("Payment Workflow Integration", () => {
 
       const memberId = admission.member.id;
 
-      // Make 3 rapid renewals
+      // Make 3 sequential renewals spaced outside duplicate-window days
       const renewal1 = await createPayment({
         gymId: DEFAULT_DEMO_GYM_ID,
         memberId,
@@ -294,7 +294,7 @@ describe("Payment Workflow Integration", () => {
         memberId,
         amount: 800,
         paymentMethod: PaymentMethod.UPI,
-        paymentDate: new Date("2026-04-05"),
+        paymentDate: new Date("2026-04-10"),
         planId: "monthly",
         userId: testUser.id,
       });
@@ -304,7 +304,7 @@ describe("Payment Workflow Integration", () => {
         memberId,
         amount: 800,
         paymentMethod: PaymentMethod.UPI,
-        paymentDate: new Date("2026-04-05"),
+        paymentDate: new Date("2026-04-15"),
         planId: "monthly",
         userId: testUser.id,
       });

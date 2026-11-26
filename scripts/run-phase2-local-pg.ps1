@@ -41,7 +41,7 @@ Invoke-PgSql "postgres" "CREATE DATABASE $VerifyDb;"
 $env:DATABASE_URL = "postgresql://${PgUser}:${PgPass}@${PgHost}:${PgPort}/${TestDb}"
 $env:DIRECT_DATABASE_URL = $env:DATABASE_URL
 
-Write-Host "2. Applying pre-Phase-2 baseline migrations & seeding legacy customer data..."
+Write-Host "2. Applying pre-Phase-2 baseline migrations, recording in _prisma_migrations & seeding legacy customer data..."
 Get-ChildItem "prisma\migrations" -Directory | Where-Object { $_.Name -notmatch '^20261126' } | Sort-Object Name | ForEach-Object {
   $sql = Join-Path $_.FullName "migration.sql"
   if (Get-Command psql -ErrorAction SilentlyContinue) {
@@ -50,8 +50,8 @@ Get-ChildItem "prisma\migrations" -Directory | Where-Object { $_.Name -notmatch 
   } else {
     Get-Content $sql -Raw | docker exec -i -e PGPASSWORD=$PgPass fitness360-pg psql -U $PgUser -d $TestDb -v ON_ERROR_STOP=1
   }
+  npx prisma migrate resolve --applied $_.Name
 }
-npm run db:seed-demo-gym
 node scripts/verify-legacy-data-preservation.mjs seed-legacy
 node scripts/verify-legacy-data-preservation.mjs snapshot $SnapshotFile
 
@@ -72,7 +72,8 @@ npm run db:seed:gymos
 Write-Host "5. Verifying legacy counts, relationships & backfills post-migration..."
 node scripts/verify-legacy-data-preservation.mjs verify-post $SnapshotFile
 
-Write-Host "6. Running live PostgreSQL validation assertions (Steps 2-5 + Super Admin auth)..."
+Write-Host "6. Verifying demo gym seed & running live PostgreSQL validation assertions (Steps 2-5 + Super Admin auth)..."
+npm run db:seed-demo-gym
 npm run db:validate:phase2
 
 Write-Host "7. Testing documented pg_restore rollback on disposable verify DB..."

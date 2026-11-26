@@ -84,6 +84,7 @@ jobs:
       - run: npm ci
       - run: npx prisma generate
       - run: npx prisma migrate deploy
+      - run: npm run db:seed-demo-gym
       - name: Payment edge-case suites
         run: |
           npm test -- --testPathPatterns="payment-edge-cases|payment-workflows-integration|payment-dedupe-clustering"
@@ -173,7 +174,7 @@ jobs:
 
   e2e-smoke:
     name: Playwright smoke
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymkhana_ci
       DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymkhana_ci

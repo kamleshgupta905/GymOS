@@ -20,13 +20,13 @@ psql -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -d postgres -v ON_ERROR_STOP=1 -c "C
 export DATABASE_URL="postgresql://${PGUSER}:${PGPASSWORD}@${PGHOST}:${PGPORT}/${TEST_DB}"
 export DIRECT_DATABASE_URL="$DATABASE_URL"
 
-# 1. Apply pre-Phase-2 baseline migrations in order & seed legacy fixture
-for dir in prisma/migrations/*/; do
+# 1. Apply pre-Phase-2 baseline migrations in order, record them in _prisma_migrations, & seed legacy fixture
+for dir in $(LC_ALL=C printf '%s\n' prisma/migrations/*/ | sort); do
   name=$(basename "$dir")
   [[ "$name" == 20261126* ]] && continue
   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "${dir}migration.sql"
+  npx prisma migrate resolve --applied "$name"
 done
-npm run db:seed-demo-gym
 node scripts/verify-legacy-data-preservation.mjs seed-legacy
 node scripts/verify-legacy-data-preservation.mjs snapshot "$SNAPSHOT_FILE"
 
@@ -41,7 +41,8 @@ npm run db:seed:gymos
 # 4. Verify legacy counts, relationships, and backfills post-migration
 node scripts/verify-legacy-data-preservation.mjs verify-post "$SNAPSHOT_FILE"
 
-# 5. Run real PostgreSQL validation assertions (Steps 2-5 + Super Admin auth)
+# 5. Verify default demo gym seeding & run live PostgreSQL validation assertions
+npm run db:seed-demo-gym
 npm run db:validate:phase2
 
 # 6. Verify rollback restore into clean database
