@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { readEnvVar } from "@/lib/prisma-env";
 
 let cached: SupabaseClient | null = null;
 
@@ -7,11 +8,11 @@ let cached: SupabaseClient | null = null;
  */
 export function getSupabaseServiceClient(): SupabaseClient {
   if (cached) return cached;
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const url = readEnvVar("NEXT_PUBLIC_SUPABASE_URL");
+  const serviceKey = readEnvVar("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceKey) {
     throw new Error(
-      "Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY for Supabase service client."
+      "Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY for Supabase service client.",
     );
   }
   cached = createClient(url, serviceKey, {

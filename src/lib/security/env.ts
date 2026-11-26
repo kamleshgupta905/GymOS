@@ -75,9 +75,21 @@ export function validateServerEnv(): EnvValidationResult {
   const turnstileSecret =
     readEnvVar("TURNSTILE_SECRET_KEY") ??
     readEnvVar("CLOUDFLARE_TURNSTILE_SECRET_KEY");
-  if (isProd && readEnvVar("ENABLE_PUBLIC_SIGNUP") === "true" && !turnstileSecret) {
-    errors.push(
-      "TURNSTILE_SECRET_KEY is required in production when ENABLE_PUBLIC_SIGNUP is true",
+  const turnstileSiteKey = readEnvVar("NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY")?.trim();
+  if (isProd && readEnvVar("ENABLE_PUBLIC_SIGNUP") === "true") {
+    if (!turnstileSecret) {
+      errors.push(
+        "TURNSTILE_SECRET_KEY is required in production when ENABLE_PUBLIC_SIGNUP is true",
+      );
+    }
+    if (!turnstileSiteKey) {
+      warnings.push(
+        "NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY is not set; browser Turnstile widgets will fail closed until configured",
+      );
+    }
+  } else if (Boolean(turnstileSecret) !== Boolean(turnstileSiteKey)) {
+    warnings.push(
+      "TURNSTILE_SECRET_KEY and NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY must both be configured together",
     );
   } else if (isProd && !turnstileSecret) {
     warnings.push(
@@ -86,8 +98,16 @@ export function validateServerEnv(): EnvValidationResult {
   }
 
   const serviceRole = readEnvVar("SUPABASE_SERVICE_ROLE_KEY");
-  if (serviceRole && !readEnvVar("NEXT_PUBLIC_SUPABASE_URL")) {
+  const supabaseUrl = readEnvVar("NEXT_PUBLIC_SUPABASE_URL");
+  if (serviceRole && !supabaseUrl) {
     warnings.push("SUPABASE_SERVICE_ROLE_KEY is set but NEXT_PUBLIC_SUPABASE_URL is missing");
+  }
+  if (isProd && supabaseUrl && !supabaseUrl.startsWith("https://")) {
+    errors.push("NEXT_PUBLIC_SUPABASE_URL must use https:// in production");
+  }
+  const storageBucket = readEnvVar("SUPABASE_STORAGE_BUCKET");
+  if (storageBucket && !/^[a-z0-9][a-z0-9._-]{1,61}[a-z0-9]$/.test(storageBucket)) {
+    errors.push("SUPABASE_STORAGE_BUCKET contains invalid characters");
   }
 
   return { ok: errors.length === 0, errors, warnings };
