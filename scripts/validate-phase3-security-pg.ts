@@ -184,7 +184,9 @@ async function main() {
       data: {
         accountId: accA.id,
         planId: proPlan.id,
+        submittedByUserId: ownerA.id,
         amountInr: proPlan.priceInr,
+        upiVpa: "gymos@upi",
         utrNumber: `UTRSEC${suffix}`,
         status: "PENDING",
       },
