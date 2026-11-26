@@ -155,6 +155,7 @@ jobs:
           npm run db:seed:gymos
           npm run db:validate:phase2
           npm run db:validate:phase3
+          npm run db:validate:phase4-d1
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymkhana_ci
           DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymkhana_ci

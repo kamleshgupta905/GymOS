@@ -11,6 +11,8 @@ export type OAuthProfile = {
   providerUserId: string;
   email: string;
   name: string;
+  gymName?: string;
+  slug?: string;
 };
 
 export async function resolveOAuthUser(profile: OAuthProfile): Promise<User> {
@@ -58,9 +60,18 @@ export async function resolveOAuthUser(profile: OAuthProfile): Promise<User> {
     throw new Error("Public signup is disabled until security verification is complete");
   }
 
+  // Phase D1 security invariant: never silently fabricate a "My Gym" trial workspace
+  // without explicit gym onboarding details. Full browser OAuth gym setup UI belongs in D3.
+  const gymName = profile.gymName?.trim();
+  if (!gymName) {
+    throw new Error("OAuth signup requires gym workspace onboarding details");
+  }
+
   const user = await provisionOwnerAccount({
     email,
     name: profile.name.trim() || email.split("@")[0] || "Owner",
+    gymName,
+    slug: profile.slug,
   });
 
   await prisma.userAuthProvider.create({

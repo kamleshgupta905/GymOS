@@ -3,16 +3,19 @@
 import { signIn } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
+  Building2,
   CheckCircle2,
   Dumbbell,
   Eye,
   EyeOff,
+  Globe,
   Loader2,
   Lock,
   Mail,
+  ShieldCheck,
   User,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,6 +23,32 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AuthDivider, OAuthButtons } from "@/components/auth/OAuthButtons";
 import { APP_NAME, MARKETING_SITE_URL, MARKETING_SITE_LABEL } from "@/lib/site-config";
+import { buildAutoGymSlugBase } from "@/lib/tenancy/slug-validation";
+
+type TurnstileApi = {
+  render: (
+    container: HTMLElement,
+    options: {
+      sitekey: string;
+      action?: string;
+      theme?: "dark" | "light" | "auto";
+      callback: (token: string) => void;
+      "expired-callback"?: () => void;
+      "error-callback"?: () => void;
+    },
+  ) => string;
+  reset: (widgetId?: string) => void;
+  remove: (widgetId?: string) => void;
+};
+
+declare global {
+  interface Window {
+    turnstile?: TurnstileApi;
+  }
+}
+
+const TURNSTILE_SITE_KEY =
+  process.env.NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY?.trim() ?? "";
 
 function getSafeCallbackUrl(url: string | null): string {
   const defaultUrl = "/dashboard";
@@ -41,12 +70,80 @@ function SignupForm() {
   const searchParams = useSearchParams();
   const callbackUrl = getSafeCallbackUrl(searchParams.get("callbackUrl"));
   const [name, setName] = useState("");
+  const [gymName, setGymName] = useState("");
+  const [slug, setSlug] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+
+  const turnstileContainerRef = useRef<HTMLDivElement | null>(null);
+  const turnstileWidgetIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!TURNSTILE_SITE_KEY || !turnstileContainerRef.current) return;
+
+    let cancelled = false;
+
+    const mountWidget = () => {
+      if (
+        cancelled ||
+        !window.turnstile ||
+        !turnstileContainerRef.current ||
+        turnstileWidgetIdRef.current
+      ) {
+        return;
+      }
+      turnstileWidgetIdRef.current = window.turnstile.render(
+        turnstileContainerRef.current,
+        {
+          sitekey: TURNSTILE_SITE_KEY,
+          action: "signup",
+          theme: "dark",
+          callback: (token) => setTurnstileToken(token),
+          "expired-callback": () => setTurnstileToken(""),
+          "error-callback": () => setTurnstileToken(""),
+        },
+      );
+    };
+
+    if (window.turnstile) {
+      mountWidget();
+    } else {
+      const existingScript = document.querySelector<HTMLScriptElement>(
+        'script[src^="https://challenges.cloudflare.com/turnstile/v0/api.js"]',
+      );
+      if (existingScript) {
+        existingScript.addEventListener("load", mountWidget);
+      } else {
+        const script = document.createElement("script");
+        script.src =
+          "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        script.async = true;
+        script.defer = true;
+        script.addEventListener("load", mountWidget);
+        document.head.appendChild(script);
+      }
+    }
+
+    return () => {
+      cancelled = true;
+      if (turnstileWidgetIdRef.current && window.turnstile) {
+        window.turnstile.remove(turnstileWidgetIdRef.current);
+        turnstileWidgetIdRef.current = null;
+      }
+    };
+  }, []);
+
+  const resetTurnstile = () => {
+    setTurnstileToken("");
+    if (turnstileWidgetIdRef.current && window.turnstile) {
+      window.turnstile.reset(turnstileWidgetIdRef.current);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,18 +154,35 @@ function SignupForm() {
       return;
     }
 
+    if (!turnstileToken) {
+      setError("Please complete the security verification check");
+      return;
+    }
+
     setIsLoading(true);
 
     try {
+      const payload: Record<string, unknown> = {
+        name,
+        gymName,
+        email,
+        password,
+        turnstileToken,
+      };
+      if (slug.trim()) {
+        payload.slug = slug.trim().toLowerCase();
+      }
+
       const res = await fetch("/api/auth/signup", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password }),
+        body: JSON.stringify(payload),
       });
 
       const data = await res.json().catch(() => ({}));
 
       if (!res.ok) {
+        resetTurnstile();
         setError(data.error || data.message || "Sign up failed. Please try again.");
         return;
       }
@@ -87,11 +201,14 @@ function SignupForm() {
 
       window.location.href = callbackUrl;
     } catch {
+      resetTurnstile();
       setError("An error occurred. Please try again.");
     } finally {
       setIsLoading(false);
     }
   };
+
+  const suggestedSlug = gymName.trim() ? buildAutoGymSlugBase(gymName) : "iron-peak-gym";
 
   return (
     <div className="min-h-screen bg-black text-white flex">
@@ -124,6 +241,9 @@ function SignupForm() {
 
             <div className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl p-8">
               <OAuthButtons callbackUrl={callbackUrl} disabled={isLoading} />
+              <p className="mt-2 text-center text-[11px] text-white/40">
+                Existing owners can continue with Google or GitHub; new gyms should complete the email form below.
+              </p>
               <AuthDivider label="or sign up with email" />
 
               <form onSubmit={handleSubmit} className="space-y-5">
@@ -144,6 +264,48 @@ function SignupForm() {
                       placeholder="Your name"
                     />
                   </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="gymName" className="text-sm text-white/70">
+                    Gym name
+                  </Label>
+                  <div className="relative">
+                    <Building2 className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-white/40" />
+                    <Input
+                      id="gymName"
+                      name="gymName"
+                      autoComplete="organization"
+                      value={gymName}
+                      onChange={(e) => setGymName(e.target.value)}
+                      required
+                      minLength={2}
+                      maxLength={80}
+                      className="h-12 pl-11 bg-white/5 border-white/10 text-white placeholder:text-white/30 focus-visible:border-orange-500/50 focus-visible:ring-orange-500/30 rounded-xl"
+                      placeholder="e.g. Iron Peak Fitness"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="slug" className="text-sm text-white/70">
+                    Workspace URL slug <span className="text-white/40">(optional)</span>
+                  </Label>
+                  <div className="relative">
+                    <Globe className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-white/40" />
+                    <Input
+                      id="slug"
+                      name="slug"
+                      value={slug}
+                      onChange={(e) => setSlug(e.target.value)}
+                      maxLength={50}
+                      className="h-12 pl-11 bg-white/5 border-white/10 text-white placeholder:text-white/30 focus-visible:border-orange-500/50 focus-visible:ring-orange-500/30 rounded-xl"
+                      placeholder={suggestedSlug}
+                    />
+                  </div>
+                  <p className="text-xs text-white/40">
+                    Lowercase letters, numbers, and hyphens only. Leave blank to auto-generate.
+                  </p>
                 </div>
 
                 <div className="space-y-2">
@@ -215,6 +377,20 @@ function SignupForm() {
                     />
                   </div>
                 </div>
+
+                {TURNSTILE_SITE_KEY ? (
+                  <div className="space-y-2">
+                    <Label className="text-sm text-white/70 flex items-center gap-2">
+                      <ShieldCheck className="h-4 w-4 text-orange-400" />
+                      Security verification
+                    </Label>
+                    <div ref={turnstileContainerRef} className="min-h-[65px]" />
+                  </div>
+                ) : (
+                  <div className="p-3 rounded-xl bg-white/5 border border-white/10 text-xs text-white/50">
+                    Cloudflare Turnstile is not configured for this environment.
+                  </div>
+                )}
 
                 {error && (
                   <div

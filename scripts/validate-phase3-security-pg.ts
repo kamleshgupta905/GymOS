@@ -179,7 +179,9 @@ async function main() {
     assert.equal((await checkLoginAllowed(loginId)).allowed, true);
 
     // 6. Owner cannot verify SaaS UPI payment
-    const proPlan = await prisma.saasPlan.findFirstOrThrow();
+    const proPlan = await prisma.saasPlan.findFirstOrThrow({
+      where: { isActive: true, priceInr: { gt: 0 } },
+    });
     const saasPay = await prisma.saasUpiPayment.create({
       data: {
         accountId: accA.id,

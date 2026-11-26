@@ -72,6 +72,19 @@ export function validateServerEnv(): EnvValidationResult {
     warnings.push("Set QR_SECRET (dedicated) for attendance QR signing in production");
   }
 
+  const turnstileSecret =
+    readEnvVar("TURNSTILE_SECRET_KEY") ??
+    readEnvVar("CLOUDFLARE_TURNSTILE_SECRET_KEY");
+  if (isProd && readEnvVar("ENABLE_PUBLIC_SIGNUP") === "true" && !turnstileSecret) {
+    errors.push(
+      "TURNSTILE_SECRET_KEY is required in production when ENABLE_PUBLIC_SIGNUP is true",
+    );
+  } else if (isProd && !turnstileSecret) {
+    warnings.push(
+      "TURNSTILE_SECRET_KEY is not set; Turnstile-protected signup stays fail-closed until configured",
+    );
+  }
+
   const serviceRole = readEnvVar("SUPABASE_SERVICE_ROLE_KEY");
   if (serviceRole && !readEnvVar("NEXT_PUBLIC_SUPABASE_URL")) {
     warnings.push("SUPABASE_SERVICE_ROLE_KEY is set but NEXT_PUBLIC_SUPABASE_URL is missing");

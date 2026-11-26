@@ -41,6 +41,21 @@ export const DEFAULT_SAAS_PLANS = [
   },
 ] as const;
 
+export const TRIAL_PRO_48H_SLUG = "trial-pro-48h" as const;
+
+export const INTERNAL_TRIAL_PLAN = {
+  slug: TRIAL_PRO_48H_SLUG,
+  name: "Pro Trial (48 Hours)",
+  description: "Internal 48-hour Pro-feature trial plan (not displayed in public pricing catalog)",
+  priceInr: 0,
+  billingCycleDays: 2,
+  maxMembers: null,
+  maxLocations: 5,
+  sortOrder: 0,
+  isActive: false,
+  features: ["Multi-Branch", "Unlimited Members", "Priority Support", "Full Audit Logs"],
+} as const;
+
 export const DEFAULT_RBAC_ROLE_PERMISSIONS: ReadonlyArray<{
   role: AccountMemberRole;
   permission: string;
@@ -101,6 +116,33 @@ export async function seedGymosCatalog(prisma: PrismaClient) {
       },
     });
   }
+
+  await prisma.saasPlan.upsert({
+    where: { slug: INTERNAL_TRIAL_PLAN.slug },
+    create: {
+      slug: INTERNAL_TRIAL_PLAN.slug,
+      name: INTERNAL_TRIAL_PLAN.name,
+      description: INTERNAL_TRIAL_PLAN.description,
+      priceInr: INTERNAL_TRIAL_PLAN.priceInr,
+      billingCycleDays: INTERNAL_TRIAL_PLAN.billingCycleDays,
+      maxMembers: INTERNAL_TRIAL_PLAN.maxMembers,
+      maxLocations: INTERNAL_TRIAL_PLAN.maxLocations,
+      sortOrder: INTERNAL_TRIAL_PLAN.sortOrder,
+      features: [...INTERNAL_TRIAL_PLAN.features],
+      isActive: false,
+    },
+    update: {
+      name: INTERNAL_TRIAL_PLAN.name,
+      description: INTERNAL_TRIAL_PLAN.description,
+      priceInr: INTERNAL_TRIAL_PLAN.priceInr,
+      billingCycleDays: INTERNAL_TRIAL_PLAN.billingCycleDays,
+      maxMembers: INTERNAL_TRIAL_PLAN.maxMembers,
+      maxLocations: INTERNAL_TRIAL_PLAN.maxLocations,
+      sortOrder: INTERNAL_TRIAL_PLAN.sortOrder,
+      features: [...INTERNAL_TRIAL_PLAN.features],
+      isActive: false,
+    },
+  });
 
   for (const entry of DEFAULT_RBAC_ROLE_PERMISSIONS) {
     await prisma.rbacRolePermission.upsert({
