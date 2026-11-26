@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { createPayment } from "@/lib/services/payment.service";
 import { createOrExtendMembership } from "@/lib/services/membership.service";
 import { PaymentStatus, MemberStatus, PaymentMethod } from "@prisma/client";
-import { toDateOnlyIST, addDaysIST } from "@/lib/date-only";
+import { toDateOnlyIST, addDaysIST, todayIST } from "@/lib/date-only";
 import { BusinessRuleViolation } from "@/lib/crud-business-validation";
 import { BUSINESS_RULES } from "@/lib/business-rules";
 import {
@@ -211,39 +211,40 @@ describe("Payment Edge Cases", () => {
 
   describe("Membership Extension", () => {
     test("extends from current end date when active", async () => {
-      const april1 = new Date("2026-04-01");
-      const april10 = new Date("2026-04-10");
-      const april15 = new Date("2026-04-15");
-      const april16 = new Date("2026-04-16");
-      const may15 = new Date("2026-05-15");
+      const today = todayIST();
+      const activeStart = addDaysIST(today, -15);
+      const earlyPayDate = addDaysIST(today, -2);
+      const activeEnd = addDaysIST(today, 14);
+      const expectedStart = addDaysIST(activeEnd, 1);
+      const expectedEnd = addDaysIST(expectedStart, 29);
 
-      // Create membership ending April 15
+      // Create active membership ending 14 days in the future
       await prisma.membership.create({
         data: {
           memberId: testMember.id,
-        gymId: testMember.gymId,
+          gymId: testMember.gymId,
           planId: "monthly",
-          startDate: april1,
-          endDate: april15,
+          startDate: activeStart,
+          endDate: activeEnd,
           amount: 700,
         },
       });
 
-      // Pay on April 10 (5 days early)
+      // Pay before expiry while membership is still active
       const result = await createPayment({
         memberId: testMember.id,
         gymId: testMember.gymId,
         amount: 700,
         paymentMethod: PaymentMethod.UPI,
-        paymentDate: april10,
+        paymentDate: earlyPayDate,
         planId: "monthly",
         userId: testUser.id,
       });
 
-      // Should extend from April 16 (not lose 5 days)
+      // Should extend seamlessly from activeEnd + 1 (not lose remaining days)
       expect(result.membership).toBeDefined();
-      expect(result.membership!.startDate.toISOString()).toBe(april16.toISOString());
-      expect(result.membership!.endDate.toISOString()).toBe(may15.toISOString());
+      expect(result.membership!.startDate.toISOString()).toBe(expectedStart.toISOString());
+      expect(result.membership!.endDate.toISOString()).toBe(expectedEnd.toISOString());
       expect(result.wasExtended).toBe(true);
     });
 

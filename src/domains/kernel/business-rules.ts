@@ -82,9 +82,20 @@ export function shouldMergePaymentDuplicates(a: number, b: number): boolean {
 }
 
 export function getMembershipDuration(durationType: string): number {
+  const explicitDays = durationType.match(/\b(\d+)\s*days?\b/i);
+  if (explicitDays) {
+    const days = Number.parseInt(explicitDays[1]!, 10);
+    if (Number.isFinite(days) && days > 0) return days;
+  }
   const type = durationType.toUpperCase();
-  if (type.includes("YEAR") || type.includes("12")) return BUSINESS_RULES.MEMBERSHIP.DURATIONS.YEARLY;
-  if (type.includes("6") || type.includes("HALF")) return BUSINESS_RULES.MEMBERSHIP.DURATIONS.HALF_YEARLY;
-  if (type.includes("3") || type.includes("QUARTER")) return BUSINESS_RULES.MEMBERSHIP.DURATIONS.QUARTERLY;
+  if (type.includes("HALF") || /\b6\s*(?:M|MO|MONTHS?)?\b/.test(type)) {
+    return BUSINESS_RULES.MEMBERSHIP.DURATIONS.HALF_YEARLY;
+  }
+  if (type.includes("YEAR") || /\b12\s*(?:M|MO|MONTHS?)?\b/.test(type)) {
+    return BUSINESS_RULES.MEMBERSHIP.DURATIONS.YEARLY;
+  }
+  if (type.includes("QUARTER") || /\b3\s*(?:M|MO|MONTHS?)?\b/.test(type)) {
+    return BUSINESS_RULES.MEMBERSHIP.DURATIONS.QUARTERLY;
+  }
   return BUSINESS_RULES.MEMBERSHIP.DURATIONS.MONTHLY;
 }

@@ -13,8 +13,8 @@ test.describe("Dashboard smoke", () => {
     await expect(page.getByRole("heading", { name: /^dashboard$/i })).toBeVisible();
   });
 
-  test("shows Fitness360 branding and admin header", async ({ page }) => {
-    await expect(page.getByText(/fitness360/i).first()).toBeVisible();
+  test("shows GymOS branding and admin header", async ({ page }) => {
+    await expect(page.getByText(/gymos/i).first()).toBeVisible();
     await expect(page.getByRole("heading", { name: /welcome,/i })).toBeVisible();
     await expect(page.getByText("Administrator", { exact: true })).toBeVisible();
   });

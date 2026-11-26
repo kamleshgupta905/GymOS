@@ -7,6 +7,7 @@ import {
   todayIST,
   toDateOnlyIST,
 } from "@/domains/kernel/date-utils";
+import { getMembershipDuration } from "@/domains/kernel/business-rules";
 
 describe("date-utils IST", () => {
   it("toDateOnlyIST parses YYYY-MM-DD as UTC midnight", () => {
@@ -43,5 +44,15 @@ describe("date-utils IST", () => {
     const t = todayIST();
     expect(t.getUTCHours()).toBe(0);
     expect(t.getUTCMinutes()).toBe(0);
+  });
+
+  it("getMembershipDuration parses explicit days without confusing 30/60 days for 3/6 months", () => {
+    expect(getMembershipDuration("30 days")).toBe(30);
+    expect(getMembershipDuration("60 days")).toBe(60);
+    expect(getMembershipDuration("90 days")).toBe(90);
+    expect(getMembershipDuration("3 Months")).toBe(90);
+    expect(getMembershipDuration("Half-Yearly")).toBe(180);
+    expect(getMembershipDuration("Yearly")).toBe(365);
+    expect(getMembershipDuration("Monthly")).toBe(30);
   });
 });

@@ -107,7 +107,7 @@ jobs:
 
   prisma-migrate:
     name: Prisma migrate check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymkhana_ci
       DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymkhana_ci
@@ -140,7 +140,7 @@ jobs:
       - name: Install PostgreSQL 16 client tools for pg_dump / pg_restore
         run: |
           sudo apt-get update
-          sudo apt-get install -y postgresql-client-16 || sudo apt-get install -y postgresql-client
+          sudo apt-get install -y postgresql-client-16
       - name: Run full Phase 2 migration, legacy preservation, rollback, and validation gate
         run: bash scripts/run-phase2-local-pg.sh
         env:

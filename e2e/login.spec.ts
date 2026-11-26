@@ -5,10 +5,10 @@ test.describe("Login page smoke", () => {
     await page.goto("/login", { waitUntil: "domcontentloaded" });
   });
 
-  test("shows Fitness360 sign-in shell", async ({ page }) => {
-    await expect(page).toHaveTitle(/Fitness360/i);
+  test("shows GymOS sign-in shell", async ({ page }) => {
+    await expect(page).toHaveTitle(/GymOS/i);
     await expect(page.getByRole("heading", { name: /welcome back/i })).toBeVisible();
-    await expect(page.getByText(/sign in to your fitness360 account/i)).toBeVisible();
+    await expect(page.getByText(/sign in to your gymos workspace/i)).toBeVisible();
   });
 
   test("shows email or phone and password fields", async ({ page }) => {

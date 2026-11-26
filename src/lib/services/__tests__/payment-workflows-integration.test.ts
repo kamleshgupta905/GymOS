@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { createAdmission } from "@/lib/services/admission.service";
 import { createPayment } from "@/lib/services/payment.service";
 import { PaymentMethod, MemberStatus } from "@prisma/client";
-import { toDateOnlyIST, addDaysIST } from "@/lib/date-only";
+import { toDateOnlyIST, addDaysIST, todayIST } from "@/lib/date-only";
 import {
   DEFAULT_DEMO_ACCOUNT_ID,
   DEFAULT_DEMO_GYM_ID,
@@ -37,7 +37,17 @@ describe("Payment Workflow Integration", () => {
   });
 
   afterEach(async () => {
-    // Cleanup test user
+    // Cleanup any rows created for this test user before deleting user
+    const payments = await prisma.payment.findMany({
+      where: { receivedById: testUser.id },
+      select: { memberId: true },
+    });
+    const memberIds = [...new Set(payments.map((p) => p.memberId))];
+    if (memberIds.length > 0) {
+      await prisma.membership.deleteMany({ where: { memberId: { in: memberIds } } });
+      await prisma.payment.deleteMany({ where: { memberId: { in: memberIds } } });
+      await prisma.member.deleteMany({ where: { id: { in: memberIds } } });
+    }
     await prisma.user.delete({
       where: { id: testUser.id },
     }).catch(() => {});
@@ -85,7 +95,7 @@ describe("Payment Workflow Integration", () => {
         where: { memberId: admission.member.id },
       });
       expect(membership).toBeDefined();
-      expect(membership!.amount).toBe(admission.payment.amount);
+      expect(Number(membership!.amount)).toBe(Number(admission.payment.amount));
 
       // Cleanup
       await prisma.payment.deleteMany({ where: { memberId: admission.member.id } });
@@ -153,15 +163,16 @@ describe("Payment Workflow Integration", () => {
   describe("Complete Renewal Flow", () => {
     test("extends active membership correctly", async () => {
       const phone = `9${Math.random().toString().slice(2, 11)}`;
-      
-      // Create initial admission
+      const baseDay = addDaysIST(todayIST(), -10);
+
+      // Create initial admission (ends ~19 days in future so membership is active today)
       const admission = await createAdmission({
         gymId: DEFAULT_DEMO_GYM_ID,
         name: "Renewal Test Member",
         phone,
         amount: 800,
         paymentMethod: PaymentMethod.UPI,
-        paymentDate: new Date("2026-04-01"),
+        paymentDate: baseDay,
         userId: testUser.id,
       });
 
@@ -176,8 +187,8 @@ describe("Payment Workflow Integration", () => {
       expect(initialMembership).toBeDefined();
       const initialEndDate = initialMembership!.endDate;
 
-      // Make renewal payment 10 days before expiry
-      const renewalDate = addDaysIST(initialEndDate, -10);
+      // Make renewal payment while active (and > duplicate span after initial payment)
+      const renewalDate = addDaysIST(baseDay, 5);
       const renewal = await createPayment({
         gymId: DEFAULT_DEMO_GYM_ID,
         memberId,
@@ -264,15 +275,16 @@ describe("Payment Workflow Integration", () => {
 
     test("handles multiple rapid renewals", async () => {
       const phone = `9${Math.random().toString().slice(2, 11)}`;
-      
-      // Create initial admission
+      const baseDay = addDaysIST(todayIST(), -20);
+
+      // Create initial admission (ends ~9 days in future so membership is active)
       const admission = await createAdmission({
         gymId: DEFAULT_DEMO_GYM_ID,
         name: "Multiple Renewals Test",
         phone,
         amount: 800,
         paymentMethod: PaymentMethod.UPI,
-        paymentDate: new Date("2026-04-01"),
+        paymentDate: baseDay,
         userId: testUser.id,
       });
 
@@ -284,7 +296,7 @@ describe("Payment Workflow Integration", () => {
         memberId,
         amount: 800,
         paymentMethod: PaymentMethod.UPI,
-        paymentDate: new Date("2026-04-05"),
+        paymentDate: addDaysIST(baseDay, 5),
         planId: "monthly",
         userId: testUser.id,
       });
@@ -294,7 +306,7 @@ describe("Payment Workflow Integration", () => {
         memberId,
         amount: 800,
         paymentMethod: PaymentMethod.UPI,
-        paymentDate: new Date("2026-04-10"),
+        paymentDate: addDaysIST(baseDay, 10),
         planId: "monthly",
         userId: testUser.id,
       });
@@ -304,7 +316,7 @@ describe("Payment Workflow Integration", () => {
         memberId,
         amount: 800,
         paymentMethod: PaymentMethod.UPI,
-        paymentDate: new Date("2026-04-15"),
+        paymentDate: addDaysIST(baseDay, 15),
         planId: "monthly",
         userId: testUser.id,
       });
