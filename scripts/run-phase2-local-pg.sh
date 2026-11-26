@@ -32,7 +32,8 @@ node scripts/verify-legacy-data-preservation.mjs snapshot "$SNAPSHOT_FILE"
 
 # 2. Take pg_dump backup before Phase 2 migrations
 pg_dump "$DATABASE_URL" --format=custom --no-owner --no-privileges -f "$BACKUP_FILE"
-pg_restore --list "$BACKUP_FILE" | head -n 20
+pg_restore --list "$BACKUP_FILE" > "${BACKUP_FILE}.toc"
+head -n 20 "${BACKUP_FILE}.toc"
 
 # 3. Apply all 3 Phase 2 migrations via Prisma + seed GymOS catalog
 npx prisma migrate deploy
