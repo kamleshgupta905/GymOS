@@ -13,13 +13,19 @@ export const RESERVED_GYM_SLUGS: ReadonlySet<string> = new Set([
   "dashboard",
   "login",
   "signup",
+  "register",
   "demo",
   "super-admin",
   "settings",
   "book",
   "member",
+  "members",
   "g",
+  "gym",
   "onboarding",
+  "payments",
+  "bookings",
+  "assets",
   // Existing Next.js App Router top-level folders & common system prefixes
   "admin",
   "app",
@@ -43,6 +49,8 @@ export const RESERVED_GYM_SLUGS: ReadonlySet<string> = new Set([
 export type SlugValidationResult =
   | { ok: true; slug: string }
   | { ok: false; code: "INVALID_SLUG" | "RESERVED_SLUG"; message: string };
+
+export type GymSlugValidationFailure = Extract<SlugValidationResult, { ok: false }>;
 
 /**
  * Validate and normalize a user-supplied workspace slug without silently rewriting invalid input.

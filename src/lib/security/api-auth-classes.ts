@@ -23,6 +23,7 @@ export type ApiAuthClassValue = (typeof ApiAuthClass)[keyof typeof ApiAuthClass]
 const PUBLIC_PAGE_PREFIXES = [
   "/login",
   "/signup",
+  "/onboarding",
   "/forgot-password",
   "/reset-password",
   "/privacy",

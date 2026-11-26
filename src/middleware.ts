@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { applySecurityHeaders } from "@/lib/security/headers";
+import { shouldUseSecureAuthCookie } from "@/lib/security/auth-cookie";
 import { readEnvVar } from "@/lib/prisma-env";
 import { isAgentApiEnabled } from "@/lib/app-env";
 import { bypassesSessionMiddleware, classifyRoute } from "@/lib/security/api-auth-classes";
@@ -68,9 +69,11 @@ export async function middleware(request: NextRequest) {
     return withSecurityHeaders(NextResponse.next());
   }
 
+  const secureCookie = shouldUseSecureAuthCookie(request);
   const token = await getToken({
     req: request,
     secret: readEnvVar("NEXTAUTH_SECRET"),
+    secureCookie,
   });
 
   if (!token) {

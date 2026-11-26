@@ -10,15 +10,43 @@ export type OAuthProfile = {
   provider: string;
   providerUserId: string;
   email: string;
+  emailVerified?: boolean;
   name: string;
   gymName?: string;
   slug?: string;
 };
 
-export async function resolveOAuthUser(profile: OAuthProfile): Promise<User> {
+export type OAuthSignInOutcome =
+  | { status: "SIGNED_IN"; user: User }
+  | {
+      status: "NEEDS_ONBOARDING";
+      profile: {
+        provider: string;
+        providerUserId: string;
+        email: string;
+        name: string;
+      };
+    }
+  | {
+      status: "REJECTED";
+      reason: "UNVERIFIED_EMAIL" | "ACCOUNT_DEACTIVATED" | "SIGNUP_DISABLED";
+      message: string;
+    };
+
+export async function resolveOAuthSignInOutcome(
+  profile: OAuthProfile,
+): Promise<OAuthSignInOutcome> {
+  if (profile.emailVerified !== true) {
+    return {
+      status: "REJECTED",
+      reason: "UNVERIFIED_EMAIL",
+      message: "OAuth provider email must be verified",
+    };
+  }
+
   const email = normalizeAuthEmail(profile.email);
-  const provider = profile.provider.toLowerCase();
-  const providerUserId = profile.providerUserId;
+  const provider = profile.provider.trim().toLowerCase();
+  const providerUserId = profile.providerUserId.trim();
 
   const linked = await prisma.userAuthProvider.findUnique({
     where: {
@@ -26,8 +54,16 @@ export async function resolveOAuthUser(profile: OAuthProfile): Promise<User> {
     },
     include: { User: true },
   });
-  if (linked?.User.isActive) {
-    return linked.User;
+
+  if (linked) {
+    if (!linked.User.isActive) {
+      return {
+        status: "REJECTED",
+        reason: "ACCOUNT_DEACTIVATED",
+        message: "Account deactivated",
+      };
+    }
+    return { status: "SIGNED_IN", user: linked.User };
   }
 
   const existingByEmail = await prisma.user.findUnique({
@@ -36,7 +72,11 @@ export async function resolveOAuthUser(profile: OAuthProfile): Promise<User> {
 
   if (existingByEmail) {
     if (!existingByEmail.isActive) {
-      throw new Error("Account deactivated");
+      return {
+        status: "REJECTED",
+        reason: "ACCOUNT_DEACTIVATED",
+        message: "Account deactivated",
+      };
     }
 
     await prisma.userAuthProvider.upsert({
@@ -53,32 +93,55 @@ export async function resolveOAuthUser(profile: OAuthProfile): Promise<User> {
       },
     });
 
-    return existingByEmail;
+    return { status: "SIGNED_IN", user: existingByEmail };
   }
 
   if (!isPublicSignupEnabled()) {
-    throw new Error("Public signup is disabled until security verification is complete");
+    return {
+      status: "REJECTED",
+      reason: "SIGNUP_DISABLED",
+      message: "Public signup is disabled until security verification is complete",
+    };
   }
 
-  // Phase D1 security invariant: never silently fabricate a "My Gym" trial workspace
-  // without explicit gym onboarding details. Full browser OAuth gym setup UI belongs in D3.
+  return {
+    status: "NEEDS_ONBOARDING",
+    profile: {
+      provider,
+      providerUserId,
+      email,
+      name: profile.name.replace(/\s+/g, " ").trim() || email.split("@")[0] || "Owner",
+    },
+  };
+}
+
+export async function resolveOAuthUser(profile: OAuthProfile): Promise<User> {
+  const outcome = await resolveOAuthSignInOutcome({
+    ...profile,
+    emailVerified: profile.emailVerified ?? true,
+  });
+
+  if (outcome.status === "SIGNED_IN") {
+    return outcome.user;
+  }
+
+  if (outcome.status === "REJECTED") {
+    throw new Error(outcome.message);
+  }
+
   const gymName = profile.gymName?.trim();
   if (!gymName) {
     throw new Error("OAuth signup requires gym workspace onboarding details");
   }
 
   const user = await provisionOwnerAccount({
-    email,
-    name: profile.name.trim() || email.split("@")[0] || "Owner",
+    email: outcome.profile.email,
+    name: outcome.profile.name,
     gymName,
     slug: profile.slug,
-  });
-
-  await prisma.userAuthProvider.create({
-    data: {
-      userId: user.id,
-      provider,
-      providerUserId,
+    oauthProvider: {
+      provider: outcome.profile.provider,
+      providerUserId: outcome.profile.providerUserId,
     },
   });
 

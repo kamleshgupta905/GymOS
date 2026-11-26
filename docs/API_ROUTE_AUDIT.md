@@ -3,7 +3,7 @@
 Auto-generated route inventory (`npm run audit:api-routes`). Regenerate after API changes.
 
 **Generated:** 2026-11-26  
-**Routes:** 171 · **Migrated:** 143 · **Partial:** 28 · **Direct Prisma:** 0
+**Routes:** 176 · **Migrated:** 149 · **Partial:** 27 · **Direct Prisma:** 0
 
 Regenerate: `npm run audit:api-routes`
 
@@ -39,6 +39,8 @@ Regenerate: `npm run audit:api-routes`
 | `/api/auth/[...nextauth]` | identity | no | yes | migrated |
 | `/api/auth/admin-recovery` | identity | no | yes | migrated |
 | `/api/auth/change-password` | identity | no | yes | migrated |
+| `/api/auth/oauth-onboarding` | identity | no | yes | migrated |
+| `/api/auth/oauth-onboarding/handoff` | identity | no | yes | migrated |
 | `/api/auth/password-reset` | identity | no | yes | migrated |
 | `/api/auth/signup` | identity | no | yes | migrated |
 | `/api/bills` | billing | no | yes | migrated |
@@ -83,7 +85,9 @@ Regenerate: `npm run audit:api-routes`
 | `/api/free-trial-visits/[id]` | platform | no | yes | migrated |
 | `/api/goals` | platform | no | yes | migrated |
 | `/api/gym-context` | tenancy | no | yes | migrated |
-| `/api/gym/profile` | platform | yes | yes | partial |
+| `/api/gym/logo` | platform | no | yes | migrated |
+| `/api/gym/profile` | platform | no | yes | migrated |
+| `/api/gym/slug` | platform | no | yes | migrated |
 | `/api/gyms` | tenancy | no | yes | migrated |
 | `/api/health` | platform | no | yes | migrated |
 | `/api/health/errors` | platform | no | yes | migrated |
@@ -159,6 +163,7 @@ Regenerate: `npm run audit:api-routes`
 | `/api/settings/notifications` | admin | yes | yes | partial |
 | `/api/settings/session` | admin | yes | yes | partial |
 | `/api/settings/whatsapp-lifecycle-templates` | admin | no | yes | migrated |
+| `/api/storage/signed-url` | platform | no | yes | migrated |
 | `/api/trainers/commissions` | trainers | yes | yes | partial |
 | `/api/trainers/leaderboard` | trainers | no | yes | migrated |
 | `/api/trials/active` | platform | no | yes | migrated |

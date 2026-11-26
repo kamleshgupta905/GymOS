@@ -29,6 +29,7 @@ export type OwnerProvisioningErrorCode =
   | "RESERVED_SLUG"
   | "SLUG_TAKEN"
   | "EMAIL_TAKEN"
+  | "OAUTH_ALREADY_LINKED"
   | "TRIAL_PLAN_MISSING"
   | "SERVER_CLOCK_UNAVAILABLE";
 
@@ -48,6 +49,10 @@ export type ProvisionOwnerInput = {
   password?: string;
   gymName: string;
   slug?: string | null;
+  oauthProvider?: {
+    provider: string;
+    providerUserId: string;
+  };
 };
 
 export type ProvisionOwnerResult = {
@@ -64,7 +69,7 @@ type ServerTrialClockRow = {
 
 function detectUniqueViolationTarget(
   error: unknown,
-): "slug" | "email" | "other" | null {
+): "slug" | "email" | "oauth" | "other" | null {
   if (
     !(error instanceof Prisma.PrismaClientKnownRequestError) ||
     error.code !== "P2002"
@@ -81,6 +86,9 @@ function detectUniqueViolationTarget(
 
   if (targets.some((t) => t.includes("slug") || t.includes("publicBookSlug"))) {
     return "slug";
+  }
+  if (targets.some((t) => t.includes("provider") || t.includes("providerUserId"))) {
+    return "oauth";
   }
   if (targets.some((t) => t.includes("email") || t.includes("contactNumber"))) {
     return "email";
@@ -237,6 +245,16 @@ export async function provisionOwnerAccountWithWorkspace(
           },
         });
 
+        if (input.oauthProvider) {
+          await tx.userAuthProvider.create({
+            data: {
+              userId: user.id,
+              provider: input.oauthProvider.provider.trim().toLowerCase(),
+              providerUserId: input.oauthProvider.providerUserId,
+            },
+          });
+        }
+
         return { user, account, gym, subscription };
       });
     } catch (error) {
@@ -249,6 +267,12 @@ export async function provisionOwnerAccountWithWorkspace(
         throw new OwnerProvisioningError(
           "EMAIL_TAKEN",
           "An account with this email already exists",
+        );
+      }
+      if (uniqueTarget === "oauth") {
+        throw new OwnerProvisioningError(
+          "OAUTH_ALREADY_LINKED",
+          "This sign-in provider is already linked to another workspace",
         );
       }
       if (uniqueTarget === "slug") {

@@ -14,7 +14,12 @@ import {
   clearLoginAttempts,
 } from "@/lib/auth-security";
 import { findUserByLoginIdentifier } from "@/lib/auth/provision-owner";
-import { resolveOAuthUser } from "@/lib/auth/oauth-users";
+import { resolveOAuthSignInOutcome } from "@/lib/auth/oauth-users";
+import {
+  createOAuthOnboardingToken,
+  isOAuthEmailVerified,
+  OAUTH_ONBOARDING_HANDOFF_PURPOSE,
+} from "@/lib/auth/oauth-onboarding";
 
 const JWT_MAX_AGE_REMEMBER_S = 30 * 24 * 60 * 60;
 const JWT_MAX_AGE_SESSION_S = 24 * 60 * 60;
@@ -47,7 +52,8 @@ const githubProvider =
     ? GitHub({
         clientId: process.env.GITHUB_CLIENT_ID,
         clientSecret: process.env.GITHUB_CLIENT_SECRET,
-        allowDangerousEmailAccountLinking: true,
+        // Do not auto-link by email without explicit email_verified enforcement
+        allowDangerousEmailAccountLinking: false,
       })
     : null;
 
@@ -145,28 +151,51 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         return true;
       }
 
+      const rawProfile = profile as Record<string, unknown> | undefined;
       const email =
-        (profile as { email?: string } | undefined)?.email ??
+        (typeof rawProfile?.email === "string" ? rawProfile.email : null) ??
         user.email ??
         null;
       if (!email) {
-        return false;
+        return "/login?error=OAuthEmailRequired";
+      }
+
+      const emailVerified = isOAuthEmailVerified(account.provider, rawProfile);
+      if (!emailVerified) {
+        return "/login?error=OAuthEmailUnverified";
       }
 
       const name =
         user.name ??
-        (profile as { name?: string } | undefined)?.name ??
+        (typeof rawProfile?.name === "string" ? rawProfile.name : null) ??
         email.split("@")[0] ??
         "Owner";
 
       try {
-        const dbUser = await resolveOAuthUser({
+        const outcome = await resolveOAuthSignInOutcome({
           provider: account.provider,
           providerUserId: account.providerAccountId,
           email,
+          emailVerified,
           name,
         });
 
+        if (outcome.status === "REJECTED") {
+          return `/login?error=${encodeURIComponent(outcome.reason)}`;
+        }
+
+        if (outcome.status === "NEEDS_ONBOARDING") {
+          const handoffToken = createOAuthOnboardingToken({
+            provider: outcome.profile.provider,
+            providerUserId: outcome.profile.providerUserId,
+            email: outcome.profile.email,
+            name: outcome.profile.name,
+            purpose: OAUTH_ONBOARDING_HANDOFF_PURPOSE,
+          });
+          return `/api/auth/oauth-onboarding/handoff?code=${encodeURIComponent(handoffToken)}`;
+        }
+
+        const dbUser = outcome.user;
         if (isDemoModeEnabled()) {
           await ensureUserLinkedToDemoAccount(dbUser.id);
         }

@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { prisma } from "@/lib/prisma";
 import { userCanAccessGym } from "@/lib/gym-scope";
 import { GYM_COOKIE_NAME } from "@/lib/gym-constants";
+import { ACCOUNT_COOKIE_NAME } from "@/lib/account-constants";
 import { ApiErrors } from "@/lib/api-handler";
 import type { Session } from "next-auth";
 
@@ -23,13 +25,23 @@ export async function postGymContextHandler(
   if (!allowed) {
     return ApiErrors.forbidden("You do not have access to this gym.");
   }
+
+  const gym = await prisma.gym.findUnique({
+    where: { id: gymId },
+    select: { accountId: true },
+  });
+
   const res = NextResponse.json({ ok: true, gymId });
-  res.cookies.set(GYM_COOKIE_NAME, gymId, {
+  const cookieOpts = {
     path: "/",
     httpOnly: true,
-    sameSite: "lax",
+    sameSite: "lax" as const,
     maxAge: COOKIE_MAX_AGE,
     secure: process.env.NODE_ENV === "production",
-  });
+  };
+  res.cookies.set(GYM_COOKIE_NAME, gymId, cookieOpts);
+  if (gym?.accountId) {
+    res.cookies.set(ACCOUNT_COOKIE_NAME, gym.accountId, cookieOpts);
+  }
   return res;
 }

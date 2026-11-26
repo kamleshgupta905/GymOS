@@ -530,6 +530,49 @@
         ]
       }
     },
+    "/auth/oauth-onboarding/handoff": {
+      "get": {
+        "summary": "GET /auth/oauth-onboarding/handoff",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/auth/oauth-onboarding": {
+      "get": {
+        "summary": "GET /auth/oauth-onboarding",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "POST /auth/oauth-onboarding",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/auth/password-reset": {
       "post": {
         "summary": "POST /auth/password-reset",
@@ -1459,6 +1502,34 @@
         ]
       }
     },
+    "/gym/logo": {
+      "post": {
+        "summary": "POST /gym/logo",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "DELETE /gym/logo",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/gym/profile": {
       "get": {
         "summary": "GET /gym/profile",
@@ -1475,6 +1546,34 @@
       },
       "put": {
         "summary": "PUT /gym/profile",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/gym/slug": {
+      "get": {
+        "summary": "GET /gym/slug",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "summary": "PATCH /gym/slug",
         "responses": {
           "200": {
             "description": "OK"
@@ -1911,6 +2010,19 @@
     "/members/photo": {
       "post": {
         "summary": "POST /members/photo",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "DELETE /members/photo",
         "responses": {
           "200": {
             "description": "OK"
@@ -3003,6 +3115,21 @@
       },
       "put": {
         "summary": "PUT /settings/whatsapp-lifecycle-templates",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/storage/signed-url": {
+      "post": {
+        "summary": "POST /storage/signed-url",
         "responses": {
           "200": {
             "description": "OK"

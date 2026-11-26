@@ -1,6 +1,6 @@
 "use client";
 
-import { Settings as SettingsIcon, Users, Bell, CreditCard, Shield, Loader2, Save, Plus, Edit, Trash2, Building2, Eye } from "lucide-react";
+import { Settings as SettingsIcon, Users, Bell, CreditCard, Shield, Loader2, Save, Plus, Edit, Trash2, Building2, Eye, Globe, Upload } from "lucide-react";
 import { AgentMcpIntegrations } from "@/components/settings/AgentMcpIntegrations";
 import { ErrorLogsPanel } from "@/components/settings/ErrorLogsPanel";
 import { useAssumeEmployeeView, setAssumeEmployeeView } from "@/hooks/use-assume-employee-view";
@@ -76,10 +76,15 @@ export default function SettingsPage() {
 
   const [gymProfile, setGymProfile] = useState({
     name: "",
+    slug: "",
     address: "",
     phone: "",
     email: "",
     logoUrl: "",
+    logoSignedUrl: "",
+    hasPrivateLogo: false,
+    brandColor: "#f97316",
+    tagline: "",
     currencyCode: "INR",
     financialYearStart: "",
     financialYearEnd: "",
@@ -89,20 +94,44 @@ export default function SettingsPage() {
     chargeTaxPercent: 0,
     chargeDiscountPresets: "",
   });
+  const [gymPermissions, setGymPermissions] = useState<{
+    role: string | null;
+    isSuperAdminView?: boolean;
+    canEditOperationalInfo: boolean;
+    canEditProfile: boolean;
+    canEditBranding: boolean;
+    canManageLogo: boolean;
+    canEditSlug: boolean;
+    canEditFinancialSettings: boolean;
+  } | null>(null);
+  const [slugInput, setSlugInput] = useState("");
+  const [slugMessage, setSlugMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [savingSlug, setSavingSlug] = useState(false);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
 
-  const isAdmin = session?.user?.role === "ADMIN";
+  const isAdmin = session?.user?.role === "ADMIN" && !assumeEmployeeView;
+  const isManagerOnly = !isAdmin && Boolean(gymPermissions?.canEditOperationalInfo) && !assumeEmployeeView;
+  const isOversightOnly = Boolean(gymPermissions?.isSuperAdminView) && !gymPermissions?.canEditOperationalInfo;
+  const canAccessSettings = Boolean(isAdmin || isManagerOnly || isOversightOnly);
+  const effectiveTab: SettingsTab = isManagerOnly || isOversightOnly ? "gym" : activeTab;
 
   useEffect(() => {
     if (!session?.user) return;
-    if (!isAdmin) {
-      setLoading(false);
-      return;
-    }
-    fetchSessionConfig();
-    fetchNotifConfig();
-    fetchPlans();
-    fetchGymProfile();
-    setLoading(false);
+    let cancelled = false;
+    (async () => {
+      await fetchGymProfile();
+      if (isAdmin && !cancelled) {
+        fetchSessionConfig();
+        fetchNotifConfig();
+        fetchPlans();
+      }
+      if (!cancelled) {
+        setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [session, isAdmin]);
 
   const fetchGymProfile = async () => {
@@ -110,12 +139,19 @@ export default function SettingsPage() {
       const res = await fetch("/api/gym/profile");
       if (res.ok) {
         const data = await res.json();
+        setGymPermissions(data.permissions ?? null);
+        setSlugInput(data.slug ?? "");
         setGymProfile({
           name: data.name ?? "",
+          slug: data.slug ?? "",
           address: data.address ?? "",
           phone: data.phone ?? "",
           email: data.email ?? "",
           logoUrl: data.logoUrl ?? "",
+          logoSignedUrl: data.logoSignedUrl ?? "",
+          hasPrivateLogo: Boolean(data.hasPrivateLogo),
+          brandColor: data.brandColor ?? "#f97316",
+          tagline: data.tagline ?? "",
           currencyCode: data.currencyCode ?? "INR",
           financialYearStart: data.financialYearStart ? data.financialYearStart.split("T")[0] : "",
           financialYearEnd: data.financialYearEnd ? data.financialYearEnd.split("T")[0] : "",
@@ -125,6 +161,8 @@ export default function SettingsPage() {
           chargeTaxPercent: data.chargeTaxPercent ?? 0,
           chargeDiscountPresets: (data.chargeDiscountPresets ?? []).join(", "),
         });
+      } else if (res.status === 403) {
+        setGymPermissions(null);
       }
     } catch {
       // use defaults
@@ -134,33 +172,107 @@ export default function SettingsPage() {
   const saveGymProfile = async () => {
     setSaving(true);
     try {
+      const canEditFull = Boolean(gymPermissions?.canEditProfile);
+      const canEditFin = Boolean(gymPermissions?.canEditFinancialSettings);
       const presets = gymProfile.chargeDiscountPresets
         .split(",")
         .map((s) => parseFloat(s.trim()))
         .filter((n) => !Number.isNaN(n) && n >= 0);
+
+      const payload: Record<string, unknown> = {
+        address: gymProfile.address || null,
+        phone: gymProfile.phone || null,
+        email: gymProfile.email || null,
+      };
+      if (canEditFull) {
+        payload.name = gymProfile.name;
+        payload.logoUrl = gymProfile.logoUrl || null;
+        payload.brandColor = gymProfile.brandColor || null;
+        payload.tagline = gymProfile.tagline || null;
+      }
+      if (canEditFin) {
+        payload.currencyCode = gymProfile.currencyCode;
+        payload.financialYearStart = gymProfile.financialYearStart || null;
+        payload.financialYearEnd = gymProfile.financialYearEnd || null;
+        payload.memberCodePrefix = gymProfile.memberCodePrefix;
+        payload.billCodePrefix = gymProfile.billCodePrefix;
+        payload.chargeAdmissionFee = gymProfile.chargeAdmissionFee;
+        payload.chargeTaxPercent = gymProfile.chargeTaxPercent;
+        payload.chargeDiscountPresets = presets;
+      }
+
       const res = await fetch("/api/gym/profile", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: gymProfile.name,
-          address: gymProfile.address || null,
-          phone: gymProfile.phone || null,
-          email: gymProfile.email || null,
-          logoUrl: gymProfile.logoUrl || null,
-          currencyCode: gymProfile.currencyCode,
-          financialYearStart: gymProfile.financialYearStart || null,
-          financialYearEnd: gymProfile.financialYearEnd || null,
-          memberCodePrefix: gymProfile.memberCodePrefix,
-          billCodePrefix: gymProfile.billCodePrefix,
-          chargeAdmissionFee: gymProfile.chargeAdmissionFee,
-          chargeTaxPercent: gymProfile.chargeTaxPercent,
-          chargeDiscountPresets: presets,
-        }),
+        body: JSON.stringify(payload),
       });
       if (res.ok) await fetchGymProfile();
       else alert("Failed to save gym profile");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const saveGymSlug = async () => {
+    setSavingSlug(true);
+    setSlugMessage(null);
+    try {
+      const res = await fetch("/api/gym/slug", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: slugInput.trim().toLowerCase() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setSlugMessage({
+          type: "ok",
+          text: `Workspace URL updated to /g/${data.gym?.slug ?? slugInput.trim().toLowerCase()}`,
+        });
+        await fetchGymProfile();
+      } else {
+        setSlugMessage({
+          type: "err",
+          text: data.error || "Failed to update workspace slug",
+        });
+      }
+    } finally {
+      setSavingSlug(false);
+    }
+  };
+
+  const handleLogoUpload = async (file: File | undefined) => {
+    if (!file) return;
+    setUploadingLogo(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/gym/logo", {
+        method: "POST",
+        body: formData,
+      });
+      if (res.ok) {
+        await fetchGymProfile();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || "Failed to upload gym logo");
+      }
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
+
+  const handleLogoDelete = async () => {
+    setUploadingLogo(true);
+    try {
+      const res = await fetch("/api/gym/logo", { method: "DELETE" });
+      if (res.ok) {
+        await fetchGymProfile();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || "Failed to remove gym logo");
+      }
+    } finally {
+      setUploadingLogo(false);
     }
   };
 
@@ -273,7 +385,7 @@ export default function SettingsPage() {
     });
   };
 
-  if (!isAdmin) {
+  if (!loading && !canAccessSettings) {
     return (
       <div className="space-y-6">
         <DashboardPageHeader
@@ -314,24 +426,34 @@ export default function SettingsPage() {
       />
 
       <Tabs
-        value={activeTab}
-        onValueChange={(tab) => router.replace(`/dashboard/settings?tab=${tab}`, { scroll: false })}
+        value={effectiveTab}
+        onValueChange={(tab) => {
+          if (isManagerOnly || isOversightOnly) return;
+          router.replace(`/dashboard/settings?tab=${tab}`, { scroll: false });
+        }}
         className="space-y-4"
       >
-        <TabsList className="grid w-full grid-cols-2 md:grid-cols-7">
-          <TabsTrigger value="users">Users & RBAC</TabsTrigger>
+        <TabsList className={`grid w-full ${isManagerOnly || isOversightOnly ? "grid-cols-1 max-w-[200px]" : "grid-cols-2 md:grid-cols-7"}`}>
+          {!isManagerOnly && !isOversightOnly ? (
+            <TabsTrigger value="users">Users & RBAC</TabsTrigger>
+          ) : null}
           <TabsTrigger value="gym">Gym</TabsTrigger>
-          <TabsTrigger value="session">Session</TabsTrigger>
-          <TabsTrigger value="notifications">Notifications</TabsTrigger>
-          <TabsTrigger value="plans">Plans</TabsTrigger>
-          <TabsTrigger value="agent">AI & MCP</TabsTrigger>
-          <TabsTrigger value="logs">Action Logs</TabsTrigger>
-          {session?.user?.role === "ADMIN" ? (
+          {!isManagerOnly && !isOversightOnly ? (
+            <>
+              <TabsTrigger value="session">Session</TabsTrigger>
+              <TabsTrigger value="notifications">Notifications</TabsTrigger>
+              <TabsTrigger value="plans">Plans</TabsTrigger>
+              <TabsTrigger value="agent">AI & MCP</TabsTrigger>
+              <TabsTrigger value="logs">Action Logs</TabsTrigger>
+            </>
+          ) : null}
+          {isAdmin ? (
             <TabsTrigger value="errors">Errors</TabsTrigger>
           ) : null}
         </TabsList>
 
-        <TabsContent value="users" className="space-y-4">
+        {!isManagerOnly && !isOversightOnly ? (
+          <TabsContent value="users" className="space-y-4">
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
@@ -353,6 +475,7 @@ export default function SettingsPage() {
             </CardContent>
           </Card>
         </TabsContent>
+        ) : null}
 
         <TabsContent value="gym" className="space-y-4">
           <Card>
@@ -367,66 +490,219 @@ export default function SettingsPage() {
               <div className="grid gap-4 md:grid-cols-2">
                 <div>
                   <Label htmlFor="gymName">Gym name</Label>
-                  <Input id="gymName" value={gymProfile.name} onChange={(e) => setGymProfile({ ...gymProfile, name: e.target.value })} className="mt-1" />
+                  <Input
+                    id="gymName"
+                    value={gymProfile.name}
+                    disabled={gymPermissions !== null && !gymPermissions.canEditProfile}
+                    onChange={(e) => setGymProfile({ ...gymProfile, name: e.target.value })}
+                    className="mt-1"
+                  />
                 </div>
                 <div>
                   <Label htmlFor="currencyCode">Currency code</Label>
-                  <Input id="currencyCode" value={gymProfile.currencyCode} onChange={(e) => setGymProfile({ ...gymProfile, currencyCode: e.target.value.toUpperCase() })} className="mt-1" maxLength={3} />
+                  <Input
+                    id="currencyCode"
+                    value={gymProfile.currencyCode}
+                    disabled={gymPermissions !== null && !gymPermissions.canEditFinancialSettings}
+                    onChange={(e) => setGymProfile({ ...gymProfile, currencyCode: e.target.value.toUpperCase() })}
+                    className="mt-1"
+                    maxLength={3}
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <Label htmlFor="gymTagline">Tagline</Label>
+                  <Input
+                    id="gymTagline"
+                    value={gymProfile.tagline}
+                    disabled={gymPermissions !== null && !gymPermissions.canEditBranding}
+                    onChange={(e) => setGymProfile({ ...gymProfile, tagline: e.target.value })}
+                    className="mt-1"
+                    placeholder="Strength, conditioning, and accountability"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="brandColor">Brand color (Hex)</Label>
+                  <Input
+                    id="brandColor"
+                    value={gymProfile.brandColor}
+                    disabled={gymPermissions !== null && !gymPermissions.canEditBranding}
+                    onChange={(e) => setGymProfile({ ...gymProfile, brandColor: e.target.value })}
+                    className="mt-1 font-mono"
+                    placeholder="#f97316"
+                  />
+                </div>
+                <div>
+                  <Label>Workspace URL Slug</Label>
+                  <div className="mt-1 flex gap-2">
+                    <Input
+                      id="gymSlug"
+                      value={slugInput}
+                      disabled={!gymPermissions?.canEditSlug || savingSlug}
+                      onChange={(e) => setSlugInput(e.target.value.toLowerCase())}
+                      className="font-mono"
+                      placeholder="iron-oak-fitness"
+                    />
+                    {gymPermissions?.canEditSlug ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={savingSlug}
+                        onClick={saveGymSlug}
+                      >
+                        {savingSlug ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <>
+                            <Globe className="h-4 w-4 mr-1" />
+                            Save URL
+                          </>
+                        )}
+                      </Button>
+                    ) : null}
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Canonical route: <code>/g/{slugInput || gymProfile.slug || "..."}</code>
+                    {gymPermissions && !gymPermissions.canEditSlug
+                      ? " (Only account owners can change workspace URLs)"
+                      : ""}
+                  </p>
+                  {slugMessage ? (
+                    <p
+                      className={`mt-1 text-xs ${
+                        slugMessage.type === "ok" ? "text-emerald-600" : "text-destructive"
+                      }`}
+                    >
+                      {slugMessage.text}
+                    </p>
+                  ) : null}
                 </div>
                 <div className="md:col-span-2">
                   <Label htmlFor="address">Address</Label>
-                  <Input id="address" value={gymProfile.address} onChange={(e) => setGymProfile({ ...gymProfile, address: e.target.value })} className="mt-1" />
+                  <Input
+                    id="address"
+                    value={gymProfile.address}
+                    disabled={gymPermissions !== null && !gymPermissions.canEditOperationalInfo}
+                    onChange={(e) => setGymProfile({ ...gymProfile, address: e.target.value })}
+                    className="mt-1"
+                  />
                 </div>
                 <div>
                   <Label htmlFor="gymPhone">Phone</Label>
-                  <Input id="gymPhone" value={gymProfile.phone} onChange={(e) => setGymProfile({ ...gymProfile, phone: e.target.value })} className="mt-1" />
+                  <Input
+                    id="gymPhone"
+                    value={gymProfile.phone}
+                    disabled={gymPermissions !== null && !gymPermissions.canEditOperationalInfo}
+                    onChange={(e) => setGymProfile({ ...gymProfile, phone: e.target.value })}
+                    className="mt-1"
+                  />
                 </div>
                 <div>
                   <Label htmlFor="gymEmail">Email</Label>
-                  <Input id="gymEmail" type="email" value={gymProfile.email} onChange={(e) => setGymProfile({ ...gymProfile, email: e.target.value })} className="mt-1" />
+                  <Input
+                    id="gymEmail"
+                    type="email"
+                    value={gymProfile.email}
+                    disabled={gymPermissions !== null && !gymPermissions.canEditOperationalInfo}
+                    onChange={(e) => setGymProfile({ ...gymProfile, email: e.target.value })}
+                    className="mt-1"
+                  />
                 </div>
-                <div className="md:col-span-2">
-                  <Label htmlFor="logoUrl">Logo URL</Label>
-                  <Input id="logoUrl" value={gymProfile.logoUrl} onChange={(e) => setGymProfile({ ...gymProfile, logoUrl: e.target.value })} className="mt-1" placeholder="https://..." />
+                <div className="md:col-span-2 space-y-2">
+                  <Label htmlFor="logoUrl">Logo URL / Private Logo Storage</Label>
+                  <div className="flex flex-wrap items-center gap-3">
+                    {gymProfile.logoSignedUrl || gymProfile.logoUrl ? (
+                      <img
+                        src={gymProfile.logoSignedUrl || gymProfile.logoUrl}
+                        alt="Gym logo preview"
+                        className="h-12 w-12 rounded-lg border object-cover"
+                      />
+                    ) : null}
+                    <Input
+                      id="logoUrl"
+                      value={gymProfile.logoUrl}
+                      disabled={gymPermissions !== null && !gymPermissions.canEditBranding}
+                      onChange={(e) => setGymProfile({ ...gymProfile, logoUrl: e.target.value })}
+                      className="flex-1 min-w-[200px]"
+                      placeholder="https://..."
+                    />
+                    {gymPermissions?.canManageLogo ? (
+                      <div className="flex items-center gap-2">
+                        <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-input bg-background px-3 py-2 text-xs font-medium hover:bg-accent">
+                          <Upload className="h-3.5 w-3.5" />
+                          {uploadingLogo ? "Uploading..." : "Upload private logo"}
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                            className="hidden"
+                            disabled={uploadingLogo}
+                            onChange={(e) => handleLogoUpload(e.target.files?.[0])}
+                          />
+                        </label>
+                        {gymProfile.hasPrivateLogo ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={uploadingLogo}
+                            onClick={handleLogoDelete}
+                          >
+                            Remove logo
+                          </Button>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
-                <div>
-                  <Label htmlFor="fyStart">Financial year start</Label>
-                  <Input id="fyStart" type="date" value={gymProfile.financialYearStart} onChange={(e) => setGymProfile({ ...gymProfile, financialYearStart: e.target.value })} className="mt-1" />
-                </div>
-                <div>
-                  <Label htmlFor="fyEnd">Financial year end</Label>
-                  <Input id="fyEnd" type="date" value={gymProfile.financialYearEnd} onChange={(e) => setGymProfile({ ...gymProfile, financialYearEnd: e.target.value })} className="mt-1" />
-                </div>
-                <div>
-                  <Label htmlFor="memberPrefix">Member code prefix</Label>
-                  <Input id="memberPrefix" value={gymProfile.memberCodePrefix} onChange={(e) => setGymProfile({ ...gymProfile, memberCodePrefix: e.target.value })} className="mt-1" />
-                </div>
-                <div>
-                  <Label htmlFor="billPrefix">Bill code prefix</Label>
-                  <Input id="billPrefix" value={gymProfile.billCodePrefix} onChange={(e) => setGymProfile({ ...gymProfile, billCodePrefix: e.target.value })} className="mt-1" />
-                </div>
+                {gymPermissions?.canEditFinancialSettings !== false ? (
+                  <>
+                    <div>
+                      <Label htmlFor="fyStart">Financial year start</Label>
+                      <Input id="fyStart" type="date" value={gymProfile.financialYearStart} onChange={(e) => setGymProfile({ ...gymProfile, financialYearStart: e.target.value })} className="mt-1" />
+                    </div>
+                    <div>
+                      <Label htmlFor="fyEnd">Financial year end</Label>
+                      <Input id="fyEnd" type="date" value={gymProfile.financialYearEnd} onChange={(e) => setGymProfile({ ...gymProfile, financialYearEnd: e.target.value })} className="mt-1" />
+                    </div>
+                    <div>
+                      <Label htmlFor="memberPrefix">Member code prefix</Label>
+                      <Input id="memberPrefix" value={gymProfile.memberCodePrefix} onChange={(e) => setGymProfile({ ...gymProfile, memberCodePrefix: e.target.value })} className="mt-1" />
+                    </div>
+                    <div>
+                      <Label htmlFor="billPrefix">Bill code prefix</Label>
+                      <Input id="billPrefix" value={gymProfile.billCodePrefix} onChange={(e) => setGymProfile({ ...gymProfile, billCodePrefix: e.target.value })} className="mt-1" />
+                    </div>
+                  </>
+                ) : null}
               </div>
-              <div className="border-t pt-4">
-                <h4 className="font-medium mb-3">Charge policy</h4>
-                <div className="grid gap-4 md:grid-cols-3">
-                  <div>
-                    <Label htmlFor="admissionFee">Admission fee</Label>
-                    <Input id="admissionFee" type="number" min={0} value={gymProfile.chargeAdmissionFee} onChange={(e) => setGymProfile({ ...gymProfile, chargeAdmissionFee: parseFloat(e.target.value) || 0 })} className="mt-1" />
-                  </div>
-                  <div>
-                    <Label htmlFor="taxPercent">Tax %</Label>
-                    <Input id="taxPercent" type="number" min={0} max={100} value={gymProfile.chargeTaxPercent} onChange={(e) => setGymProfile({ ...gymProfile, chargeTaxPercent: parseFloat(e.target.value) || 0 })} className="mt-1" />
-                  </div>
-                  <div>
-                    <Label htmlFor="discountPresets">Discount presets (comma-separated)</Label>
-                    <Input id="discountPresets" value={gymProfile.chargeDiscountPresets} onChange={(e) => setGymProfile({ ...gymProfile, chargeDiscountPresets: e.target.value })} className="mt-1" placeholder="50, 100, 200" />
+              {gymPermissions?.canEditFinancialSettings !== false ? (
+                <div className="border-t pt-4">
+                  <h4 className="font-medium mb-3">Charge policy</h4>
+                  <div className="grid gap-4 md:grid-cols-3">
+                    <div>
+                      <Label htmlFor="admissionFee">Admission fee</Label>
+                      <Input id="admissionFee" type="number" min={0} value={gymProfile.chargeAdmissionFee} onChange={(e) => setGymProfile({ ...gymProfile, chargeAdmissionFee: parseFloat(e.target.value) || 0 })} className="mt-1" />
+                    </div>
+                    <div>
+                      <Label htmlFor="taxPercent">Tax %</Label>
+                      <Input id="taxPercent" type="number" min={0} max={100} value={gymProfile.chargeTaxPercent} onChange={(e) => setGymProfile({ ...gymProfile, chargeTaxPercent: parseFloat(e.target.value) || 0 })} className="mt-1" />
+                    </div>
+                    <div>
+                      <Label htmlFor="discountPresets">Discount presets (comma-separated)</Label>
+                      <Input id="discountPresets" value={gymProfile.chargeDiscountPresets} onChange={(e) => setGymProfile({ ...gymProfile, chargeDiscountPresets: e.target.value })} className="mt-1" placeholder="50, 100, 200" />
+                    </div>
                   </div>
                 </div>
-              </div>
-              <Button onClick={saveGymProfile} disabled={saving}>
-                {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
-                Save gym profile
-              </Button>
+              ) : null}
+              {gymPermissions?.canEditOperationalInfo !== false ? (
+                <Button onClick={saveGymProfile} disabled={saving}>
+                  {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <Save className="h-4 w-4 mr-2" />}
+                  Save gym profile
+                </Button>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Read-only oversight mode: settings changes are disabled.
+                </p>
+              )}
               <div className="pt-4 border-t border-border">
                 <Label>Dashboard language</Label>
                 <div className="mt-2">

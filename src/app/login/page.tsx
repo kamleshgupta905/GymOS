@@ -28,12 +28,37 @@ function getSafeCallbackUrl(url: string | null): string {
   return defaultUrl;
 }
 
+function mapAuthErrorCode(code: string | null): string {
+  switch (code) {
+    case "OAuthEmailUnverified":
+    case "UNVERIFIED_EMAIL":
+      return "Your Google account email is not verified. Please verify your email with Google first.";
+    case "OAuthEmailRequired":
+      return "Your sign-in provider did not share an email address.";
+    case "SIGNUP_DISABLED":
+      return "New workspace signups are currently disabled. Existing owners and staff can sign in normally.";
+    case "ACCOUNT_DEACTIVATED":
+    case "deactivated":
+      return "This account has been deactivated. Contact your gym administrator.";
+    case "AccessDenied":
+      return "Sign-in could not be completed. Please try again or use your email and password.";
+    default:
+      return "";
+  }
+}
+
 function LoginForm() {
   const searchParams = useSearchParams();
   const callbackUrl = getSafeCallbackUrl(searchParams.get("callbackUrl"));
+  const notice = searchParams.get("notice");
   const [contactNumber, setContactNumber] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() =>
+    mapAuthErrorCode(searchParams.get("error")) ||
+    (notice === "workspace-created"
+      ? "Your workspace was created. Click Continue with Google to open your dashboard."
+      : ""),
+  );
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);

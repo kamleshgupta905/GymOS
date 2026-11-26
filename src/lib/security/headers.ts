@@ -9,14 +9,17 @@ const isLocalDev = process.env.NODE_ENV === "development";
  * OWASP-aligned response headers for pages and API routes.
  * CSP allows Next.js inline styles; scripts are self-hosted via the framework.
  */
+const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
+
 export function buildContentSecurityPolicy(): string {
   const directives = [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline'${isLocalDev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'unsafe-inline' ${TURNSTILE_ORIGIN}${isLocalDev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     "connect-src 'self' https: wss:",
+    `frame-src 'self' ${TURNSTILE_ORIGIN}`,
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",

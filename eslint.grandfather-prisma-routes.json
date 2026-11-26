@@ -21,7 +21,6 @@
   "src/app/api/diet-assignments/[[]id[]]/compliance/route.ts",
   "src/app/api/expenses/[[]id[]]/mark-paid/route.ts",
   "src/app/api/expenses/[[]id[]]/route.ts",
-  "src/app/api/gym/profile/route.ts",
   "src/app/api/health/route.ts",
   "src/app/api/leaderboard/route.ts",
   "src/app/api/leads/[[]id[]]/follow-ups/route.ts",
