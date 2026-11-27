@@ -424,6 +424,208 @@ export function assertYoupiPgSandboxConfig(
   };
 }
 
+export type YoupiPgLiveEnvOverride = {
+  YOUPI_PG_LIVE_ENABLED?: string;
+  YOUPI_PG_LIVE_BASE_URL?: string;
+  YOUPI_PG_LIVE_ALLOWED_HOSTS?: string;
+  YOUPI_PG_LIVE_ALLOWED_CHECKOUT_ORIGINS?: string;
+  YOUPI_PG_LIVE_MERCHANT_ID?: string;
+  YOUPI_PG_LIVE_API_KEY?: string;
+  YOUPI_PG_LIVE_WEBHOOK_SECRET?: string;
+  YOUPI_PG_RECEIVING_ACCOUNT_REF?: string;
+  SAAS_UPI_VPA?: string;
+  YOUPI_PG_LIVE_ALLOWED_RETURN_ORIGINS?: string;
+  YOUPI_PG_WEBHOOK_MAX_SKEW_MS?: string;
+};
+
+export type YoupiPgLiveConfig = {
+  liveEnabled: true;
+  baseUrl: string;
+  allowedHosts: string[];
+  allowedCheckoutOrigins: string[];
+  merchantId: string;
+  apiKey: string;
+  webhookSecret: string;
+  receivingAccountRef: string;
+  allowedReturnOrigins: string[];
+  webhookMaxSkewMs: number;
+};
+
+export type YoupiPgLivePublicStatus = {
+  provider: "YOUPI_PG";
+  liveEnabled: boolean;
+  mode: "live-http" | "disabled";
+  receivingAccountRef: string | null;
+  reason?: string;
+};
+
+function readLiveConfigField(
+  name: keyof YoupiPgLiveEnvOverride,
+  override?: YoupiPgLiveEnvOverride,
+): string {
+  if (override && override[name] !== undefined) {
+    return String(override[name] ?? "").trim();
+  }
+  return (readEnvVar(name) ?? "").trim();
+}
+
+export function assertYoupiPgLiveConfig(
+  override?: YoupiPgLiveEnvOverride,
+): YoupiPgLiveConfig {
+  const liveEnabledRaw = readLiveConfigField("YOUPI_PG_LIVE_ENABLED", override);
+  if (liveEnabledRaw !== "true") {
+    throw new SaasPaymentProviderConfigError(
+      "YOUPI_LIVE_DISABLED",
+      "Live YouPI-PG checkout is not configured yet (set YOUPI_PG_LIVE_ENABLED='true' with your YouPI-PG server URL and merchant credentials).",
+      503,
+    );
+  }
+
+  const merchantId = readLiveConfigField("YOUPI_PG_LIVE_MERCHANT_ID", override);
+  const apiKey = readLiveConfigField("YOUPI_PG_LIVE_API_KEY", override);
+  const webhookSecret = readLiveConfigField("YOUPI_PG_LIVE_WEBHOOK_SECRET", override);
+
+  if (!merchantId || merchantId.length < 4 || DISALLOWED_PLACEHOLDER_RE.test(merchantId)) {
+    throw new SaasPaymentProviderConfigError(
+      "YOUPI_LIVE_MISSING_MERCHANT_ID",
+      "YOUPI_PG_LIVE_MERCHANT_ID is missing or uses a disallowed placeholder.",
+      503,
+    );
+  }
+  if (!apiKey || apiKey.length < 16 || DISALLOWED_PLACEHOLDER_RE.test(apiKey)) {
+    throw new SaasPaymentProviderConfigError(
+      "YOUPI_LIVE_MISSING_API_KEY",
+      "YOUPI_PG_LIVE_API_KEY is missing, too short, or uses a placeholder.",
+      503,
+    );
+  }
+  if (
+    !webhookSecret ||
+    webhookSecret.length < 32 ||
+    DISALLOWED_PLACEHOLDER_RE.test(webhookSecret)
+  ) {
+    throw new SaasPaymentProviderConfigError(
+      "YOUPI_LIVE_MISSING_WEBHOOK_SECRET",
+      "YOUPI_PG_LIVE_WEBHOOK_SECRET must be at least 32 characters and non-placeholder.",
+      503,
+    );
+  }
+  if (apiKey === webhookSecret) {
+    throw new SaasPaymentProviderConfigError(
+      "YOUPI_SHARED_CREDENTIAL_FORBIDDEN",
+      "YOUPI_PG_LIVE_API_KEY and YOUPI_PG_LIVE_WEBHOOK_SECRET must be distinct secrets.",
+      503,
+    );
+  }
+
+  const rawBaseUrl = readLiveConfigField("YOUPI_PG_LIVE_BASE_URL", override);
+  if (!rawBaseUrl) {
+    throw new SaasPaymentProviderConfigError(
+      "YOUPI_LIVE_MISSING_BASE_URL",
+      "YOUPI_PG_LIVE_BASE_URL is required for live YouPI-PG checkout.",
+      503,
+    );
+  }
+
+  let parsedHost = "";
+  try {
+    parsedHost = new URL(rawBaseUrl.trim()).hostname.toLowerCase();
+  } catch {
+    throw new SaasPaymentProviderConfigError(
+      "YOUPI_INVALID_BASE_URL",
+      "YOUPI_PG_LIVE_BASE_URL must be a valid absolute URL",
+    );
+  }
+
+  const rawAllowedHosts = readLiveConfigField("YOUPI_PG_LIVE_ALLOWED_HOSTS", override);
+  const allowedHosts = rawAllowedHosts
+    ? parseAllowedSandboxHosts(rawAllowedHosts)
+    : isDisallowedHostnameLabel(parsedHost)
+      ? []
+      : [parsedHost];
+  const baseUrl = validateYoupiSandboxBaseUrl(rawBaseUrl, allowedHosts);
+
+  const allowedCheckoutOrigins = readLiveConfigField(
+    "YOUPI_PG_LIVE_ALLOWED_CHECKOUT_ORIGINS",
+    override,
+  )
+    .split(/[\s,]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (allowedCheckoutOrigins.length === 0) {
+    allowedCheckoutOrigins.push(baseUrl);
+  }
+
+  const rawSkew = readLiveConfigField("YOUPI_PG_WEBHOOK_MAX_SKEW_MS", override);
+  let webhookMaxSkewMs = DEFAULT_WEBHOOK_MAX_SKEW_MS;
+  if (rawSkew) {
+    const parsedSkew = Number(rawSkew);
+    if (
+      !Number.isFinite(parsedSkew) ||
+      parsedSkew < 10_000 ||
+      parsedSkew > MAX_ALLOWED_WEBHOOK_SKEW_MS
+    ) {
+      throw new SaasPaymentProviderConfigError(
+        "YOUPI_INVALID_WEBHOOK_SKEW",
+        "YOUPI_PG_WEBHOOK_MAX_SKEW_MS must be between 10000 and 7200000 ms.",
+        503,
+      );
+    }
+    webhookMaxSkewMs = Math.trunc(parsedSkew);
+  }
+
+  const receivingAccountRef =
+    readLiveConfigField("YOUPI_PG_RECEIVING_ACCOUNT_REF", override) ||
+    readLiveConfigField("SAAS_UPI_VPA", override) ||
+    "LIVE-UPI-GATEWAY";
+
+  const allowedReturnOrigins = readLiveConfigField(
+    "YOUPI_PG_LIVE_ALLOWED_RETURN_ORIGINS",
+    override,
+  )
+    .split(/[\s,]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  return {
+    liveEnabled: true,
+    baseUrl,
+    allowedHosts,
+    allowedCheckoutOrigins,
+    merchantId,
+    apiKey,
+    webhookSecret,
+    receivingAccountRef: receivingAccountRef.slice(0, 64),
+    allowedReturnOrigins,
+    webhookMaxSkewMs,
+  };
+}
+
+export function getYoupiPgPublicLiveStatus(
+  override?: YoupiPgLiveEnvOverride,
+): YoupiPgLivePublicStatus {
+  try {
+    const cfg = assertYoupiPgLiveConfig(override);
+    return {
+      provider: "YOUPI_PG",
+      liveEnabled: true,
+      mode: "live-http",
+      receivingAccountRef: cfg.receivingAccountRef,
+    };
+  } catch (err) {
+    return {
+      provider: "YOUPI_PG",
+      liveEnabled: false,
+      mode: "disabled",
+      receivingAccountRef: null,
+      reason:
+        err instanceof Error
+          ? err.message
+          : "Live YouPI-PG integration is not configured.",
+    };
+  }
+}
+
 export function getYoupiPgPublicSandboxStatus(
   override?: YoupiPgEnvOverride,
 ): YoupiPgPublicStatus {

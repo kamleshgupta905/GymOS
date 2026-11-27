@@ -7,6 +7,7 @@ import type {
   CommercialPlanDTO,
 } from "@/lib/saas/subscriptions";
 import { Button } from "@/components/ui/button";
+import { YoupiLiveOrderCard } from "@/components/saas/YoupiLiveOrderCard";
 import { YoupiSandboxOrderCard } from "@/components/saas/YoupiSandboxOrderCard";
 
 export type SupportTicketItem = {
@@ -461,12 +462,18 @@ export function OwnerBillingConsole({
         </Card>
       )}
 
+      <YoupiLiveOrderCard
+        selectedPlanSlug={selectedPlanSlug}
+        canManageBilling={canManageBilling}
+        onOrderVerified={() => void refreshOverview()}
+      />
+
       {canManageBilling && (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Submit UPI UTR & Private Payment Proof</CardTitle>
+            <CardTitle className="text-base">Manual UPI UTR Fallback (Optional)</CardTitle>
             <CardDescription>
-              Submit your 10–32 character UPI Transaction / UTR ID after completing payment. Screenshots are stored privately (max 4 MB).
+              Use this only if paying directly to the static UPI QR without YouPI-PG auto-tracking. Uploading a screenshot is optional.
             </CardDescription>
           </CardHeader>
           <CardContent>

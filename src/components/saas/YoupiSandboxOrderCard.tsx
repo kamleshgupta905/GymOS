@@ -126,6 +126,10 @@ export function YoupiSandboxOrderCard({
     }
   }
 
+  if (providerStatus && !providerStatus.sandboxEnabled && orders.length === 0) {
+    return null;
+  }
+
   return (
     <Card>
       <CardHeader>

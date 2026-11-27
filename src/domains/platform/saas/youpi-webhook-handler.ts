@@ -1,10 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createLogger } from "@/lib/logger";
-import { processYoupiPgSandboxWebhook } from "@/lib/saas/payment-orders";
+import {
+  processYoupiPgLiveWebhook,
+  processYoupiPgSandboxWebhook,
+} from "@/lib/saas/payment-orders";
 import {
   SaasPaymentProviderConfigError,
   SaasPaymentProviderError,
 } from "@/lib/saas/payment-provider";
+import {
+  getYoupiPgPublicLiveStatus,
+  getYoupiPgPublicSandboxStatus,
+} from "@/lib/saas/youpi-pg/config";
 import { YOUPI_MAX_WEBHOOK_BYTES } from "@/lib/saas/youpi-pg/provider";
 
 const logger = createLogger("youpi-pg-webhook");
@@ -55,6 +62,31 @@ export async function youpiPgWebhookPostHandler(request: NextRequest) {
   };
 
   try {
+    const liveEnabled = getYoupiPgPublicLiveStatus().liveEnabled;
+    const sandboxEnabled = getYoupiPgPublicSandboxStatus().sandboxEnabled;
+
+    if (liveEnabled && !sandboxEnabled) {
+      const result = await processYoupiPgLiveWebhook({ rawBody, headers });
+      return NextResponse.json({ success: true, ...result }, { status: 200 });
+    }
+
+    if (liveEnabled && sandboxEnabled) {
+      try {
+        const result = await processYoupiPgLiveWebhook({ rawBody, headers });
+        return NextResponse.json({ success: true, ...result }, { status: 200 });
+      } catch (liveErr) {
+        if (
+          liveErr instanceof SaasPaymentProviderError &&
+          (liveErr.code === "INVALID_WEBHOOK_SIGNATURE_V2" ||
+            liveErr.code === "SANDBOX_MODE_MISMATCH")
+        ) {
+          const fallback = await processYoupiPgSandboxWebhook({ rawBody, headers });
+          return NextResponse.json({ success: true, ...fallback }, { status: 200 });
+        }
+        throw liveErr;
+      }
+    }
+
     const result = await processYoupiPgSandboxWebhook({ rawBody, headers });
     return NextResponse.json({ success: true, ...result }, { status: 200 });
   } catch (err) {
