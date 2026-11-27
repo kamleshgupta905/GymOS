@@ -4,67 +4,96 @@
  * End-to-end tests for complete admission and renewal workflows
  */
 
-import { describe, test, expect, beforeEach, afterEach } from "@jest/globals";
+import { describe, test, expect, beforeAll, beforeEach, afterEach } from "@jest/globals";
+import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { createAdmission } from "@/lib/services/admission.service";
 import { createPayment } from "@/lib/services/payment.service";
 import { PaymentMethod, MemberStatus } from "@prisma/client";
 import { toDateOnlyIST, addDaysIST, todayIST } from "@/lib/date-only";
-import {
-  DEFAULT_DEMO_ACCOUNT_ID,
-  DEFAULT_DEMO_GYM_ID,
-} from "@/lib/gym-constants";
+import { seedGymosCatalog } from "../../../../prisma/seed-gymos";
+import { provisionOwnerAccountWithWorkspace } from "@/lib/auth/provision-owner";
 
-// Test data helpers
-const createTestUser = async () => {
-  const contactNumber = `9${Math.random().toString().slice(2, 11)}`;
-  return prisma.user.create({
+type TestWorkspace = {
+  accountId: string;
+  gymId: string;
+  userId: string;
+  planId: string;
+};
+
+const createTestWorkspace = async (): Promise<TestWorkspace> => {
+  const suffix = randomUUID().slice(0, 8);
+  const provisioned = await provisionOwnerAccountWithWorkspace({
+    email: `pay-wf-${suffix}@gymos.test`,
+    name: "Payment Workflow Owner",
+    password: "StrongPassword123!",
+    gymName: `Payment Workflow Gym ${suffix}`,
+    slug: `pay-wf-${suffix}`,
+  });
+
+  // Avoid "month"/"renewal"/"admission" substrings matched by payment.service invalidPlanIdPatterns
+  const planId = `std-30d-${suffix}`;
+  await prisma.plan.create({
     data: {
-      contactNumber,
-      passwordHash: "test-hash",
-      name: "Test User",
-      role: "ADMIN",
-      accountId: DEFAULT_DEMO_ACCOUNT_ID,
+      id: planId,
+      gymId: provisioned.gym.id,
+      name: "Standard 30D",
+      durationDays: 30,
+      price: 800,
+      planType: "GYM",
+      isActive: true,
     },
   });
+
+  return {
+    accountId: provisioned.account.id,
+    gymId: provisioned.gym.id,
+    userId: provisioned.user.id,
+    planId,
+  };
 };
 
 describe("Payment Workflow Integration", () => {
-  let testUser: any;
+  let workspace: TestWorkspace;
+
+  beforeAll(async () => {
+    await seedGymosCatalog(prisma);
+  });
 
   beforeEach(async () => {
-    testUser = await createTestUser();
+    workspace = await createTestWorkspace();
   });
 
   afterEach(async () => {
-    // Cleanup any rows created for this test user before deleting user
-    const payments = await prisma.payment.findMany({
-      where: { receivedById: testUser.id },
-      select: { memberId: true },
+    if (!workspace) return;
+    await prisma.membership.deleteMany({ where: { gymId: workspace.gymId } });
+    await prisma.payment.deleteMany({ where: { gymId: workspace.gymId } });
+    await prisma.member.deleteMany({ where: { gymId: workspace.gymId } });
+    await prisma.plan.deleteMany({ where: { gymId: workspace.gymId } });
+    await prisma.auditLog.deleteMany({
+      where: { OR: [{ gymId: workspace.gymId }, { userId: workspace.userId }] },
     });
-    const memberIds = [...new Set(payments.map((p) => p.memberId))];
-    if (memberIds.length > 0) {
-      await prisma.membership.deleteMany({ where: { memberId: { in: memberIds } } });
-      await prisma.payment.deleteMany({ where: { memberId: { in: memberIds } } });
-      await prisma.member.deleteMany({ where: { id: { in: memberIds } } });
-    }
-    await prisma.user.delete({
-      where: { id: testUser.id },
-    }).catch(() => {});
+    await prisma.staffNotification.deleteMany({ where: { accountId: workspace.accountId } });
+    await prisma.saasSubscription.deleteMany({ where: { accountId: workspace.accountId } });
+    await prisma.accountMembership.deleteMany({ where: { accountId: workspace.accountId } });
+    await prisma.gym.deleteMany({ where: { id: workspace.gymId } });
+    await prisma.user.deleteMany({ where: { id: workspace.userId } });
+    await prisma.account.deleteMany({ where: { id: workspace.accountId } });
   });
 
   describe("Complete Admission Flow", () => {
     test("creates member, payment, and membership in one transaction", async () => {
       const phone = `9${Math.random().toString().slice(2, 11)}`;
-      
+
       const admission = await createAdmission({
-        gymId: DEFAULT_DEMO_GYM_ID,
+        gymId: workspace.gymId,
         name: "New Member Test",
         phone,
         amount: 800,
         paymentMethod: PaymentMethod.UPI,
         paymentDate: new Date(),
-        userId: testUser.id,
+        planId: workspace.planId,
+        userId: workspace.userId,
       });
 
       // Verify member created
@@ -96,67 +125,54 @@ describe("Payment Workflow Integration", () => {
       });
       expect(membership).toBeDefined();
       expect(Number(membership!.amount)).toBe(Number(admission.payment.amount));
-
-      // Cleanup
-      await prisma.payment.deleteMany({ where: { memberId: admission.member.id } });
-      await prisma.membership.deleteMany({ where: { memberId: admission.member.id } });
-      await prisma.member.delete({ where: { id: admission.member.id } });
     });
 
     test("prevents duplicate phone number", async () => {
       const phone = `9${Math.random().toString().slice(2, 11)}`;
-      
+
       // First admission
-      const admission1 = await createAdmission({
-        gymId: DEFAULT_DEMO_GYM_ID,
+      await createAdmission({
+        gymId: workspace.gymId,
         name: "First Member",
         phone,
         amount: 800,
         paymentMethod: PaymentMethod.UPI,
         paymentDate: new Date(),
-        userId: testUser.id,
+        planId: workspace.planId,
+        userId: workspace.userId,
       });
 
       // Second admission with same phone should fail
       await expect(
         createAdmission({
-          gymId: DEFAULT_DEMO_GYM_ID,
+          gymId: workspace.gymId,
           name: "Second Member",
           phone,
           amount: 800,
           paymentMethod: PaymentMethod.UPI,
           paymentDate: new Date(),
-          userId: testUser.id,
+          planId: workspace.planId,
+          userId: workspace.userId,
         })
       ).rejects.toThrow(/already belongs to/);
-
-      // Cleanup
-      await prisma.payment.deleteMany({ where: { memberId: admission1.member.id } });
-      await prisma.membership.deleteMany({ where: { memberId: admission1.member.id } });
-      await prisma.member.delete({ where: { id: admission1.member.id } });
     });
 
     test("infers plan from amount", async () => {
       const phone = `9${Math.random().toString().slice(2, 11)}`;
-      
+
       const admission = await createAdmission({
-        gymId: DEFAULT_DEMO_GYM_ID,
+        gymId: workspace.gymId,
         name: "Plan Inference Test",
         phone,
         amount: 799,
         paymentMethod: PaymentMethod.UPI,
         paymentDate: new Date(),
-        userId: testUser.id,
+        userId: workspace.userId,
       });
 
       // Payment should have inferred plan
-      expect(admission.payment.planId).toBeDefined();
+      expect(admission.payment.planId).toBe(workspace.planId);
       expect(admission.payment.planId).not.toBe("");
-
-      // Cleanup
-      await prisma.payment.deleteMany({ where: { memberId: admission.member.id } });
-      await prisma.membership.deleteMany({ where: { memberId: admission.member.id } });
-      await prisma.member.delete({ where: { id: admission.member.id } });
     });
   });
 
@@ -167,13 +183,14 @@ describe("Payment Workflow Integration", () => {
 
       // Create initial admission (ends ~19 days in future so membership is active today)
       const admission = await createAdmission({
-        gymId: DEFAULT_DEMO_GYM_ID,
+        gymId: workspace.gymId,
         name: "Renewal Test Member",
         phone,
         amount: 800,
         paymentMethod: PaymentMethod.UPI,
         paymentDate: baseDay,
-        userId: testUser.id,
+        planId: workspace.planId,
+        userId: workspace.userId,
       });
 
       const memberId = admission.member.id;
@@ -190,13 +207,13 @@ describe("Payment Workflow Integration", () => {
       // Make renewal payment while active (and > duplicate span after initial payment)
       const renewalDate = addDaysIST(baseDay, 5);
       const renewal = await createPayment({
-        gymId: DEFAULT_DEMO_GYM_ID,
+        gymId: workspace.gymId,
         memberId,
         amount: 800,
         paymentMethod: PaymentMethod.UPI,
         paymentDate: renewalDate,
-        planId: "monthly",
-        userId: testUser.id,
+        planId: workspace.planId,
+        userId: workspace.userId,
       });
 
       // Verify extension
@@ -208,21 +225,16 @@ describe("Payment Workflow Integration", () => {
       expect(renewal.membership!.startDate.toISOString()).toBe(
         expectedStartDate.toISOString()
       );
-
-      // Cleanup
-      await prisma.payment.deleteMany({ where: { memberId } });
-      await prisma.membership.deleteMany({ where: { memberId } });
-      await prisma.member.delete({ where: { id: memberId } });
     });
 
     test("starts new period for expired membership", async () => {
       const phone = `9${Math.random().toString().slice(2, 11)}`;
-      
+
       // Create member with expired membership
       const member = await prisma.member.create({
         data: {
           id: `MEM-TEST-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          gymId: DEFAULT_DEMO_GYM_ID,
+          gymId: workspace.gymId,
           name: "Expired Member",
           phone,
           status: MemberStatus.EXPIRED,
@@ -234,8 +246,8 @@ describe("Payment Workflow Integration", () => {
       await prisma.membership.create({
         data: {
           memberId: member.id,
-          gymId: DEFAULT_DEMO_GYM_ID,
-          planId: "monthly",
+          gymId: workspace.gymId,
+          planId: workspace.planId,
           startDate: new Date("2026-03-01"),
           endDate: new Date("2026-03-31"),
           amount: 800,
@@ -245,13 +257,13 @@ describe("Payment Workflow Integration", () => {
       // Make payment after expiry
       const paymentDate = new Date("2026-04-10");
       const renewal = await createPayment({
-        gymId: DEFAULT_DEMO_GYM_ID,
+        gymId: workspace.gymId,
         memberId: member.id,
         amount: 800,
         paymentMethod: PaymentMethod.UPI,
         paymentDate,
-        planId: "monthly",
-        userId: testUser.id,
+        planId: workspace.planId,
+        userId: workspace.userId,
       });
 
       // Verify new period starts from payment date
@@ -266,11 +278,6 @@ describe("Payment Workflow Integration", () => {
         where: { id: member.id },
       });
       expect(updatedMember!.status).toBe(MemberStatus.ACTIVE);
-
-      // Cleanup
-      await prisma.payment.deleteMany({ where: { memberId: member.id } });
-      await prisma.membership.deleteMany({ where: { memberId: member.id } });
-      await prisma.member.delete({ where: { id: member.id } });
     });
 
     test("handles multiple rapid renewals", async () => {
@@ -279,46 +286,47 @@ describe("Payment Workflow Integration", () => {
 
       // Create initial admission (ends ~9 days in future so membership is active)
       const admission = await createAdmission({
-        gymId: DEFAULT_DEMO_GYM_ID,
+        gymId: workspace.gymId,
         name: "Multiple Renewals Test",
         phone,
         amount: 800,
         paymentMethod: PaymentMethod.UPI,
         paymentDate: baseDay,
-        userId: testUser.id,
+        planId: workspace.planId,
+        userId: workspace.userId,
       });
 
       const memberId = admission.member.id;
 
       // Make 3 sequential renewals spaced outside duplicate-window days
       const renewal1 = await createPayment({
-        gymId: DEFAULT_DEMO_GYM_ID,
+        gymId: workspace.gymId,
         memberId,
         amount: 800,
         paymentMethod: PaymentMethod.UPI,
         paymentDate: addDaysIST(baseDay, 5),
-        planId: "monthly",
-        userId: testUser.id,
+        planId: workspace.planId,
+        userId: workspace.userId,
       });
 
       const renewal2 = await createPayment({
-        gymId: DEFAULT_DEMO_GYM_ID,
+        gymId: workspace.gymId,
         memberId,
         amount: 800,
         paymentMethod: PaymentMethod.UPI,
         paymentDate: addDaysIST(baseDay, 10),
-        planId: "monthly",
-        userId: testUser.id,
+        planId: workspace.planId,
+        userId: workspace.userId,
       });
 
       const renewal3 = await createPayment({
-        gymId: DEFAULT_DEMO_GYM_ID,
+        gymId: workspace.gymId,
         memberId,
         amount: 800,
         paymentMethod: PaymentMethod.UPI,
         paymentDate: addDaysIST(baseDay, 15),
-        planId: "monthly",
-        userId: testUser.id,
+        planId: workspace.planId,
+        userId: workspace.userId,
       });
 
       // All should extend sequentially
@@ -341,27 +349,23 @@ describe("Payment Workflow Integration", () => {
         const expectedStart = addDaysIST(prev.endDate, 1);
         expect(curr.startDate.toISOString()).toBe(expectedStart.toISOString());
       }
-
-      // Cleanup
-      await prisma.payment.deleteMany({ where: { memberId } });
-      await prisma.membership.deleteMany({ where: { memberId } });
-      await prisma.member.delete({ where: { id: memberId } });
     });
   });
 
   describe("Month/Year Field Integration", () => {
     test("populates month/year across admission and renewals", async () => {
       const phone = `9${Math.random().toString().slice(2, 11)}`;
-      
+
       // Admission in March
       const admission = await createAdmission({
-        gymId: DEFAULT_DEMO_GYM_ID,
+        gymId: workspace.gymId,
         name: "Month Year Test",
         phone,
         amount: 800,
         paymentMethod: PaymentMethod.UPI,
         paymentDate: new Date("2026-03-15"),
-        userId: testUser.id,
+        planId: workspace.planId,
+        userId: workspace.userId,
       });
 
       expect(admission.payment.month).toBe(3);
@@ -369,13 +373,13 @@ describe("Payment Workflow Integration", () => {
 
       // Renewal in April
       const renewal = await createPayment({
-        gymId: DEFAULT_DEMO_GYM_ID,
+        gymId: workspace.gymId,
         memberId: admission.member.id,
         amount: 800,
         paymentMethod: PaymentMethod.UPI,
         paymentDate: new Date("2026-04-20"),
-        planId: "monthly",
-        userId: testUser.id,
+        planId: workspace.planId,
+        userId: workspace.userId,
       });
 
       expect(renewal.payment.month).toBe(4);
@@ -392,11 +396,6 @@ describe("Payment Workflow Integration", () => {
         expect(payment.year).toBeDefined();
         expect(payment.year).not.toBeNull();
       }
-
-      // Cleanup
-      await prisma.payment.deleteMany({ where: { memberId: admission.member.id } });
-      await prisma.membership.deleteMany({ where: { memberId: admission.member.id } });
-      await prisma.member.delete({ where: { id: admission.member.id } });
     });
   });
 });

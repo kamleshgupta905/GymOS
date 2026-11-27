@@ -134,10 +134,10 @@ async function main() {
     });
     assert.equal(allowedTrialWrite, null, "Active trial should permit GYM_OPERATIONAL_WRITE");
 
-    // Simulate expired trial via DB update (preserving Account_trial_min_48h_check constraint!)
+    // Simulate expired trial via DB update (preserving Account_trial_min_48h_check exact 48h window)
     await prisma.$executeRaw`
       UPDATE "Account"
-      SET "trialStartedAt" = NOW() - INTERVAL '72 hours',
+      SET "trialStartedAt" = NOW() - INTERVAL '50 hours',
           "trialExpiresAt" = NOW() - INTERVAL '2 hours'
       WHERE "id" = ${ownerRes.account.id}::uuid
     `;
@@ -343,7 +343,7 @@ async function main() {
 
     await prisma.$executeRaw`
       UPDATE "Account"
-      SET "trialStartedAt" = NOW() - INTERVAL '72 hours',
+      SET "trialStartedAt" = NOW() - INTERVAL '49 hours',
           "trialExpiresAt" = NOW() - INTERVAL '1 hour'
       WHERE "id" = ${secondOwner.account.id}::uuid
     `;
