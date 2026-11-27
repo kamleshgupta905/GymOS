@@ -24,6 +24,11 @@ import { countActiveMembers, countExpiredMembers } from "@/lib/queries/member-st
 import { resolveAccountIdForUser } from "@/lib/account-scope";
 import { getWorkspaceTrialAndChecklist } from "@/lib/saas/onboarding";
 import { TrialBannerAndChecklist } from "@/components/saas/TrialBannerAndChecklist";
+import {
+  ensureWorkspaceSampleDataIfEmpty,
+  isWorkspaceSampleDataActive,
+} from "@/lib/demo/workspace-sample-data";
+import { SampleDataBanner } from "@/components/dashboard/SampleDataBanner";
 
 async function getDashboardStatsUncached(gymId: string) {
   const today = new Date();
@@ -237,6 +242,9 @@ export default async function DashboardPage() {
     );
   }
 
+  await ensureWorkspaceSampleDataIfEmpty(gymId, session?.user?.id).catch(() => false);
+  const sampleDataActive = await isWorkspaceSampleDataActive(gymId).catch(() => false);
+
   const getDashboardStats = unstable_cache(
     () => getDashboardStatsUncached(gymId),
     ["dashboard-stats", gymId],
@@ -251,6 +259,7 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-8">
+      <SampleDataBanner initialActive={sampleDataActive} />
       {trialAndChecklist && (
         <TrialBannerAndChecklist
           entitlement={trialAndChecklist.entitlement}

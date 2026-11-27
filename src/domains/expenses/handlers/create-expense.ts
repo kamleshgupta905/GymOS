@@ -10,6 +10,7 @@ import {
 } from "@/lib/gym-scope";
 import { createExpense } from "../adapters/prisma-expense-queries";
 import { enforceGymWriteEntitlement } from "@/lib/saas/entitlements";
+import { clearWorkspaceSampleDataIfActive } from "@/lib/demo/workspace-sample-data";
 
 const createExpenseBodySchema = z
   .object({
@@ -90,6 +91,8 @@ export async function createExpenseHandler(request: NextRequest) {
   if (methodValidation.error) return methodValidation.error;
 
   const resolvedStatus = (bodyStatus as ExpenseStatus) || ExpenseStatus.PAID;
+
+  await clearWorkspaceSampleDataIfActive(gymId);
 
   const expense = await createExpense({
     gymId,

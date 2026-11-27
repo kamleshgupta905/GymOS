@@ -9,6 +9,7 @@ import {
   createSupplementGstInvoice,
   listSupplementGstInvoices,
 } from "@/domains/commerce/gst-invoice";
+import { clearWorkspaceSampleDataIfActive } from "@/lib/demo/workspace-sample-data";
 
 const createSchema = z.object({
   memberId: z.string().optional(),
@@ -43,6 +44,10 @@ export async function POST(request: NextRequest) {
 
   const parsed = await parseJsonBody(request, createSchema);
   if (!parsed.ok) return parsed.response;
+
+  await clearWorkspaceSampleDataIfActive(gymId, {
+    excludeMemberId: parsed.data.memberId,
+  });
 
   const result = await createSupplementGstInvoice(
     gymId,

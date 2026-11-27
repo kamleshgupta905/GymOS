@@ -4,6 +4,7 @@ import { getGymContext, GymContextError } from "@/domains/tenancy";
 import type { IAttendanceService } from "../interfaces";
 import type { AttendanceCheckInInputDTO, AttendanceDTO } from "../types";
 import { ApiErrors } from "@/lib/api-handler";
+import { clearWorkspaceSampleDataIfActive } from "@/lib/demo/workspace-sample-data";
 
 const checkInBodySchema = z.object({
   memberId: z.string().min(1),
@@ -30,6 +31,7 @@ export async function recordAttendanceHandler(
       at: parsed.data.at,
       method: parsed.data.method,
     };
+    await clearWorkspaceSampleDataIfActive(gymId, { excludeMemberId: parsed.data.memberId });
     const attendance = await attendanceService.checkIn(input);
     return NextResponse.json(attendance, { status: 201 });
   } catch (e) {

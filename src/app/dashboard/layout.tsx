@@ -5,6 +5,7 @@ import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { GYM_COOKIE_NAME } from "@/lib/gym-constants";
 import { listGymsForUser, resolveGymIdForUser } from "@/lib/gym-scope";
+import { ensureWorkspaceSampleDataIfEmpty } from "@/lib/demo/workspace-sample-data";
 
 export default async function DashboardLayout({
   children,
@@ -23,6 +24,10 @@ export default async function DashboardLayout({
     session.user.id,
     cookieStore.get(GYM_COOKIE_NAME)?.value ?? null
   );
+
+  if (initialGymId) {
+    await ensureWorkspaceSampleDataIfEmpty(initialGymId, session.user.id).catch(() => false);
+  }
 
   return (
     <ErrorBoundary>

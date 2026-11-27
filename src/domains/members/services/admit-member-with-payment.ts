@@ -16,6 +16,7 @@ import { markLeadConvertedByPhone } from "@/domains/leads/service";
 import { getChargePolicy } from "@/lib/gym-settings/charge-policy";
 import { assertAccountPlanLimitInTx } from "@/lib/saas/subscriptions";
 import { memberApiDetailInclude, type MemberApiDetailDTO } from "../types";
+import { clearWorkspaceSampleDataIfActive } from "@/lib/demo/workspace-sample-data";
 
 export type AdmitMemberInput = z.infer<typeof createMemberSchema> & {
   admissionFee?: number | string;
@@ -52,6 +53,8 @@ export async function admitMemberWithPayment(
     admissionFee,
     personalTrainingFee,
   } = input;
+
+  await clearWorkspaceSampleDataIfActive(ctx.gymId);
 
   const existingMember = await prisma.member.findFirst({
     where: { phone, gymId: ctx.gymId },

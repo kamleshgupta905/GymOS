@@ -11,6 +11,7 @@ import {
   resolveGymIdForUser,
 } from "@/lib/gym-scope";
 import { parseJsonBody } from "@/lib/security/parse-json-body";
+import { clearWorkspaceSampleDataIfActive } from "@/lib/demo/workspace-sample-data";
 
 const logger = createLogger("api-salaries");
 
@@ -195,6 +196,8 @@ export async function createSalaryHandler(request: NextRequest) {
     const paymentDateObj = new Date(paymentDate);
     const month = paymentDateObj.getMonth() + 1;
     const year = paymentDateObj.getFullYear();
+
+    await clearWorkspaceSampleDataIfActive(gymId);
 
     const salary = await prisma.salary.create({
       data: {

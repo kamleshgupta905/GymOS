@@ -6,6 +6,7 @@ import { successResponse } from "@/lib/api-response";
 import { requirePermission, PermissionError } from "@/lib/permissions";
 import { memberBelongsToGym } from "@/lib/gym-scope";
 import { requireAuthorizedGymContext } from "@/lib/rbac/route-guard";
+import { clearWorkspaceSampleDataIfActive } from "@/lib/demo/workspace-sample-data";
 import {
   createWorkout,
   deleteWorkout,
@@ -91,6 +92,8 @@ export async function createWorkoutHandler(request: NextRequest) {
       throw error;
     }
   }
+
+  await clearWorkspaceSampleDataIfActive(gymId, { excludeMemberId: memberId });
 
   const allowed = await memberBelongsToGym(memberId, gymId);
   if (!allowed) return ApiErrors.notFound("Member");

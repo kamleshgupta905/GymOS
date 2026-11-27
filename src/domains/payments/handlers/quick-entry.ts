@@ -4,6 +4,7 @@ import { getGymContext, GymContextError } from "@/domains/tenancy";
 import type { IQuickEntryService } from "../interfaces";
 import type { QuickEntryBatchResultDTO, QuickEntryInputDTO } from "../types";
 import { ApiErrors } from "@/lib/api-handler";
+import { clearWorkspaceSampleDataIfActive } from "@/lib/demo/workspace-sample-data";
 
 const quickEntryBodySchema = z.object({
   lines: z
@@ -27,6 +28,7 @@ export async function quickEntryHandler(
       return ApiErrors.validationError("Validation failed", parsed.error.issues);
     }
     const input: QuickEntryInputDTO = { lines: parsed.data.lines };
+    await clearWorkspaceSampleDataIfActive(gymId);
     const result = await quickEntryService.processBatch(input, gymId, userId);
     return NextResponse.json(result);
   } catch (e) {

@@ -10,6 +10,7 @@ import type {
 } from "../types";
 import { ApiErrors } from "@/lib/api-handler";
 import { publishDomainEvent } from "@/lib/platform/outbox";
+import { clearWorkspaceSampleDataIfActive } from "@/lib/demo/workspace-sample-data";
 
 const paymentMethodEnum = z.enum([
   "UPI",
@@ -73,6 +74,7 @@ export async function createPaymentHandler(
       specialOccasion: d.specialOccasion ?? null,
       status: d.status,
     };
+    await clearWorkspaceSampleDataIfActive(gymId, { excludeMemberId: d.memberId });
     const result = await paymentService.createPayment(input);
     if (result.payment?.id) {
       await publishDomainEvent(

@@ -13,6 +13,7 @@ import {
 import { createLogger } from "@/lib/logger";
 import { ApiErrors } from "@/lib/api-handler";
 import { enforceGymWriteEntitlement } from "@/lib/saas/entitlements";
+import { clearWorkspaceSampleDataIfActive } from "@/lib/demo/workspace-sample-data";
 
 const logger = createLogger("api-plans");
 
@@ -78,6 +79,8 @@ export async function POST(request: NextRequest) {
     if (!name || durationDays <= 0 || price < 0) {
       return ApiErrors.validationError("name, durationDays (>0), and price (>=0) required");
     }
+
+    await clearWorkspaceSampleDataIfActive(gymId);
 
     const plan = await prisma.plan.create({
       data: {

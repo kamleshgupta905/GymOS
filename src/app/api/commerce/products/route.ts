@@ -6,6 +6,7 @@ import { ApiErrors } from "@/lib/api-handler";
 import { withRateLimit } from "@/lib/middleware/rate-limit";
 import { parseJsonBody } from "@/lib/security/parse-json-body";
 import { createProduct, listProducts } from "@/domains/commerce/products";
+import { clearWorkspaceSampleDataIfActive } from "@/lib/demo/workspace-sample-data";
 
 const createSchema = z.object({
   name: z.string().min(1).max(120),
@@ -44,6 +45,8 @@ export async function POST(request: NextRequest) {
 
     const parsed = await parseJsonBody(request, createSchema);
     if (!parsed.ok) return parsed.response;
+
+    await clearWorkspaceSampleDataIfActive(gymId);
 
     const product = await createProduct(gymId, parsed.data);
     return NextResponse.json({ product }, { status: 201 });

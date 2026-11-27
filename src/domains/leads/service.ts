@@ -3,6 +3,7 @@ import { WalkInVisitKind } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { createWalkInVisit } from "@/domains/attendance/services/walk-in-visit.service";
 import { publishDomainEvent } from "@/lib/platform/outbox";
+import { clearWorkspaceSampleDataIfActive } from "@/lib/demo/workspace-sample-data";
 
 export type CreateLeadInput = {
   name: string;
@@ -37,6 +38,7 @@ export async function listLeads(
 }
 
 export async function createLead(gymId: string, input: CreateLeadInput) {
+  await clearWorkspaceSampleDataIfActive(gymId);
   const lead = await prisma.lead.create({
     data: {
       gymId,

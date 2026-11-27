@@ -10,6 +10,7 @@ import { auth } from "@/lib/auth";
 import { generateNextBillNumber } from "@/lib/gym-settings/code-sequences";
 import { applyChargePolicy, getChargePolicy } from "@/lib/gym-settings/charge-policy";
 import { deriveBillStatus } from "@/lib/billing/invoice-ledger";
+import { clearWorkspaceSampleDataIfActive } from "@/lib/demo/workspace-sample-data";
 
 const createBillSchema = z.object({
   memberId: z.string().min(1),
@@ -43,6 +44,8 @@ export async function createBillHandler(req: NextRequest): Promise<NextResponse>
 
     const user = await prisma.user.findUnique({ where: { id: session.user.id } });
     if (!user) return ApiErrors.notFound("User");
+
+    await clearWorkspaceSampleDataIfActive(gymId, { excludeMemberId: parsed.data.memberId });
 
     const member = await prisma.member.findFirst({
       where: { id: parsed.data.memberId, gymId, deletedAt: null },

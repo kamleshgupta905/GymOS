@@ -6,6 +6,7 @@ import { getApiGymId, requireApiGymId } from "@/lib/api/gym-context";
 import { parseJsonBody } from "@/lib/security/parse-json-body";
 import { createOrderLine } from "@/domains/commerce/order-lines";
 import { prisma } from "@/lib/prisma";
+import { clearWorkspaceSampleDataIfActive } from "@/lib/demo/workspace-sample-data";
 
 export async function GET(request: NextRequest) {
   const session = await auth();
@@ -49,6 +50,11 @@ export async function POST(request: NextRequest) {
 
   const parsed = await parseJsonBody(request, createSchema);
   if (!parsed.ok) return parsed.response;
+
+  await clearWorkspaceSampleDataIfActive(gymId, {
+    excludeProductId: parsed.data.productId,
+    excludeMemberId: parsed.data.memberId,
+  });
 
   const line = await createOrderLine(gymId, parsed.data);
   if (!line) return ApiErrors.notFound("Product");
