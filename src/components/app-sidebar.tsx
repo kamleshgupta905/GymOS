@@ -251,18 +251,18 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   }
 
   return (
-    <Sidebar {...props} className="border-r-2 border-sidebar-border">
+    <Sidebar {...props} className="border-r border-sidebar-border">
       <SidebarHeader className="border-b border-sidebar-border">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <Link href="/dashboard">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <span className="text-lg">💪</span>
+                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm shadow-primary/25">
+                  <Dumbbell className="h-4 w-4" aria-hidden="true" />
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-semibold">{APP_NAME}</span>
-                  <span className="truncate text-xs">{APP_TAGLINE}</span>
+                  <span className="truncate text-xs text-muted-foreground">{APP_TAGLINE}</span>
                 </div>
               </Link>
             </SidebarMenuButton>

@@ -104,7 +104,12 @@ export function NavMain({
                   </CollapsibleContent>
                 </>
               ) : (
-                <SidebarMenuButton asChild tooltip={item.title} className="cursor-pointer data-[active=true]:border-l-2 data-[active=true]:border-l-primary data-[active=true]:bg-sidebar-accent" isActive={isNavUrlActive(item.url)}>
+                <SidebarMenuButton
+                  asChild
+                  tooltip={item.title}
+                  className="cursor-pointer rounded-lg text-sidebar-foreground/85 hover:text-sidebar-foreground [&>svg]:text-muted-foreground hover:[&>svg]:text-primary data-[active=true]:border-l-2 data-[active=true]:border-l-primary data-[active=true]:bg-primary/12 data-[active=true]:text-primary data-[active=true]:font-semibold data-[active=true]:[&>svg]:text-primary transition-colors"
+                  isActive={isNavUrlActive(item.url)}
+                >
                   <Link href={item.url}>
                     {item.icon && <item.icon />}
                     <span>{item.title}</span>

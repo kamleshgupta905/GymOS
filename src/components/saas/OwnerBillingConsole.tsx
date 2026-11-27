@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { AlertTriangle, CheckCircle2, FileUp, LifeBuoy, QrCode } from "lucide-react";
+import { AlertTriangle, Building2, CheckCircle2, CreditCard, FileUp, LifeBuoy, QrCode, Send, ShieldCheck, Users } from "lucide-react";
 import type {
   AccountSubscriptionOverview,
   CommercialPlanDTO,
@@ -292,25 +292,41 @@ export function OwnerBillingConsole({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-border/80 bg-card/80 p-5 shadow-sm">
+        <div className="space-y-1.5">
           <h1 className="text-2xl font-bold tracking-tight">SaaS Plan & Billing</h1>
-          <p className="text-sm text-muted-foreground">
-            Workspace: <strong>{accountName}</strong> • Status:{" "}
+          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span>
+              Workspace: <strong className="text-foreground">{accountName}</strong>
+            </span>
+            <span aria-hidden="true">•</span>
+            <span>Status:</span>
             <Badge variant={entitlement.canMutateWorkspace ? "default" : "destructive"}>
               {entitlement.state}
             </Badge>
-          </p>
+          </div>
         </div>
-        <div className="text-xs text-muted-foreground space-y-0.5 sm:text-right">
-          <p>
-            Branches: {usage.locationsCount}
-            {usage.maxLocations !== null ? ` / ${usage.maxLocations}` : " / Unlimited"}
-          </p>
-          <p>
-            Members: {usage.membersCount}
-            {usage.maxMembers !== null ? ` / ${usage.maxMembers}` : " / Unlimited"}
-          </p>
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <div className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-background/60 px-3 py-1.5 text-muted-foreground">
+            <Building2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            <span>
+              Branches:{" "}
+              <strong className="text-foreground">
+                {usage.locationsCount}
+                {usage.maxLocations !== null ? ` / ${usage.maxLocations}` : " / Unlimited"}
+              </strong>
+            </span>
+          </div>
+          <div className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-background/60 px-3 py-1.5 text-muted-foreground">
+            <Users className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+            <span>
+              Members:{" "}
+              <strong className="text-foreground">
+                {usage.membersCount}
+                {usage.maxMembers !== null ? ` / ${usage.maxMembers}` : " / Unlimited"}
+              </strong>
+            </span>
+          </div>
         </div>
       </div>
 
@@ -344,33 +360,46 @@ export function OwnerBillingConsole({
             overview.currentSubscription?.planSlug === plan.slug &&
             overview.currentSubscription.status === "ACTIVE";
           const isSelected = selectedPlanSlug === plan.slug;
+          const isPopular = plan.slug === "growth-monthly";
           return (
             <Card
               key={plan.slug}
-              className={isSelected ? "border-primary ring-1 ring-primary" : ""}
+              className={`flex flex-col justify-between transition-all ${
+                isSelected
+                  ? "border-primary/70 ring-1 ring-primary/60 bg-primary/[0.04]"
+                  : "hover:border-primary/35"
+              }`}
             >
               <CardHeader>
-                <div className="flex items-center justify-between">
-                  <CardTitle>{plan.name}</CardTitle>
-                  {isCurrent && <Badge>Current Plan</Badge>}
+                <div className="flex items-center justify-between gap-2">
+                  <CardTitle className="text-lg">{plan.name}</CardTitle>
+                  <div className="flex items-center gap-1.5">
+                    {isPopular && !isCurrent && <Badge variant="secondary">Popular</Badge>}
+                    {isCurrent && <Badge>Current Plan</Badge>}
+                  </div>
                 </div>
                 <CardDescription>{plan.description}</CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <p className="text-2xl font-bold">
-                  ₹{plan.priceInr.toLocaleString("en-IN")}
+              <CardContent className="space-y-5">
+                <div className="flex items-baseline gap-1">
+                  <span className="text-3xl font-bold tracking-tight">
+                    ₹{plan.priceInr.toLocaleString("en-IN")}
+                  </span>
                   <span className="text-xs font-normal text-muted-foreground">
-                    {" "}
                     / {plan.billingCycleDays} days
                   </span>
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  {plan.maxMembers === null ? "Unlimited members" : `Up to ${plan.maxMembers} members`}{" "}
-                  •{" "}
-                  {plan.maxLocations === null
-                    ? "Unlimited branches"
-                    : `Up to ${plan.maxLocations} branch${plan.maxLocations === 1 ? "" : "es"}`}
-                </p>
+                </div>
+                <div className="flex flex-wrap gap-2 text-xs text-muted-foreground border-t border-border/70 pt-3">
+                  <span>
+                    {plan.maxMembers === null ? "Unlimited members" : `Up to ${plan.maxMembers} members`}
+                  </span>
+                  <span aria-hidden="true">•</span>
+                  <span>
+                    {plan.maxLocations === null
+                      ? "Unlimited branches"
+                      : `Up to ${plan.maxLocations} branch${plan.maxLocations === 1 ? "" : "es"}`}
+                  </span>
+                </div>
                 <Button
                   type="button"
                   disabled={!canManageBilling || busyAction !== null}
@@ -378,6 +407,7 @@ export function OwnerBillingConsole({
                   className="w-full"
                   onClick={() => handleSelectAndOrder(plan.slug)}
                 >
+                  <CreditCard className="h-4 w-4" aria-hidden="true" />
                   {busyAction === "select-order" && isSelected
                     ? "Preparing UPI Order..."
                     : "Select & Pay via UPI"}
@@ -485,6 +515,7 @@ export function OwnerBillingConsole({
               </div>
 
               <Button type="submit" disabled={busyAction !== null}>
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                 {busyAction === "submit-payment"
                   ? "Submitting UTR..."
                   : "Submit for Super Admin Verification"}
@@ -608,6 +639,7 @@ export function OwnerBillingConsole({
               />
             </div>
             <Button type="submit" disabled={busyAction !== null}>
+              <Send className="h-4 w-4" aria-hidden="true" />
               {busyAction === "create-ticket" ? "Sending..." : "Submit Support Ticket"}
             </Button>
           </form>
