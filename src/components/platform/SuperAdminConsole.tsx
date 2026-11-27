@@ -20,10 +20,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SuperAdminSandboxOrdersTab } from "@/components/platform/SuperAdminSandboxOrdersTab";
 
 type TabId =
   | "overview"
   | "payments"
+  | "sandbox"
   | "gyms"
   | "owners"
   | "subscriptions"
@@ -101,6 +103,11 @@ export function SuperAdminConsole({ actorName }: { actorName: string }) {
         setTotalPages(1);
       } else if (tab === "payments") {
         const res = await fetch(`/api/platform/payments?${qs}`);
+        const d = await res.json();
+        setRows(d.items ?? []);
+        setTotalPages(d.pagination?.totalPages ?? 1);
+      } else if (tab === "sandbox") {
+        const res = await fetch(`/api/platform/sandbox-orders?${qs}`);
         const d = await res.json();
         setRows(d.items ?? []);
         setTotalPages(d.pagination?.totalPages ?? 1);
@@ -201,6 +208,7 @@ export function SuperAdminConsole({ actorName }: { actorName: string }) {
   const navTabs: Array<{ id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
     { id: "overview", label: "Overview", icon: ShieldCheck },
     { id: "payments", label: "UPI Verification", icon: CreditCard },
+    { id: "sandbox", label: "YouPI-PG Sandbox", icon: Activity },
     { id: "gyms", label: "Gyms", icon: Building2 },
     { id: "owners", label: "Owners", icon: Users },
     { id: "subscriptions", label: "Subscriptions", icon: Layers },
@@ -456,6 +464,14 @@ export function SuperAdminConsole({ actorName }: { actorName: string }) {
             })
           )}
         </div>
+      )}
+
+      {tab === "sandbox" && (
+        <SuperAdminSandboxOrdersTab
+          rows={rows}
+          onCompleted={loadData}
+          onFeedback={setFeedback}
+        />
       )}
 
       {(tab === "gyms" || tab === "owners" || tab === "subscriptions" || tab === "plans" || tab === "support" || tab === "audit") && (

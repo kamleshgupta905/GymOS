@@ -2783,6 +2783,36 @@
         ]
       }
     },
+    "/platform/sandbox-orders": {
+      "get": {
+        "summary": "GET /platform/sandbox-orders",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/platform/sandbox-orders/{id}/reconcile": {
+      "post": {
+        "summary": "POST /platform/sandbox-orders/{id}/reconcile",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/platform/subscriptions": {
       "get": {
         "summary": "GET /platform/subscriptions",
@@ -3091,6 +3121,34 @@
     "/saas/plans": {
       "get": {
         "summary": "GET /saas/plans",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/saas/sandbox-orders": {
+      "get": {
+        "summary": "GET /saas/sandbox-orders",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "POST /saas/sandbox-orders",
         "responses": {
           "200": {
             "description": "OK"
@@ -3687,6 +3745,17 @@
     "/webhooks/razorpay": {
       "post": {
         "summary": "POST /webhooks/razorpay",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": []
+      }
+    },
+    "/webhooks/youpi-pg": {
+      "post": {
+        "summary": "POST /webhooks/youpi-pg",
         "responses": {
           "200": {
             "description": "OK"

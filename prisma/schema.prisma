@@ -63,6 +63,8 @@ model Account {
   OAuthClient           OAuthClient[]
   SaasSubscription      SaasSubscription[]
   SaasUpiPayment        SaasUpiPayment[]
+  SaasPaymentOrder      SaasPaymentOrder[]
+  SaasPaymentOrderEvent SaasPaymentOrderEvent[]
   SupportTicket         SupportTicket[]
   PasswordResetToken    PasswordResetToken[]
   FcmDeviceToken        FcmDeviceToken[]
@@ -900,9 +902,13 @@ model User {
   LeadFollowUp                   LeadFollowUp[]
   ErrorLog                       ErrorLog[]
   FcmDeviceToken                 FcmDeviceToken[]
-  SubmittedSaasUpiPayments       SaasUpiPayment[]    @relation("SaasUpiPaymentSubmitter")
-  VerifiedSaasUpiPayments        SaasUpiPayment[]    @relation("SaasUpiPaymentVerifier")
-  SupportTicketsCreated          SupportTicket[]     @relation("SupportTicketCreator")
+  SubmittedSaasUpiPayments       SaasUpiPayment[]        @relation("SaasUpiPaymentSubmitter")
+  VerifiedSaasUpiPayments        SaasUpiPayment[]        @relation("SaasUpiPaymentVerifier")
+  CreatedSaasPaymentOrders       SaasPaymentOrder[]      @relation("SaasPaymentOrderCreator")
+  ReconciledSaasPaymentOrders    SaasPaymentOrder[]      @relation("SaasPaymentOrderReconciler")
+  VerifiedSaasPaymentOrders      SaasPaymentOrder[]      @relation("SaasPaymentOrderVerifier")
+  SaasPaymentOrderEvents         SaasPaymentOrderEvent[] @relation("SaasPaymentOrderEventActor")
+  SupportTicketsCreated          SupportTicket[]         @relation("SupportTicketCreator")
 
   @@index([accountId])
   @@index([isSuperAdmin])
@@ -2092,6 +2098,19 @@ enum DevicePlatform {
   WEB
 }
 
+enum SaasPaymentOrderStatus {
+  CREATED
+  PENDING
+  OBSERVED_SUCCESS
+  RECONCILIATION_REQUIRED
+  RECONCILED
+  VERIFIED
+  FAILED
+  EXPIRED
+  CANCELLED
+  REJECTED
+}
+
 model SaasPlan {
   id               String             @id @default(cuid())
   slug             String             @unique
@@ -2108,6 +2127,7 @@ model SaasPlan {
   updatedAt        DateTime           @updatedAt
   SaasSubscription SaasSubscription[]
   SaasUpiPayment   SaasUpiPayment[]
+  SaasPaymentOrder SaasPaymentOrder[]
 
   @@index([isActive, sortOrder])
 }
@@ -2125,6 +2145,7 @@ model SaasSubscription {
   Account              Account                @relation(fields: [accountId], references: [id], onDelete: Cascade)
   SaasPlan             SaasPlan               @relation(fields: [planId], references: [id], onDelete: Restrict)
   SaasUpiPayments      SaasUpiPayment[]
+  SaasPaymentOrders    SaasPaymentOrder[]
 
   @@index([accountId, status])
   @@index([currentPeriodEnd])
@@ -2214,4 +2235,72 @@ model FcmDeviceToken {
   @@index([userId, isActive])
   @@index([accountId])
   @@index([gymId])
+}
+
+/// Provider-neutral SaaS subscription payment order (GymOS system of record; sandbox YouPI-PG first).
+model SaasPaymentOrder {
+  id                        String                 @id @default(cuid())
+  accountId                 String                 @db.Uuid
+  planId                    String
+  subscriptionId            String?
+  createdByUserId           String?
+  provider                  String                 @default("YOUPI_PG")
+  isSandbox                 Boolean                @default(true)
+  status                    SaasPaymentOrderStatus @default(CREATED)
+  expectedAmountInr         Decimal                @db.Decimal(10, 2)
+  expectedAmountPaise       Int
+  currency                  String                 @default("INR")
+  receivingAccountRef       String?
+  providerSessionId         String?
+  providerMethod            String?
+  utrReference              String?
+  idempotencyKey            String                 @unique
+  settlementState           String                 @default("NOT_RECONCILED")
+  checkoutUrl               String?
+  expiresAt                 DateTime?
+  lastEventAt               DateTime?
+  reconciledAt              DateTime?
+  reconciledByUserId        String?
+  reconciliationNotes       String?
+  verifiedAt                DateTime?
+  verifiedByUserId          String?
+  decisionReason            String?
+  activatedSubscriptionId String?                @unique
+  createdAt                 DateTime               @default(now())
+  updatedAt                 DateTime               @updatedAt
+  Account                   Account                @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  SaasPlan                  SaasPlan               @relation(fields: [planId], references: [id], onDelete: Restrict)
+  SaasSubscription          SaasSubscription?      @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  CreatedByUser             User?                  @relation("SaasPaymentOrderCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  ReconciledByUser          User?                  @relation("SaasPaymentOrderReconciler", fields: [reconciledByUserId], references: [id], onDelete: SetNull)
+  VerifiedByUser            User?                  @relation("SaasPaymentOrderVerifier", fields: [verifiedByUserId], references: [id], onDelete: SetNull)
+  Events                    SaasPaymentOrderEvent[]
+
+  @@index([accountId, status])
+  @@index([status, createdAt])
+  @@index([utrReference])
+}
+
+/// Append-only event & webhook delivery deduplication ledger for SaaS payment orders.
+model SaasPaymentOrderEvent {
+  id                String                  @id @default(cuid())
+  orderId           String
+  accountId         String                  @db.Uuid
+  provider          String                  @default("YOUPI_PG")
+  deliveryId        String?                 @unique
+  eventType         String
+  fromStatus        SaasPaymentOrderStatus?
+  toStatus          SaasPaymentOrderStatus?
+  eventTimestamp    DateTime?
+  signatureVerified Boolean                 @default(false)
+  actorUserId       String?
+  reason            String?
+  summaryJson       Json?
+  createdAt         DateTime                @default(now())
+  Order             SaasPaymentOrder        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  Account           Account                 @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  ActorUser         User?                   @relation("SaasPaymentOrderEventActor", fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([orderId, createdAt])
+  @@index([accountId, createdAt])
 }

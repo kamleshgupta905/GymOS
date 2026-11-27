@@ -1,0 +1,671 @@
+import crypto from "node:crypto";
+import https from "node:https";
+import { z } from "zod";
+import {
+  SaasPaymentProviderError,
+  type CreateProviderOrderInput,
+  type CreateProviderOrderResult,
+  type NormalizedProviderWebhookEvent,
+  type SaasPaymentProviderAdapter,
+  type VerifiedProviderWebhookEvent,
+  type VerifyProviderWebhookInput,
+} from "../payment-provider";
+import {
+  assertYoupiPgSandboxConfig,
+  resolveAndValidatePinnedSandboxAddress,
+  type DnsAddressRecord,
+  type DnsLookupAllFn,
+  type YoupiPgEnvOverride,
+  type YoupiPgSandboxConfig,
+} from "./config";
+
+export const YOUPI_MAX_WEBHOOK_BYTES = 64 * 1024;
+const MAX_FUTURE_SKEW_MS = 5 * 60 * 1000;
+const HEX_SHA256_RE = /^sha256=([0-9a-f]{64})$/i;
+const RUPEES_STRING_RE = /^\d+(?:\.\d{1,2})?$/;
+
+const ALLOWED_PROVIDER_METHODS = new Set([
+  "UPI",
+  "MANUAL_UPI",
+  "COD",
+  "CASH_COUNTER",
+  "CARD_COUNTER",
+]);
+
+const createSessionResponseSchema = z
+  .object({
+    paymentId: z.string().trim().min(1).max(160),
+    orderId: z.string().trim().min(1).max(160),
+    merchantId: z.string().trim().min(1).max(160).optional(),
+    amount: z.string().trim().regex(RUPEES_STRING_RE).optional(),
+    amountPaise: z.union([z.number().int().positive(), z.string().regex(/^\d+$/)]),
+    currency: z.string().trim().refine((v) => v.toUpperCase() === "INR", {
+      message: "Currency must explicitly be INR",
+    }),
+    status: z.string().trim().min(1).max(64),
+    checkoutUrl: z.string().trim().url().max(1024).optional().nullable(),
+  })
+  .strict();
+
+const youpiWebhookPayloadSchema = z
+  .object({
+    event: z.string().trim().min(1).max(64),
+    settlementState: z.string().trim().min(1).max(64).optional(),
+    deliveryId: z.string().trim().min(1).max(160),
+    timestamp: z.union([z.number().finite(), z.string().regex(/^\d{10,16}$/)]),
+    merchantId: z.string().trim().min(1).max(160).optional(),
+    paymentId: z.string().trim().min(1).max(160),
+    orderId: z.string().trim().min(1).max(160),
+    attemptId: z.string().trim().min(1).max(160).optional(),
+    amount: z.string().trim().regex(RUPEES_STRING_RE).optional(),
+    amountPaise: z.number().int().positive(),
+    currency: z.string().trim().refine((v) => v.toUpperCase() === "INR", {
+      message: "Currency must explicitly be INR",
+    }),
+    method: z.string().trim().refine(
+      (v) => ALLOWED_PROVIDER_METHODS.has(v.toUpperCase()),
+      { message: "Unsupported payment method" },
+    ),
+    utr: z.string().trim().max(64).optional().nullable(),
+    verificationTag: z.string().trim().max(64).optional(),
+    verificationLevel: z.number().int().min(0).max(10).optional(),
+    completedAt: z.string().trim().max(64).optional().nullable(),
+  })
+  .passthrough();
+
+export type SandboxHttpTransport = (params: {
+  endpointUrl: string;
+  pinnedAddress: DnsAddressRecord;
+  headers: Record<string, string>;
+  body: string;
+  timeoutMs: number;
+}) => Promise<{ status: number; rawText: string }>;
+
+export function parseRupeesStringToPaise(raw: string): number {
+  const trimmed = raw.trim();
+  if (!RUPEES_STRING_RE.test(trimmed)) {
+    throw new SaasPaymentProviderError(
+      "INVALID_AMOUNT_FORMAT",
+      "Amount string must be a positive decimal with up to 2 decimal places",
+      400,
+    );
+  }
+  const [wholePart, fracPart = ""] = trimmed.split(".");
+  const whole = Number(wholePart);
+  const paiseFraction = Number(fracPart.padEnd(2, "0"));
+  const total = whole * 100 + paiseFraction;
+  if (!Number.isSafeInteger(total) || total <= 0) {
+    throw new SaasPaymentProviderError(
+      "INVALID_AMOUNT_RANGE",
+      "Amount in paise must be a positive safe integer",
+      400,
+    );
+  }
+  return total;
+}
+
+async function defaultPinnedHttpsPost(params: {
+  endpointUrl: string;
+  pinnedAddress: DnsAddressRecord;
+  headers: Record<string, string>;
+  body: string;
+  timeoutMs: number;
+}): Promise<{ status: number; rawText: string }> {
+  const parsed = new URL(params.endpointUrl);
+  return new Promise((resolve, reject) => {
+    const req = https.request(
+      {
+        protocol: "https:",
+        hostname: parsed.hostname,
+        port: parsed.port ? Number(parsed.port) : 443,
+        path: `${parsed.pathname}${parsed.search}`,
+        method: "POST",
+        servername: parsed.hostname,
+        headers: {
+          ...params.headers,
+          Host: parsed.host,
+          "Content-Length": String(Buffer.byteLength(params.body, "utf8")),
+        },
+        lookup: (_hostname, _options, callback) => {
+          callback(null, params.pinnedAddress.address, params.pinnedAddress.family);
+        },
+        timeout: params.timeoutMs,
+      },
+      (res) => {
+        const status = res.statusCode ?? 0;
+        if (status >= 300 && status < 400) {
+          res.resume();
+          reject(
+            new SaasPaymentProviderError(
+              "PROVIDER_REDIRECT_BLOCKED",
+              "Redirects are prohibited for outbound sandbox requests",
+              502,
+            ),
+          );
+          return;
+        }
+        const chunks: Buffer[] = [];
+        let totalBytes = 0;
+        res.on("data", (chunk: Buffer) => {
+          totalBytes += chunk.length;
+          if (totalBytes > YOUPI_MAX_WEBHOOK_BYTES) {
+            req.destroy(
+              new SaasPaymentProviderError(
+                "PROVIDER_RESPONSE_TOO_LARGE",
+                "YouPI-PG sandbox response exceeded maximum size",
+                502,
+              ),
+            );
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on("end", () => {
+          resolve({
+            status,
+            rawText: Buffer.concat(chunks).toString("utf8"),
+          });
+        });
+      },
+    );
+
+    req.on("timeout", () => {
+      req.destroy(
+        new SaasPaymentProviderError(
+          "PROVIDER_TIMEOUT",
+          "YouPI-PG sandbox request timed out",
+          504,
+        ),
+      );
+    });
+    req.on("error", (err) => reject(err));
+    req.write(params.body);
+    req.end();
+  });
+}
+
+function verifySha256Signature(
+  secret: string,
+  signedMessage: string,
+  headerValue: string | undefined,
+): boolean {
+  if (!headerValue) return false;
+  const match = HEX_SHA256_RE.exec(headerValue.trim());
+  if (!match) return false;
+  const expectedHex = crypto
+    .createHmac("sha256", secret)
+    .update(signedMessage, "utf8")
+    .digest("hex");
+  const actualBuf = Buffer.from(match[1].toLowerCase(), "hex");
+  const expectedBuf = Buffer.from(expectedHex.toLowerCase(), "hex");
+  if (actualBuf.length !== expectedBuf.length) return false;
+  return crypto.timingSafeEqual(actualBuf, expectedBuf);
+}
+
+function getHeaderCaseInsensitive(
+  headers: Record<string, string | undefined>,
+  targetName: string,
+): string | undefined {
+  const lower = targetName.toLowerCase();
+  for (const [k, v] of Object.entries(headers)) {
+    if (k.toLowerCase() === lower) return v;
+  }
+  return undefined;
+}
+
+function mapYoupiEvent(
+  eventName: string,
+  method: string,
+): NormalizedProviderWebhookEvent {
+  const upperEvent = eventName.trim().toUpperCase();
+  const upperMethod = method.trim().toUpperCase();
+
+  if (upperEvent === "OBSERVED_SUCCESS") {
+    return "OBSERVED_SUCCESS";
+  }
+  if (upperEvent === "RECONCILED") {
+    return "PROVIDER_RECONCILED_CLAIM";
+  }
+  if (upperEvent === "MANUAL_REVIEW") {
+    return "MANUAL_REVIEW";
+  }
+  if (upperEvent === "FAILED") {
+    return "FAILED";
+  }
+  if (upperEvent === "EXPIRED") {
+    return "EXPIRED";
+  }
+  if (upperEvent === "CANCELLED") {
+    return "CANCELLED";
+  }
+  if (upperEvent === "SUCCESS") {
+    if (upperMethod === "UPI" || upperMethod === "MANUAL_UPI") {
+      return "PROVIDER_RECONCILED_CLAIM";
+    }
+    return "COUNTER_OR_NON_UPI";
+  }
+  throw new SaasPaymentProviderError(
+    "UNRECOGNIZED_EVENT",
+    `Unrecognized YouPI-PG webhook event '${upperEvent}'`,
+    400,
+  );
+}
+
+export class YoupiPgSandboxProvider implements SaasPaymentProviderAdapter {
+  readonly providerName = "YOUPI_PG" as const;
+  readonly isSandbox = true as const;
+  private readonly envOverride?: YoupiPgEnvOverride;
+  private readonly dnsLookupImpl?: DnsLookupAllFn;
+  private readonly transport: SandboxHttpTransport;
+
+  constructor(options?: {
+    envOverride?: YoupiPgEnvOverride;
+    dnsLookupImpl?: DnsLookupAllFn;
+    transport?: SandboxHttpTransport;
+  }) {
+    this.envOverride = options?.envOverride;
+    this.dnsLookupImpl = options?.dnsLookupImpl;
+    this.transport = options?.transport ?? defaultPinnedHttpsPost;
+  }
+
+  private loadConfig(): YoupiPgSandboxConfig {
+    return assertYoupiPgSandboxConfig(this.envOverride);
+  }
+
+  getSandboxMode(): "sandbox-stub" | "sandbox-http" {
+    return this.loadConfig().mode;
+  }
+
+  async createSandboxOrder(
+    input: CreateProviderOrderInput,
+  ): Promise<CreateProviderOrderResult> {
+    const cfg = this.loadConfig();
+
+    if (input.currency !== "INR") {
+      throw new SaasPaymentProviderError(
+        "INVALID_CURRENCY",
+        "Only INR currency is supported for GymOS SaaS orders",
+        400,
+      );
+    }
+
+    if (cfg.mode === "sandbox-stub") {
+      return {
+        provider: "YOUPI_PG",
+        isSandbox: true,
+        mode: "sandbox-stub",
+        providerSessionId: `youpi_sbx_${crypto.randomUUID()}`,
+        providerMethod: "MANUAL_UPI_SANDBOX",
+        receivingAccountRef: cfg.receivingAccountRef,
+        checkoutUrl: null,
+        status: "PENDING",
+      };
+    }
+
+    if (!cfg.baseUrl) {
+      throw new SaasPaymentProviderError(
+        "SANDBOX_BASE_URL_MISSING",
+        "YOUPI_PG_SANDBOX_BASE_URL is required for sandbox-http mode",
+        503,
+      );
+    }
+
+    const baseParsed = new URL(cfg.baseUrl);
+    const pinnedAddress = await resolveAndValidatePinnedSandboxAddress(
+      baseParsed.hostname,
+      this.dnsLookupImpl,
+    );
+
+    let safeReturnUrl: string | undefined;
+    if (input.returnUrl) {
+      let parsedReturn: URL;
+      try {
+        parsedReturn = new URL(input.returnUrl);
+      } catch {
+        throw new SaasPaymentProviderError(
+          "INVALID_RETURN_URL",
+          "Invalid sandbox returnUrl",
+          400,
+        );
+      }
+      if (parsedReturn.protocol !== "https:") {
+        throw new SaasPaymentProviderError(
+          "DISALLOWED_RETURN_ORIGIN",
+          "Return URL must use https://",
+          400,
+        );
+      }
+      if (
+        cfg.allowedReturnOrigins.length === 0 ||
+        !cfg.allowedReturnOrigins.includes(parsedReturn.origin)
+      ) {
+        throw new SaasPaymentProviderError(
+          "DISALLOWED_RETURN_ORIGIN",
+          "Return URL origin is not allowlisted",
+          400,
+        );
+      }
+      safeReturnUrl = parsedReturn.href;
+    }
+
+    const endpointUrl = `${cfg.baseUrl}/api/v1/payments`;
+    const requestBody = JSON.stringify({
+      orderId: input.orderId,
+      amount: (input.amountPaise / 100).toFixed(2),
+      currency: "INR",
+      method: "MANUAL_UPI",
+      ...(safeReturnUrl ? { returnUrl: safeReturnUrl } : {}),
+      metadata: {
+        gymosSandbox: true,
+        accountId: input.accountId,
+        planSlug: input.planSlug,
+      },
+    });
+
+    let httpRes: { status: number; rawText: string };
+    try {
+      httpRes = await this.transport({
+        endpointUrl,
+        pinnedAddress,
+        headers: {
+          "Content-Type": "application/json",
+          "X-Merchant-Id": cfg.merchantId,
+          "X-Merchant-Key": cfg.apiKey,
+          "Idempotency-Key": input.idempotencyKey,
+        },
+        body: requestBody,
+        timeoutMs: 8000,
+      });
+    } catch (err) {
+      if (err instanceof SaasPaymentProviderError) throw err;
+      throw new SaasPaymentProviderError(
+        "PROVIDER_UNREACHABLE",
+        `YouPI-PG sandbox request failed: ${err instanceof Error ? err.message : "network error"}`,
+        502,
+      );
+    }
+
+    if (Buffer.byteLength(httpRes.rawText, "utf8") > YOUPI_MAX_WEBHOOK_BYTES) {
+      throw new SaasPaymentProviderError(
+        "PROVIDER_RESPONSE_TOO_LARGE",
+        "YouPI-PG sandbox response exceeded maximum size",
+        502,
+      );
+    }
+
+    let parsedJson: unknown;
+    try {
+      parsedJson = JSON.parse(httpRes.rawText);
+    } catch {
+      throw new SaasPaymentProviderError(
+        "PROVIDER_MALFORMED_RESPONSE",
+        `YouPI-PG sandbox returned non-JSON response (HTTP ${httpRes.status})`,
+        502,
+      );
+    }
+
+    if (httpRes.status < 200 || httpRes.status >= 300) {
+      throw new SaasPaymentProviderError(
+        "PROVIDER_HTTP_ERROR",
+        `YouPI-PG sandbox rejected session creation (HTTP ${httpRes.status})`,
+        httpRes.status >= 400 && httpRes.status < 500 ? 400 : 502,
+      );
+    }
+
+    const validated = createSessionResponseSchema.safeParse(parsedJson);
+    if (!validated.success) {
+      throw new SaasPaymentProviderError(
+        "PROVIDER_INVALID_SCHEMA",
+        "YouPI-PG sandbox response failed schema validation",
+        502,
+      );
+    }
+
+    const returnedPaise = Number(validated.data.amountPaise);
+    if (!Number.isSafeInteger(returnedPaise) || returnedPaise !== input.amountPaise) {
+      throw new SaasPaymentProviderError(
+        "PROVIDER_RESPONSE_MISMATCH",
+        "YouPI-PG sandbox response amountPaise mismatched expected order amount",
+        502,
+      );
+    }
+    if (validated.data.amount !== undefined) {
+      const parsedRupeesPaise = parseRupeesStringToPaise(validated.data.amount);
+      if (parsedRupeesPaise !== returnedPaise) {
+        throw new SaasPaymentProviderError(
+          "PROVIDER_AMOUNT_INCONSISTENT",
+          "YouPI-PG sandbox response amount string disagreed with amountPaise",
+          502,
+        );
+      }
+    }
+    if (
+      validated.data.orderId !== input.orderId ||
+      (validated.data.merchantId && validated.data.merchantId !== cfg.merchantId)
+    ) {
+      throw new SaasPaymentProviderError(
+        "PROVIDER_RESPONSE_MISMATCH",
+        "YouPI-PG sandbox response mismatched order ID or merchant ID",
+        502,
+      );
+    }
+
+    let verifiedCheckoutUrl: string | null = null;
+    if (validated.data.checkoutUrl) {
+      let checkoutParsed: URL;
+      try {
+        checkoutParsed = new URL(validated.data.checkoutUrl);
+      } catch {
+        throw new SaasPaymentProviderError(
+          "PROVIDER_DISALLOWED_CHECKOUT_URL",
+          "Provider checkoutUrl is not a valid URL",
+          502,
+        );
+      }
+      if (
+        checkoutParsed.protocol !== "https:" ||
+        checkoutParsed.username ||
+        checkoutParsed.password ||
+        !cfg.allowedCheckoutOrigins.includes(checkoutParsed.origin)
+      ) {
+        throw new SaasPaymentProviderError(
+          "PROVIDER_DISALLOWED_CHECKOUT_URL",
+          "Provider checkoutUrl origin is not allowed",
+          502,
+        );
+      }
+      verifiedCheckoutUrl = checkoutParsed.href;
+    }
+
+    return {
+      provider: "YOUPI_PG",
+      isSandbox: true,
+      mode: "sandbox-http",
+      providerSessionId: validated.data.paymentId,
+      providerMethod: "MANUAL_UPI",
+      receivingAccountRef: cfg.receivingAccountRef,
+      checkoutUrl: verifiedCheckoutUrl,
+      status: "PENDING",
+    };
+  }
+
+  async verifyAndParseWebhook(
+    input: VerifyProviderWebhookInput,
+  ): Promise<VerifiedProviderWebhookEvent> {
+    const cfg = this.loadConfig();
+
+    if (typeof input.rawBody !== "string" || input.rawBody.length === 0) {
+      throw new SaasPaymentProviderError(
+        "EMPTY_WEBHOOK_BODY",
+        "Webhook body must be non-empty",
+        400,
+      );
+    }
+    if (Buffer.byteLength(input.rawBody, "utf8") > YOUPI_MAX_WEBHOOK_BYTES) {
+      throw new SaasPaymentProviderError(
+        "WEBHOOK_PAYLOAD_TOO_LARGE",
+        "Webhook payload exceeds maximum allowed size",
+        413,
+      );
+    }
+
+    const sigV1 = getHeaderCaseInsensitive(input.headers, "x-gateway-signature");
+    const sigV2 = getHeaderCaseInsensitive(input.headers, "x-gateway-signature-v2");
+    const tsHeader = getHeaderCaseInsensitive(input.headers, "x-gateway-timestamp");
+    const deliveryHeader = getHeaderCaseInsensitive(
+      input.headers,
+      "x-gateway-delivery-id",
+    )?.trim();
+    const eventHeader = getHeaderCaseInsensitive(
+      input.headers,
+      "x-gateway-event",
+    )?.trim();
+
+    if (!tsHeader || !/^\d{10,16}$/.test(tsHeader.trim())) {
+      throw new SaasPaymentProviderError(
+        "INVALID_WEBHOOK_TIMESTAMP",
+        "Valid numeric X-Gateway-Timestamp header is required",
+        401,
+      );
+    }
+
+    if (!deliveryHeader || deliveryHeader.length > 160) {
+      throw new SaasPaymentProviderError(
+        "MISSING_DELIVERY_ID",
+        "X-Gateway-Delivery-Id header is required for idempotency",
+        400,
+      );
+    }
+
+    // H-1: Require versioned X-Gateway-Signature-V2 binding timestamp + rawBody.
+    // V1-only signatures do not cryptographically bind timestamp or delivery identity.
+    if (!sigV2) {
+      throw new SaasPaymentProviderError(
+        "V2_SIGNATURE_REQUIRED",
+        "X-Gateway-Signature-V2 is required; unversioned V1-only webhooks are rejected",
+        401,
+      );
+    }
+    if (
+      !verifySha256Signature(
+        cfg.webhookSecret,
+        `${tsHeader.trim()}.${input.rawBody}`,
+        sigV2,
+      )
+    ) {
+      throw new SaasPaymentProviderError(
+        "INVALID_WEBHOOK_SIGNATURE_V2",
+        "Invalid X-Gateway-Signature-V2",
+        401,
+      );
+    }
+
+    // If V1 header is also sent, verify it agrees with rawBody as well.
+    if (sigV1 && !verifySha256Signature(cfg.webhookSecret, input.rawBody, sigV1)) {
+      throw new SaasPaymentProviderError(
+        "INVALID_WEBHOOK_SIGNATURE",
+        "X-Gateway-Signature does not match raw body",
+        401,
+      );
+    }
+
+    const nowMs = input.nowMs ?? Date.now();
+    const headerTsMs = Number(tsHeader.trim());
+    if (
+      !Number.isFinite(headerTsMs) ||
+      nowMs - headerTsMs > cfg.webhookMaxSkewMs ||
+      headerTsMs - nowMs > MAX_FUTURE_SKEW_MS
+    ) {
+      throw new SaasPaymentProviderError(
+        "STALE_WEBHOOK_TIMESTAMP",
+        "Webhook timestamp is outside the freshness tolerance window",
+        401,
+      );
+    }
+
+    let rawJson: unknown;
+    try {
+      rawJson = JSON.parse(input.rawBody);
+    } catch {
+      throw new SaasPaymentProviderError(
+        "MALFORMED_WEBHOOK_JSON",
+        "Webhook payload is not valid JSON",
+        400,
+      );
+    }
+
+    const parsed = youpiWebhookPayloadSchema.safeParse(rawJson);
+    if (!parsed.success) {
+      throw new SaasPaymentProviderError(
+        "INVALID_WEBHOOK_SCHEMA",
+        "Webhook payload failed schema validation",
+        400,
+      );
+    }
+
+    const data = parsed.data;
+    if (data.deliveryId !== deliveryHeader) {
+      throw new SaasPaymentProviderError(
+        "DELIVERY_ID_MISMATCH",
+        "X-Gateway-Delivery-Id header does not match signed payload deliveryId",
+        400,
+      );
+    }
+
+    const payloadTs = Number(data.timestamp);
+    if (!Number.isFinite(payloadTs) || String(payloadTs) !== tsHeader.trim()) {
+      throw new SaasPaymentProviderError(
+        "TIMESTAMP_MISMATCH",
+        "X-Gateway-Timestamp header does not match signed payload timestamp",
+        401,
+      );
+    }
+
+    if (data.merchantId && data.merchantId !== cfg.merchantId) {
+      throw new SaasPaymentProviderError(
+        "MERCHANT_MISMATCH",
+        "Webhook merchantId does not match configured sandbox merchant",
+        403,
+      );
+    }
+
+    if (data.amount !== undefined) {
+      const amountStringPaise = parseRupeesStringToPaise(data.amount);
+      if (amountStringPaise !== data.amountPaise) {
+        throw new SaasPaymentProviderError(
+          "AMOUNT_INCONSISTENT",
+          "Webhook amount string disagrees with amountPaise",
+          400,
+        );
+      }
+    }
+
+    if (eventHeader && eventHeader.toUpperCase() !== data.event.toUpperCase()) {
+      throw new SaasPaymentProviderError(
+        "EVENT_HEADER_MISMATCH",
+        "X-Gateway-Event header does not match payload event",
+        400,
+      );
+    }
+
+    const normalizedEvent = mapYoupiEvent(data.event, data.method);
+    const cleanedUtr = data.utr?.trim() || null;
+
+    return {
+      provider: "YOUPI_PG",
+      merchantId: data.merchantId ?? cfg.merchantId,
+      deliveryId: deliveryHeader,
+      eventTimestamp: new Date(headerTsMs),
+      rawEventName: data.event.toUpperCase(),
+      normalizedEvent,
+      settlementClaim: data.settlementState?.toUpperCase() ?? "NOT_RECONCILED",
+      orderId: data.orderId,
+      providerSessionId: data.paymentId,
+      amountPaise: data.amountPaise,
+      currency: "INR",
+      method: data.method.toUpperCase(),
+      utrReference: cleanedUtr,
+      signatureVerified: true,
+    };
+  }
+}

@@ -7,6 +7,7 @@ import type {
   CommercialPlanDTO,
 } from "@/lib/saas/subscriptions";
 import { Button } from "@/components/ui/button";
+import { YoupiSandboxOrderCard } from "@/components/saas/YoupiSandboxOrderCard";
 
 export type SupportTicketItem = {
   id: string;
@@ -492,6 +493,11 @@ export function OwnerBillingConsole({
           </CardContent>
         </Card>
       )}
+
+      <YoupiSandboxOrderCard
+        selectedPlanSlug={selectedPlanSlug}
+        canManageBilling={canManageBilling}
+      />
 
       <Card>
         <CardHeader>
