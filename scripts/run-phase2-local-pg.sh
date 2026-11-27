@@ -23,7 +23,9 @@ export DIRECT_DATABASE_URL="$DATABASE_URL"
 # 1. Apply pre-Phase-2 baseline migrations in order, record them in _prisma_migrations, & seed legacy fixture
 for dir in $(LC_ALL=C printf '%s\n' prisma/migrations/*/ | sort); do
   name=$(basename "$dir")
-  [[ "$name" == 20261126* ]] && continue
+  if [[ "$name" =~ ^([0-9]+)_ ]] && (( 10#${BASH_REMATCH[1]} >= 20261126000000 )); then
+    continue
+  fi
   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "${dir}migration.sql"
   npx prisma migrate resolve --applied "$name"
 done

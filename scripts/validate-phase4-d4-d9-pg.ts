@@ -301,12 +301,16 @@ async function main() {
     const starterPlan = await prisma.saasPlan.findUniqueOrThrow({
       where: { slug: "starter-monthly" },
     });
+    const duplicatePeriodStart = new Date();
+    const duplicatePeriodEnd = new Date(duplicatePeriodStart.getTime() + 30 * 86_400_000);
     await assert.rejects(
       prisma.saasSubscription.create({
         data: {
           accountId: ownerRes.account.id,
           planId: starterPlan.id,
           status: "ACTIVE",
+          currentPeriodStart: duplicatePeriodStart,
+          currentPeriodEnd: duplicatePeriodEnd,
         },
       }),
       (err: unknown) =>

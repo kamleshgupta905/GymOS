@@ -3,7 +3,7 @@
 Auto-generated route inventory (`npm run audit:api-routes`). Regenerate after API changes.
 
 **Generated:** 2026-11-27  
-**Routes:** 191 · **Migrated:** 162 · **Partial:** 27 · **Direct Prisma:** 2
+**Routes:** 195 · **Migrated:** 166 · **Partial:** 27 · **Direct Prisma:** 2
 
 Regenerate: `npm run audit:api-routes`
 
@@ -147,6 +147,8 @@ Regenerate: `npm run audit:api-routes`
 | `/api/platform/payments` | platform | no | yes | migrated |
 | `/api/platform/payments/[id]/verify` | platform | no | yes | migrated |
 | `/api/platform/plans` | platform | no | yes | migrated |
+| `/api/platform/sandbox-orders` | platform | no | yes | migrated |
+| `/api/platform/sandbox-orders/[id]/reconcile` | platform | no | yes | migrated |
 | `/api/platform/subscriptions` | platform | no | yes | migrated |
 | `/api/platform/support` | platform | no | yes | migrated |
 | `/api/predictions/refresh` | platform | no | yes | migrated |
@@ -164,6 +166,7 @@ Regenerate: `npm run audit:api-routes`
 | `/api/saas/payments` | platform | no | yes | migrated |
 | `/api/saas/payments/proof` | platform | no | yes | migrated |
 | `/api/saas/plans` | platform | no | no | direct-prisma |
+| `/api/saas/sandbox-orders` | platform | no | yes | migrated |
 | `/api/saas/subscription` | platform | no | yes | migrated |
 | `/api/saas/support` | platform | no | yes | migrated |
 | `/api/salaries` | finance | no | yes | migrated |
@@ -189,6 +192,7 @@ Regenerate: `npm run audit:api-routes`
 | `/api/v1/members` | platform | no | yes | migrated |
 | `/api/validate` | platform | no | yes | migrated |
 | `/api/webhooks/razorpay` | platform | no | yes | migrated |
+| `/api/webhooks/youpi-pg` | platform | no | yes | migrated |
 | `/api/whatsapp/bulk` | communications | no | yes | migrated |
 | `/api/whatsapp/campaigns` | communications | yes | yes | partial |
 | `/api/whatsapp/health` | communications | no | yes | migrated |
