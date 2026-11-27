@@ -77,7 +77,7 @@ export function BillTemplate({ bill, printMode = false }: BillTemplateProps) {
           <Button
             type="button"
             onClick={downloadPDF}
-            className="inline-flex items-center gap-2 bg-gradient-to-r from-green-500 to-green-600 text-white px-6 py-3 rounded-xl hover:shadow-lg hover:shadow-green-500/30 transition-all duration-200 font-semibold active:scale-[0.98]"
+            className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-6 py-2.5 rounded-xl transition-colors font-semibold"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -89,7 +89,7 @@ export function BillTemplate({ bill, printMode = false }: BillTemplateProps) {
       <div ref={billRef} style={{
         width: '210mm',
         height: '297mm',
-        background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+        background: '#0f172a',
         padding: '5mm',
         margin: '0 auto',
         overflow: 'hidden',
@@ -108,15 +108,15 @@ export function BillTemplate({ bill, printMode = false }: BillTemplateProps) {
       <div style={{
         padding: '8px 15px',
         flex: '0 0 auto',
-        background: 'linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%)',
+        background: '#111827',
         position: 'relative',
       }}>
         <div style={{
           position: 'absolute',
           top: '5px',
           right: '10px',
-          background: 'linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%)',
-          color: 'white',
+          background: '#10b981',
+          color: '#0f172a',
           padding: '3px 8px',
           borderRadius: '8px',
           fontSize: '7px',
@@ -150,13 +150,13 @@ export function BillTemplate({ bill, printMode = false }: BillTemplateProps) {
           <div style={{
             width: '50px',
             height: '50px',
-            background: 'linear-gradient(135deg, #ffd700 0%, #ffed4e 100%)',
+            background: '#fbbf24',
             borderRadius: '50%',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'center',
             alignItems: 'center',
-            boxShadow: '0 5px 15px rgba(255, 215, 0, 0.4)',
+            boxShadow: '0 5px 15px rgba(251, 191, 36, 0.35)',
             border: '2px solid rgba(255, 255, 255, 0.2)',
           }}>
             <div style={{ fontSize: '20px' }}>💪</div>
@@ -170,7 +170,7 @@ export function BillTemplate({ bill, printMode = false }: BillTemplateProps) {
       {/* Payment Details Section */}
       <div style={{
         padding: '8px 15px',
-        background: 'linear-gradient(to bottom, #f8f9fa 0%, white 100%)',
+        background: '#ffffff',
         flex: '0 0 auto',
       }}>
         <h2 style={{
@@ -262,7 +262,7 @@ export function BillTemplate({ bill, printMode = false }: BillTemplateProps) {
           </div>
           
           <div style={{
-            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+            background: '#0f172a',
             color: 'white',
             padding: '6px',
             borderRadius: '6px',
@@ -284,7 +284,7 @@ export function BillTemplate({ bill, printMode = false }: BillTemplateProps) {
       {/* Workout Plan Section */}
       <div style={{
         padding: '8px 15px',
-        background: 'linear-gradient(135deg, #1a1a1a 0%, #2d2d2d 100%)',
+        background: '#111827',
         color: 'white',
         flex: '1 1 auto',
         overflow: 'hidden',
@@ -418,7 +418,7 @@ export function BillTemplate({ bill, printMode = false }: BillTemplateProps) {
         <div style={{
           width: '35px',
           height: '35px',
-          background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+          background: '#10b981',
           borderRadius: '6px',
           display: 'flex',
           justifyContent: 'center',

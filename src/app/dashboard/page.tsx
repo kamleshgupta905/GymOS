@@ -316,7 +316,7 @@ export default async function DashboardPage() {
       <div className="space-y-6">
         {/* Total Collection */}
         {stats.paymentStats?.totalFrom2023 && (
-          <Card className="bg-gradient-to-br from-blue-600 to-blue-700 dark:from-blue-700 dark:to-blue-900 text-white border-0 shadow-lg hover:shadow-xl transition-shadow">
+          <Card className="bg-emerald-600 dark:bg-emerald-700 text-white border border-emerald-500/30 shadow-lg hover:shadow-xl transition-shadow">
             <CardContent className="pt-6 pb-6">
               <div className="flex items-center justify-between">
                 <div className="space-y-2">
@@ -408,7 +408,7 @@ export default async function DashboardPage() {
                   .map(([year, data]) => (
                     <div
                       key={year}
-                      className="rounded-xl border-2 bg-gradient-to-br from-card to-muted/20 p-4 hover:shadow-md hover:border-primary/50 transition-all"
+                      className="rounded-xl border border-border bg-card p-4 hover:shadow-md hover:border-primary/50 transition-all"
                     >
                       <div className="flex items-center justify-between mb-3">
                         <span className="text-lg font-bold text-primary">{year}</span>
@@ -443,7 +443,7 @@ export default async function DashboardPage() {
                     return variants[status] || "default";
                   };
                   return (
-                    <div key={item.status} className="flex items-center justify-between p-4 rounded-xl border-2 bg-gradient-to-r from-card to-muted/10 hover:shadow-md hover:border-primary/30 transition-all">
+                    <div key={item.status} className="flex items-center justify-between p-4 rounded-xl border border-border bg-card hover:shadow-md hover:border-primary/30 transition-all">
                       <Badge variant={getStatusVariant(item.status)} className="text-xs font-semibold px-3 py-1">
                         {item.status}
                       </Badge>
@@ -470,7 +470,7 @@ export default async function DashboardPage() {
             <CardContent>
               <div className="space-y-2">
                 {stats.paymentStats.methodBreakdown.map((item) => (
-                  <div key={item.method} className="flex items-center justify-between p-4 rounded-xl border-2 bg-gradient-to-r from-card to-muted/10 hover:shadow-md hover:border-primary/30 transition-all">
+                  <div key={item.method} className="flex items-center justify-between p-4 rounded-xl border border-border bg-card hover:shadow-md hover:border-primary/30 transition-all">
                     <Badge variant="secondary" className="text-xs font-semibold px-3 py-1">
                       {item.method}
                     </Badge>

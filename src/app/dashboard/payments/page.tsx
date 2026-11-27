@@ -504,7 +504,7 @@ export default function PaymentsPage() {
           <Button
             type="button"
             onClick={handleSearch}
-            className="w-full sm:w-auto bg-gradient-to-r from-blue-600 to-blue-700 text-white px-3 py-2 text-sm rounded-lg hover:from-blue-700 hover:to-blue-800 transition-all font-semibold"
+            className="w-full sm:w-auto bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-4 py-2 text-sm rounded-lg transition-colors font-semibold"
           >
             Search
           </Button>

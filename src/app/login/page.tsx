@@ -91,19 +91,14 @@ function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen bg-black text-white flex">
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex">
       {/* Left Side - Form */}
       <div className="flex-1 flex flex-col">
-        {/* Background Effects */}
-        <div className="fixed inset-0 bg-gradient-to-br from-orange-500/10 via-transparent to-pink-500/10 pointer-events-none" />
-        <div className="fixed top-1/4 left-0 w-96 h-96 bg-orange-500/20 rounded-full blur-[150px] pointer-events-none" />
-        <div className="fixed bottom-1/4 right-1/4 w-96 h-96 bg-pink-500/15 rounded-full blur-[150px] pointer-events-none" />
-
         {/* Header */}
         <header className="relative z-10 p-6">
           <a
             href={MARKETING_SITE_URL}
-            className="inline-flex items-center gap-2 text-white/60 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/50 rounded-md"
+            className="inline-flex items-center gap-2 text-slate-400 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/50 rounded-md"
           >
             <ArrowLeft className="h-4 w-4" />
             <span className="text-sm">Back to {MARKETING_SITE_LABEL}</span>
@@ -116,16 +111,16 @@ function LoginForm() {
             {/* Logo & Title */}
             <div className="text-center mb-8">
               <a href={MARKETING_SITE_URL} className="inline-flex items-center justify-center gap-3 mb-6">
-                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 via-red-500 to-pink-500 shadow-lg shadow-orange-500/30">
-                  <Dumbbell className="h-8 w-8 text-white" />
+                <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500 text-slate-950 shadow-sm">
+                  <Dumbbell className="h-8 w-8" />
                 </div>
               </a>
-              <h1 className="text-2xl font-bold tracking-tight mb-2">Welcome back</h1>
-              <p className="text-white/50">Sign in to your {APP_NAME} workspace</p>
+              <h1 className="text-2xl font-bold tracking-tight mb-2 text-white">Welcome back</h1>
+              <p className="text-slate-400">Sign in to your {APP_NAME} workspace</p>
             </div>
 
             {/* Login Card */}
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl p-8">
+            <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-8 shadow-xl">
               <OAuthButtons callbackUrl={callbackUrl} disabled={isLoading} />
               <AuthDivider label="or sign in with email" />
 
@@ -232,7 +227,7 @@ function LoginForm() {
                 <Button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full h-12 bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white font-semibold rounded-xl shadow-lg shadow-orange-500/25 transition-all hover:shadow-orange-500/40 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:ring-orange-500/40"
+                  className="w-full h-11 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:ring-emerald-500/40"
                 >
                   {isLoading ? (
                     <>
@@ -247,9 +242,9 @@ function LoginForm() {
             </div>
 
             {/* Sign Up Link */}
-            <p className="text-center mt-8 text-sm text-white/50">
+            <p className="text-center mt-8 text-sm text-slate-400">
               Don&apos;t have an account?{" "}
-              <Link href="/signup" className="text-orange-400 hover:text-orange-300 font-medium transition-colors">
+              <Link href="/signup" className="text-emerald-400 hover:text-emerald-300 font-medium transition-colors">
                 Sign up free
               </Link>
             </p>
@@ -276,9 +271,8 @@ function LoginForm() {
       </div>
 
       {/* Right Side - Branding (Desktop Only) */}
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-br from-orange-600 via-red-500 to-pink-600" />
-        <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(0,0,0,0.1)_1px,transparent_1px),linear-gradient(to_bottom,rgba(0,0,0,0.1)_1px,transparent_1px)] bg-[size:40px_40px]" />
+      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden border-l border-slate-800 bg-slate-900">
+        <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(148,163,184,0.06)_1px,transparent_1px),linear-gradient(to_bottom,rgba(148,163,184,0.06)_1px,transparent_1px)] bg-[size:40px_40px]" />
         
         <div className="relative z-10 flex flex-col items-center justify-center p-12 text-center">
           <div className="max-w-md">
@@ -298,26 +292,26 @@ function LoginForm() {
                 "Multi-tenant gym workspace & analytics",
               ].map((feature, index) => (
                 <div key={index} className="flex items-center gap-3">
-                  <div className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center">
-                    <CheckCircle2 className="h-4 w-4 text-white" />
+                  <div className="w-6 h-6 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
                   </div>
-                  <span className="text-white/90">{feature}</span>
+                  <span className="text-slate-200">{feature}</span>
                 </div>
               ))}
             </div>
 
             {/* Testimonial */}
-            <div className="mt-12 p-6 rounded-2xl bg-black/20 backdrop-blur-sm border border-white/10 text-left">
-              <p className="text-white/90 italic mb-4">
+            <div className="mt-12 p-6 rounded-2xl bg-slate-950/70 border border-slate-800 text-left">
+              <p className="text-slate-200 italic mb-4">
                 &ldquo;{APP_NAME} streamlined our renewals, QR check-ins, and monthly collections across the entire team.&rdquo;
               </p>
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center text-white font-bold">
+                <div className="w-10 h-10 rounded-full bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold">
                   R
                 </div>
                 <div>
                   <div className="font-medium text-white">Rajesh Sharma</div>
-                  <div className="text-sm text-white/60">FitZone Gym, Mumbai</div>
+                  <div className="text-sm text-slate-400">FitZone Gym, Mumbai</div>
                 </div>
               </div>
             </div>

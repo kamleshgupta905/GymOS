@@ -234,12 +234,11 @@ function OAuthOnboardingForm() {
   };
 
   return (
-    <div className="min-h-screen bg-black text-white flex flex-col">
-      <div className="fixed inset-0 bg-gradient-to-br from-orange-500/10 via-transparent to-pink-500/10 pointer-events-none" />
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       <header className="relative z-10 p-6">
         <a
           href={MARKETING_SITE_URL}
-          className="inline-flex items-center gap-2 text-white/60 hover:text-white transition-colors"
+          className="inline-flex items-center gap-2 text-slate-400 hover:text-white transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
           <span className="text-sm">Back to {MARKETING_SITE_LABEL}</span>
@@ -249,18 +248,18 @@ function OAuthOnboardingForm() {
       <main className="relative z-10 flex-1 flex items-center justify-center p-6">
         <div className="w-full max-w-md">
           <div className="text-center mb-6">
-            <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 via-red-500 to-pink-500 shadow-lg shadow-orange-500/30 mb-4">
-              <Dumbbell className="h-8 w-8 text-white" />
+            <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500 text-slate-950 shadow-sm mb-4">
+              <Dumbbell className="h-8 w-8" />
             </div>
-            <h1 className="text-2xl font-bold tracking-tight mb-1">
+            <h1 className="text-2xl font-bold tracking-tight mb-1 text-white">
               Set up your gym workspace
             </h1>
-            <p className="text-sm text-white/55">
+            <p className="text-sm text-slate-400">
               Start your 48-hour {APP_NAME} Pro trial (up to 5 locations, unlimited members)
             </p>
           </div>
 
-          <div className="rounded-2xl border border-white/10 bg-zinc-900/60 backdrop-blur-xl p-8">
+          <div className="rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-xl">
             {loadingPreview ? (
               <div className="flex flex-col items-center justify-center py-8 gap-3 text-white/60">
                 <Loader2 className="h-6 w-6 animate-spin" />
@@ -389,7 +388,7 @@ function OAuthOnboardingForm() {
                 <Button
                   type="submit"
                   disabled={submitting}
-                  className="w-full h-12 bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white font-semibold rounded-xl"
+                  className="w-full h-11 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl transition-colors"
                 >
                   {submitting ? (
                     <>

@@ -291,7 +291,7 @@ export default function MemberDetailPage() {
         {!editing ? (
           <Button
             onClick={() => setEditing(true)}
-            className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-500 to-purple-600 text-primary-foreground px-5 py-2.5 rounded-xl hover:shadow-lg hover:shadow-blue-500/30 transition-all duration-200 font-semibold active:scale-[0.98]"
+            className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-5 py-2.5 rounded-xl transition-colors font-semibold"
           >
             <Edit2 className="h-4 w-4" />
             Edit
@@ -303,7 +303,7 @@ export default function MemberDetailPage() {
                 setEditing(false);
                 fetchMember();
               }}
-              className="inline-flex items-center gap-2 border border-border text-foreground px-5 py-2.5 rounded-xl hover:bg-muted transition-all duration-200 font-semibold"
+              className="inline-flex items-center gap-2 bg-transparent border border-border text-foreground px-5 py-2.5 rounded-xl hover:bg-muted transition-colors font-semibold shadow-none"
             >
               <X className="h-4 w-4" />
               Cancel
@@ -311,7 +311,7 @@ export default function MemberDetailPage() {
             <Button
               onClick={handleSave}
               disabled={saving}
-              className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-500 to-purple-600 text-primary-foreground px-5 py-2.5 rounded-xl hover:shadow-lg hover:shadow-blue-500/30 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed font-semibold active:scale-[0.98]"
+              className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-5 py-2.5 rounded-xl transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-semibold"
             >
               <Save className="h-4 w-4" />
               {saving ? "Saving..." : "Save"}
@@ -828,7 +828,7 @@ export default function MemberDetailPage() {
                             }
                           }
                         }}
-                        className="inline-flex items-center gap-2 bg-gradient-to-r from-orange-500 to-orange-600 text-primary-foreground px-4 py-2 rounded-xl hover:shadow-lg hover:shadow-orange-500/30 transition-all duration-200 font-semibold text-sm active:scale-[0.98]"
+                        className="inline-flex items-center gap-2 bg-amber-500 hover:bg-amber-400 text-slate-950 px-4 py-2 rounded-xl transition-colors font-semibold text-sm"
                       >
                         <Calendar className="h-4 w-4" />
                         Fix Expiry Date
@@ -840,7 +840,7 @@ export default function MemberDetailPage() {
               })()}
               <Link
                 href={`/dashboard/members/${memberId}/renew`}
-                className="inline-flex items-center gap-2 bg-gradient-to-r from-green-500 to-green-600 text-primary-foreground px-4 py-2 rounded-xl hover:shadow-lg hover:shadow-green-500/30 transition-all duration-200 font-semibold text-sm active:scale-[0.98]"
+                className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-4 py-2 rounded-xl transition-colors font-semibold text-sm"
               >
                 <Plus className="h-4 w-4" />
                 Renew/Extend

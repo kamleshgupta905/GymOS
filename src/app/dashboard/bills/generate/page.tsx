@@ -419,7 +419,7 @@ export default function GenerateBillPage() {
           <Button
             type="submit"
             disabled={loading}
-            className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white px-6 py-3 rounded-xl hover:shadow-lg hover:shadow-blue-500/30 transition-all duration-200 font-semibold disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"
+            className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-6 py-2.5 rounded-xl transition-colors font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {loading ? (
               <>

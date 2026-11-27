@@ -18,7 +18,7 @@ export function MemberPaymentHistory({
         <h2 className="text-lg font-semibold text-foreground">Payment History</h2>
         <Link
           href="/dashboard/payments"
-          className="inline-flex items-center gap-2 bg-gradient-to-r from-blue-500 to-purple-600 text-primary-foreground px-4 py-2 rounded-xl text-sm font-semibold"
+          className="inline-flex items-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-4 py-2 rounded-xl text-sm font-semibold transition-colors"
         >
           <CreditCard className="h-4 w-4" />
           Add Payment

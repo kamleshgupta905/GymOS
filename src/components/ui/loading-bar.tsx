@@ -41,7 +41,7 @@ if (typeof document !== 'undefined') {
       pointer-events: none;
     }
     #nprogress .bar {
-      background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+      background: #10b981;
       position: fixed;
       z-index: 9999;
       top: 0;

@@ -92,9 +92,8 @@ export default async function HomePage() {
 
   return (
     <PublicSiteChrome isAuthenticated={isAuthenticated}>
-      <section className="relative overflow-hidden border-b border-slate-800/80">
-        <div className="pointer-events-none absolute inset-x-0 -top-24 h-72 bg-[radial-gradient(ellipse_at_top,rgba(16,185,129,0.16),transparent_65%)]" />
-        <div className="relative mx-auto max-w-6xl px-4 sm:px-6 py-14 md:py-20 lg:py-24">
+      <section className="border-b border-slate-800/80 bg-slate-950">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 py-14 md:py-20 lg:py-24">
           <div className="grid gap-12 lg:grid-cols-12 lg:items-center">
             <div className="lg:col-span-6 space-y-6">
               <div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-300">

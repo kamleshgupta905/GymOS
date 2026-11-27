@@ -90,10 +90,10 @@ export default function FinancesPage() {
           <Button
             type="button"
             onClick={() => setActiveTab("salaries")}
-            className={`flex-1 px-6 py-4 rounded-xl font-semibold transition-all duration-200 ${
+            className={`flex-1 px-6 py-4 rounded-xl font-semibold transition-colors ${
               activeTab === "salaries"
-                ? "bg-gradient-to-r from-blue-500 to-purple-600 text-white shadow-lg shadow-blue-500/30 scale-[1.02]"
-                : "text-muted-foreground text-muted-foreground hover:text-foreground dark:hover:text-gray-100 hover:bg-gray-100 hover:bg-muted/50"
+                ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-sm"
+                : "bg-transparent shadow-none text-muted-foreground hover:text-foreground hover:bg-muted/50"
             }`}
           >
             <div className="flex items-center justify-center gap-2.5">
@@ -104,10 +104,10 @@ export default function FinancesPage() {
           <Button
             type="button"
             onClick={() => setActiveTab("expenses")}
-            className={`flex-1 px-6 py-4 rounded-xl font-semibold transition-all duration-200 ${
+            className={`flex-1 px-6 py-4 rounded-xl font-semibold transition-colors ${
               activeTab === "expenses"
-                ? "bg-gradient-to-r from-blue-500 to-purple-600 text-white shadow-lg shadow-blue-500/30 scale-[1.02]"
-                : "text-muted-foreground text-muted-foreground hover:text-foreground dark:hover:text-gray-100 hover:bg-gray-100 hover:bg-muted/50"
+                ? "bg-emerald-500 hover:bg-emerald-400 text-slate-950 shadow-sm"
+                : "bg-transparent shadow-none text-muted-foreground hover:text-foreground hover:bg-muted/50"
             }`}
           >
             <div className="flex items-center justify-center gap-2.5">

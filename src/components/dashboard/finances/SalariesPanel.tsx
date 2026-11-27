@@ -243,7 +243,7 @@ export const SalariesPanel = forwardRef<SalariesPanelHandle, SalariesPanelProps>
             </div>
           ) : salaries.length === 0 ? (
             <div className="p-20 text-center">
-              <div className="bg-gradient-to-br from-muted to-muted/80 rounded-full w-20 h-20 flex items-center justify-center mx-auto mb-6">
+              <div className="bg-muted rounded-full w-20 h-20 flex items-center justify-center mx-auto mb-6">
                 <User className="h-10 w-10 text-muted-foreground" />
               </div>
               <h3 className="text-xl font-bold text-foreground mb-2">No salaries found</h3>

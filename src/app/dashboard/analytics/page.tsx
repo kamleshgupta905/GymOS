@@ -316,14 +316,14 @@ export default function AnalyticsPage() {
         <>
           <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
             {selectedMetrics.includes("payments") && data.payments && (
-              <Card className="p-4 border-emerald-500/30 bg-gradient-to-br from-emerald-500/5 to-emerald-500/10">
+              <Card className="p-4 border-emerald-500/30 bg-card">
                 <div className="flex items-center justify-between mb-3">
-                  <p className="text-xs text-emerald-700 dark:text-emerald-300 font-medium">Payments</p>
+                  <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">Payments</p>
                   <DollarSign className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
                 </div>
                 <div className="space-y-2">
                   <div>
-                    <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-300">{formatCurrency(data.payments.total)}</p>
+                    <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">{formatCurrency(data.payments.total)}</p>
                     <p className="text-xs text-muted-foreground">Total revenue</p>
                   </div>
                   <div className="flex items-center justify-between pt-2 border-t border-emerald-500/20">
@@ -341,40 +341,40 @@ export default function AnalyticsPage() {
             )}
 
             {selectedMetrics.includes("members") && data.newMembers && (
-              <Card className="p-4 border-blue-500/30 bg-gradient-to-br from-blue-500/5 to-blue-500/10">
+              <Card className="p-4 border-sky-500/30 bg-card">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs text-blue-700 dark:text-blue-300 font-medium">New Members</p>
-                    <p className="text-2xl font-bold mt-1 text-blue-700 dark:text-blue-300">{data.newMembers.count}</p>
+                    <p className="text-xs text-sky-700 dark:text-sky-400 font-medium">New Members</p>
+                    <p className="text-2xl font-bold mt-1 text-sky-700 dark:text-sky-400">{data.newMembers.count}</p>
                     <p className="text-xs text-muted-foreground mt-1">Joined in period</p>
                   </div>
-                  <Users className="h-8 w-8 text-blue-600 dark:text-blue-400" />
+                  <Users className="h-8 w-8 text-sky-600 dark:text-sky-400" />
                 </div>
               </Card>
             )}
 
             {selectedMetrics.includes("renewals") && data.renewals && (
-              <Card className="p-4 border-purple-500/30 bg-gradient-to-br from-purple-500/5 to-purple-500/10">
+              <Card className="p-4 border-violet-500/30 bg-card">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs text-purple-700 dark:text-purple-300 font-medium">Renewals</p>
-                    <p className="text-2xl font-bold mt-1 text-purple-700 dark:text-purple-300">{data.renewals.count}</p>
+                    <p className="text-xs text-violet-700 dark:text-violet-400 font-medium">Renewals</p>
+                    <p className="text-2xl font-bold mt-1 text-violet-700 dark:text-violet-400">{data.renewals.count}</p>
                     <p className="text-xs text-muted-foreground mt-1">In period</p>
                   </div>
-                  <RefreshCw className="h-8 w-8 text-purple-600 dark:text-purple-400" />
+                  <RefreshCw className="h-8 w-8 text-violet-600 dark:text-violet-400" />
                 </div>
               </Card>
             )}
 
             {selectedMetrics.includes("attendance") && data.attendance && data.uniqueAttendees && (
-              <Card className="p-4 border-cyan-500/30 bg-gradient-to-br from-cyan-500/5 to-cyan-500/10">
+              <Card className="p-4 border-cyan-500/30 bg-card">
                 <div className="flex items-center justify-between mb-3">
-                  <p className="text-xs text-cyan-700 dark:text-cyan-300 font-medium">Attendance</p>
+                  <p className="text-xs text-cyan-700 dark:text-cyan-400 font-medium">Attendance</p>
                   <Activity className="h-5 w-5 text-cyan-600 dark:text-cyan-400" />
                 </div>
                 <div className="space-y-2">
                   <div>
-                    <p className="text-2xl font-bold text-cyan-700 dark:text-cyan-300">{data.attendance.count}</p>
+                    <p className="text-2xl font-bold text-cyan-700 dark:text-cyan-400">{data.attendance.count}</p>
                     <p className="text-xs text-muted-foreground">Total check-ins</p>
                   </div>
                   <div className="flex items-center justify-between pt-2 border-t border-cyan-500/20">
@@ -396,27 +396,27 @@ export default function AnalyticsPage() {
             )}
 
             {selectedMetrics.includes("overdue") && data.overdueMembers && (
-              <Card className="p-4 border-orange-500/30 bg-gradient-to-br from-orange-500/5 to-orange-500/10">
+              <Card className="p-4 border-amber-500/30 bg-card">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs text-orange-700 dark:text-orange-300 font-medium">Overdue Members</p>
-                    <p className="text-2xl font-bold mt-1 text-orange-700 dark:text-orange-300">{data.overdueMembers.count}</p>
+                    <p className="text-xs text-amber-700 dark:text-amber-400 font-medium">Overdue Members</p>
+                    <p className="text-2xl font-bold mt-1 text-amber-700 dark:text-amber-400">{data.overdueMembers.count}</p>
                     <p className="text-xs text-muted-foreground mt-1">Need follow-up</p>
                   </div>
-                  <Calendar className="h-8 w-8 text-orange-600 dark:text-orange-400" />
+                  <Calendar className="h-8 w-8 text-amber-600 dark:text-amber-400" />
                 </div>
               </Card>
             )}
 
             {selectedMetrics.includes("revenue") && data.revenue && (
-              <Card className="p-4 border-green-500/30 bg-gradient-to-br from-green-500/5 to-green-500/10">
+              <Card className="p-4 border-emerald-500/30 bg-card">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-xs text-green-700 dark:text-green-300 font-medium">Revenue</p>
-                    <p className="text-2xl font-bold mt-1 text-green-700 dark:text-green-300">{formatCurrency(data.revenue.total)}</p>
+                    <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">Revenue</p>
+                    <p className="text-2xl font-bold mt-1 text-emerald-700 dark:text-emerald-400">{formatCurrency(data.revenue.total)}</p>
                     <p className="text-xs text-muted-foreground mt-1">Total earned</p>
                   </div>
-                  <CreditCard className="h-8 w-8 text-green-600 dark:text-green-400" />
+                  <CreditCard className="h-8 w-8 text-emerald-600 dark:text-emerald-400" />
                 </div>
               </Card>
             )}

@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, User, CreditCard, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { createLogger } from "@/lib/logger";
 import { triggerMemberUpdate } from "@/lib/sidebar-events";
@@ -36,6 +36,13 @@ function NewMemberForm() {
   const leadId = searchParams.get("leadId");
   const [loading, setLoading] = useState(false);
   const [plans, setPlans] = useState<Plan[]>([]);
+  const untouchedDefaultsRef = useRef<{
+    admissionFee: boolean;
+    personalTrainingFee: boolean;
+  }>({
+    admissionFee: true,
+    personalTrainingFee: true,
+  });
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
@@ -129,11 +136,54 @@ function NewMemberForm() {
   };
 
   const handlePersonalTrainerChange = (checked: boolean) => {
+    untouchedDefaultsRef.current.personalTrainingFee = true;
     setFormData({
       ...formData,
       isPersonalTrainer: checked,
       personalTrainingFee: checked ? "2000" : "0",
     });
+  };
+
+  const handleDefaultNumericKeyDown = (
+    field: "admissionFee" | "personalTrainingFee",
+    e: React.KeyboardEvent<HTMLInputElement>
+  ) => {
+    if (!untouchedDefaultsRef.current[field]) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+    if (e.key === "Backspace" || e.key === "Delete") {
+      e.preventDefault();
+      untouchedDefaultsRef.current[field] = false;
+      setFormData((prev) => ({ ...prev, [field]: "" }));
+      return;
+    }
+
+    if (/^[0-9.]$/.test(e.key)) {
+      e.preventDefault();
+      untouchedDefaultsRef.current[field] = false;
+      setFormData((prev) => ({ ...prev, [field]: e.key === "." ? "0." : e.key }));
+    }
+  };
+
+  const handleDefaultNumericChange = (
+    field: "admissionFee" | "personalTrainingFee",
+    defaultValue: string,
+    rawValue: string
+  ) => {
+    if (untouchedDefaultsRef.current[field]) {
+      untouchedDefaultsRef.current[field] = false;
+      let cleaned = rawValue;
+      if (rawValue.length > defaultValue.length) {
+        if (rawValue.startsWith(defaultValue)) {
+          cleaned = rawValue.slice(defaultValue.length);
+        } else if (rawValue.endsWith(defaultValue)) {
+          cleaned = rawValue.slice(0, rawValue.length - defaultValue.length);
+        }
+      }
+      setFormData((prev) => ({ ...prev, [field]: cleaned }));
+      return;
+    }
+    setFormData((prev) => ({ ...prev, [field]: rawValue }));
   };
 
   const calculateTotalAmount = () => {
@@ -162,50 +212,59 @@ function NewMemberForm() {
       </div>
 
       {/* Form */}
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} autoComplete="off" className="space-y-6">
         {/* Personal Information */}
-        <div className="bg-card rounded-2xl shadow-lg  p-6 border border-border">
-          <h2 className="text-lg font-semibold text-foreground mb-4">
-            Personal Information
-          </h2>
+        <div className="bg-card rounded-xl shadow-sm p-6 border border-border">
+          <div className="flex items-center gap-2.5 mb-5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+              <User className="h-4 w-4" />
+            </div>
+            <div>
+              <h2 className="text-base font-semibold text-foreground">
+                Personal Information
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Basic contact and profile details for the new member
+              </p>
+            </div>
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-semibold text-foreground mb-2">
+              <label className="block text-sm font-medium text-foreground mb-1.5">
                 Full Name *
               </label>
               <Input
                 type="text"
+                name="member_full_name"
+                autoComplete="off"
                 required
                 value={formData.name}
                 onChange={(e) =>
                   setFormData({ ...formData, name: e.target.value })
                 }
-                className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
                 placeholder="John Doe"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-foreground mb-2">
+              <label className="block text-sm font-medium text-foreground mb-1.5">
                 Phone Number *
               </label>
               <Input
                 type="tel"
+                name="member_phone_number"
+                autoComplete="off"
                 required
                 value={formData.phone}
                 onChange={(e) =>
                   setFormData({ ...formData, phone: e.target.value })
                 }
-                className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
                 placeholder="+91 98765 43210"
               />
             </div>
 
             <div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-semibold text-foreground mb-2">
+              <label className="block text-sm font-medium text-foreground mb-1.5">
                 Gender
               </label>
               <SelectNative
@@ -213,7 +272,6 @@ function NewMemberForm() {
                 onChange={(e) =>
                   setFormData({ ...formData, gender: e.target.value })
                 }
-                className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
               >
                 <option value="">Select Gender</option>
                 <option value="MALE">Male</option>
@@ -223,7 +281,7 @@ function NewMemberForm() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-foreground mb-2">
+              <label className="block text-sm font-medium text-foreground mb-1.5">
                 Date of Birth
               </label>
               <Input
@@ -232,36 +290,37 @@ function NewMemberForm() {
                 onChange={(e) =>
                   setFormData({ ...formData, dateOfBirth: e.target.value })
                 }
-                className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
               />
             </div>
 
-            <div>
-              <label className="block text-sm font-semibold text-foreground mb-2">
+            <div className="md:col-span-2">
+              <label className="block text-sm font-medium text-foreground mb-1.5">
                 Emergency Contact
               </label>
               <Input
                 type="tel"
+                name="member_emergency_contact"
+                autoComplete="off"
                 value={formData.emergencyContact}
                 onChange={(e) =>
                   setFormData({ ...formData, emergencyContact: e.target.value })
                 }
-                className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
                 placeholder="+91 98765 43210"
               />
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-sm font-semibold text-foreground mb-2">
+              <label className="block text-sm font-medium text-foreground mb-1.5">
                 Address
               </label>
               <Textarea
+                name="member_street_address"
+                autoComplete="off"
                 value={formData.address}
                 onChange={(e) =>
                   setFormData({ ...formData, address: e.target.value })
                 }
                 rows={3}
-                className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
                 placeholder="Full address"
               />
             </div>
@@ -269,22 +328,28 @@ function NewMemberForm() {
         </div>
 
         {/* Membership Plan */}
-        <div className="bg-card rounded-2xl shadow-lg  p-6 border border-border">
-          <h2 className="text-lg font-semibold text-foreground mb-4">
-            Membership Plan
-          </h2>
-          <p className="text-sm text-muted-foreground mb-4">
-            Plan is auto-assigned from the total paid amount at admission.
-          </p>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="bg-card rounded-xl shadow-sm p-6 border border-border">
+          <div className="flex items-center gap-2.5 mb-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+              <CreditCard className="h-4 w-4" />
+            </div>
             <div>
-              <label className="block text-sm font-semibold text-foreground mb-2">
+              <h2 className="text-base font-semibold text-foreground">
+                Membership Plan
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Plan is auto-assigned from the total paid amount at admission.
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-1.5">
                 Reference Plan (optional)
               </label>
               <SelectNative
                 value={formData.planId}
                 onChange={(e) => handlePlanChange(e.target.value)}
-                className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
               >
                 <option value="">Choose a plan</option>
                 {plans.map((plan) => (
@@ -296,7 +361,7 @@ function NewMemberForm() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-foreground mb-2">
+              <label className="block text-sm font-medium text-foreground mb-1.5">
                 Start Date *
               </label>
               <Input
@@ -306,12 +371,11 @@ function NewMemberForm() {
                 onChange={(e) =>
                   setFormData({ ...formData, startDate: e.target.value })
                 }
-                className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-foreground mb-2">
+              <label className="block text-sm font-medium text-foreground mb-1.5">
                 Plan Amount *
               </label>
               <Input
@@ -321,66 +385,69 @@ function NewMemberForm() {
                 onChange={(e) =>
                   setFormData({ ...formData, amount: e.target.value })
                 }
-                className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
                 placeholder="0"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-foreground mb-2">
+              <label className="block text-sm font-medium text-foreground mb-1.5">
                 Admission Fee *
               </label>
               <Input
                 type="number"
                 required
                 value={formData.admissionFee}
+                onKeyDown={(e) => handleDefaultNumericKeyDown("admissionFee", e)}
                 onChange={(e) =>
-                  setFormData({ ...formData, admissionFee: e.target.value })
+                  handleDefaultNumericChange("admissionFee", "800", e.target.value)
                 }
-                className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
                 placeholder="800"
               />
-              <p className="text-xs text-muted-foreground mt-1">Default: ₹800 (from March 10, 2026)</p>
+              <p className="text-xs text-muted-foreground mt-1">Default: ₹800 — clears automatically when you type</p>
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-foreground mb-2">
+              <label className="block text-sm font-medium text-foreground mb-1.5">
                 Personal Training Fee
               </label>
               <Input
                 type="number"
                 value={formData.personalTrainingFee}
+                onKeyDown={(e) => handleDefaultNumericKeyDown("personalTrainingFee", e)}
                 onChange={(e) =>
-                  setFormData({ ...formData, personalTrainingFee: e.target.value })
+                  handleDefaultNumericChange(
+                    "personalTrainingFee",
+                    formData.isPersonalTrainer ? "2000" : "0",
+                    e.target.value
+                  )
                 }
-                className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
                 placeholder="0"
                 disabled={!formData.isPersonalTrainer}
               />
-              <p className="text-xs text-muted-foreground mt-1">Default: ₹2,000 (when PT is selected)</p>
+              <p className="text-xs text-muted-foreground mt-1">Default: ₹2,000 when PT is selected</p>
             </div>
 
             <div className="md:col-span-2">
-              <div className="bg-gradient-to-r from-blue-50 to-purple-50 border border-blue-200 rounded-xl p-4">
+              <div className="bg-emerald-500/10 border border-emerald-500/25 rounded-xl p-4">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-semibold text-foreground">Total Amount:</span>
-                  <span className="text-2xl font-bold text-blue-600">
+                  <span className="text-2xl font-bold font-mono text-emerald-500">
                     ₹{calculateTotalAmount().toLocaleString('en-IN')}
                   </span>
                 </div>
                 <div className="mt-2 text-xs text-muted-foreground space-y-1">
                   <div className="flex justify-between">
                     <span>Plan Amount:</span>
-                    <span>₹{(parseFloat(formData.amount) || 0).toLocaleString('en-IN')}</span>
+                    <span className="font-mono">₹{(parseFloat(formData.amount) || 0).toLocaleString('en-IN')}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Admission Fee:</span>
-                    <span>₹{(parseFloat(formData.admissionFee) || 0).toLocaleString('en-IN')}</span>
+                    <span className="font-mono">₹{(parseFloat(formData.admissionFee) || 0).toLocaleString('en-IN')}</span>
                   </div>
                   {formData.isPersonalTrainer && (
                     <div className="flex justify-between">
                       <span>Personal Training:</span>
-                      <span>₹{(parseFloat(formData.personalTrainingFee) || 0).toLocaleString('en-IN')}</span>
+                      <span className="font-mono">₹{(parseFloat(formData.personalTrainingFee) || 0).toLocaleString('en-IN')}</span>
                     </div>
                   )}
                 </div>
@@ -388,7 +455,7 @@ function NewMemberForm() {
             </div>
 
             <div>
-              <label className="block text-sm font-semibold text-foreground mb-2">
+              <label className="block text-sm font-medium text-foreground mb-1.5">
                 Payment Method *
               </label>
               <SelectNative
@@ -397,7 +464,6 @@ function NewMemberForm() {
                 onChange={(e) =>
                   setFormData({ ...formData, paymentMethod: e.target.value })
                 }
-                className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
               >
                 <option value="UPI">UPI</option>
                 <option value="CASH">Cash</option>
@@ -408,16 +474,16 @@ function NewMemberForm() {
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-sm font-semibold text-foreground mb-2">
+              <label className="block text-sm font-medium text-foreground mb-1.5">
                 Payment Reference (UPI Transaction ID, etc.)
               </label>
               <Input
                 type="text"
+                autoComplete="off"
                 value={formData.paymentReference}
                 onChange={(e) =>
                   setFormData({ ...formData, paymentReference: e.target.value })
                 }
-                className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
                 placeholder="Transaction ID or reference number"
               />
             </div>
@@ -425,16 +491,23 @@ function NewMemberForm() {
         </div>
 
         {/* Payment Details */}
-        <div className="bg-card rounded-2xl shadow-lg  p-6 border border-border">
-          <h2 className="text-lg font-semibold text-foreground mb-4">
-            Payment Details
-          </h2>
-          <p className="text-sm text-muted-foreground mb-4">
-            Add special payment information for accurate tracking
-          </p>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="bg-card rounded-xl shadow-sm p-6 border border-border">
+          <div className="flex items-center gap-2.5 mb-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">
+              <SlidersHorizontal className="h-4 w-4" />
+            </div>
             <div>
-              <label className="block text-sm font-medium text-foreground mb-2">
+              <h2 className="text-base font-semibold text-foreground">
+                Payment Details
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Add special payment information for accurate tracking
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-1.5">
                 Package Duration
               </label>
               <SelectNative
@@ -442,7 +515,6 @@ function NewMemberForm() {
                 onChange={(e) =>
                   setFormData({ ...formData, packageDuration: e.target.value })
                 }
-                className="w-full px-4 py-2 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
               >
                 <option value="">Select Duration</option>
                 <option value="monthly">Monthly</option>
@@ -453,7 +525,7 @@ function NewMemberForm() {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-foreground mb-2">
+              <label className="block text-sm font-medium text-foreground mb-1.5">
                 Monthly Rate (if different)
               </label>
               <Input
@@ -462,13 +534,12 @@ function NewMemberForm() {
                 onChange={(e) =>
                   setFormData({ ...formData, monthlyRate: e.target.value })
                 }
-                className="w-full px-4 py-2 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
                 placeholder="e.g., 699, 799"
               />
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-foreground mb-2">
+              <label className="block text-sm font-medium text-foreground mb-1.5">
                 Special Occasion Offer
               </label>
               <SelectNative
@@ -476,7 +547,6 @@ function NewMemberForm() {
                 onChange={(e) =>
                   setFormData({ ...formData, specialOccasion: e.target.value })
                 }
-                className="w-full px-4 py-2 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
               >
                 <option value="">None</option>
                 <option value="Durga Puja">Durga Puja</option>
@@ -488,7 +558,7 @@ function NewMemberForm() {
             </div>
 
             <div className="space-y-3">
-              <label className="block text-sm font-medium text-foreground mb-2">
+              <label className="block text-sm font-medium text-foreground mb-1.5">
                 Additional Options
               </label>
               <div className="space-y-2">
@@ -496,7 +566,7 @@ function NewMemberForm() {
                   <CheckboxInput
                     checked={formData.isPersonalTrainer}
                     onChange={(e) => handlePersonalTrainerChange(e.target.checked)}
-                    className="w-4 h-4 rounded border-input text-blue-600 focus:ring-blue-500"
+                    className="w-4 h-4 rounded border-input text-emerald-500 accent-emerald-500 focus:ring-emerald-500"
                   />
                   <span className="text-sm text-foreground font-medium">
                     Personal Trainer (PT) - ₹2,000
@@ -508,7 +578,7 @@ function NewMemberForm() {
                     onChange={(e) =>
                       setFormData({ ...formData, friendsFamilyDiscount: e.target.checked })
                     }
-                    className="w-4 h-4 rounded border-input text-blue-600 focus:ring-blue-500"
+                    className="w-4 h-4 rounded border-input text-emerald-500 accent-emerald-500 focus:ring-emerald-500"
                   />
                   <span className="text-sm text-foreground font-medium">Friends & Family Discount</span>
                 </label>
@@ -518,7 +588,7 @@ function NewMemberForm() {
                     onChange={(e) =>
                       setFormData({ ...formData, studentOrGymfloPlan: e.target.checked })
                     }
-                    className="w-4 h-4 rounded border-input text-blue-600 focus:ring-blue-500"
+                    className="w-4 h-4 rounded border-input text-emerald-500 accent-emerald-500 focus:ring-emerald-500"
                   />
                   <span className="text-sm text-foreground font-medium">Student / Fitness360 Plan (2 people)</span>
                 </label>
@@ -528,17 +598,17 @@ function NewMemberForm() {
         </div>
 
         {/* Actions */}
-        <div className="flex justify-end gap-4">
+        <div className="flex justify-end gap-3">
           <Link
             href="/dashboard/members"
-            className="px-6 py-2.5 border border-border rounded-xl hover:bg-muted transition-all duration-200 font-semibold"
+            className="inline-flex items-center justify-center px-5 py-2.5 border border-border rounded-lg hover:bg-muted transition-colors text-sm font-medium"
           >
             Cancel
           </Link>
           <Button
             type="submit"
             disabled={loading}
-            className="px-6 py-2.5 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-xl hover:shadow-lg hover:shadow-blue-500/30 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed font-semibold active:scale-[0.98]"
+            className="px-6 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-semibold"
           >
             {loading ? "Creating..." : "Create Member"}
           </Button>

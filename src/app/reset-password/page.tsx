@@ -57,12 +57,11 @@ function ResetPasswordForm() {
   };
 
   return (
-    <div className="min-h-screen bg-black text-white flex flex-col">
-      <div className="fixed inset-0 bg-gradient-to-br from-orange-500/10 via-transparent to-pink-500/10 pointer-events-none" />
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
       <header className="relative z-10 p-6">
         <Link
           href="/login"
-          className="inline-flex items-center gap-2 text-white/60 hover:text-white transition-colors"
+          className="inline-flex items-center gap-2 text-slate-400 hover:text-white transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
           <span className="text-sm">Back to sign in</span>
@@ -70,40 +69,40 @@ function ResetPasswordForm() {
       </header>
 
       <main className="relative z-10 flex-1 flex items-center justify-center p-6">
-        <div className="w-full max-w-md rounded-2xl border border-white/10 bg-white/[0.03] backdrop-blur-xl p-8">
-          <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-orange-500 via-red-500 to-pink-500 shadow-lg mb-6">
-            <Dumbbell className="h-8 w-8 text-white" />
+        <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-xl">
+          <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500 text-slate-950 shadow-sm mb-6">
+            <Dumbbell className="h-8 w-8" />
           </div>
           <h1 className="text-2xl font-bold tracking-tight mb-2">Set new password</h1>
-          <p className="text-white/50 text-sm mb-6">Enter your new password below.</p>
+          <p className="text-slate-400 text-sm mb-6">Enter your new password below.</p>
 
           {success ? (
-            <p className="text-green-400 text-sm">Password updated! Redirecting to sign in…</p>
+            <p className="text-emerald-400 text-sm">Password updated! Redirecting to sign in…</p>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <Label htmlFor="password" className="text-white/80">New password</Label>
+                <Label htmlFor="password" className="text-slate-200">New password</Label>
                 <div className="relative mt-1">
-                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-white/40" />
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
                   <Input
                     id="password"
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="pl-10 bg-white/5 border-white/20 text-white"
+                    className="pl-10 bg-slate-950 border-slate-700 text-white"
                     required
                     minLength={8}
                   />
                 </div>
               </div>
               <div>
-                <Label htmlFor="confirm" className="text-white/80">Confirm password</Label>
+                <Label htmlFor="confirm" className="text-slate-200">Confirm password</Label>
                 <Input
                   id="confirm"
                   type="password"
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
-                  className="mt-1 bg-white/5 border-white/20 text-white"
+                  className="mt-1 bg-slate-950 border-slate-700 text-white"
                   required
                 />
               </div>
@@ -111,7 +110,7 @@ function ResetPasswordForm() {
               <Button
                 type="submit"
                 disabled={loading}
-                className="w-full bg-gradient-to-r from-orange-500 to-pink-500 hover:from-orange-600 hover:to-pink-600 text-white font-semibold rounded-xl"
+                className="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold rounded-xl"
               >
                 {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : "Reset password"}
               </Button>
@@ -125,7 +124,7 @@ function ResetPasswordForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-black" />}>
+    <Suspense fallback={<div className="min-h-screen bg-slate-950" />}>
       <ResetPasswordForm />
     </Suspense>
   );
