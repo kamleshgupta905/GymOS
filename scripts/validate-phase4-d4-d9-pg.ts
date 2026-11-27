@@ -51,6 +51,22 @@ function assertSafeTestDatabaseUrl(): void {
   }
 }
 
+function isExpectedAccountUniqueViolation(err: unknown, indexName: string): boolean {
+  if (!(err instanceof Prisma.PrismaClientKnownRequestError) || err.code !== "P2002") {
+    return false;
+  }
+  const rawTarget = err.meta?.target;
+  const targets = Array.isArray(rawTarget)
+    ? rawTarget.map((v) => String(v))
+    : typeof rawTarget === "string"
+      ? [rawTarget]
+      : [];
+  if (targets.length > 0) {
+    return targets.includes("accountId") || targets.some((t) => t.includes(indexName));
+  }
+  return err.message.includes(indexName) || err.message.includes("accountId");
+}
+
 async function main() {
   assertSafeTestDatabaseUrl();
   const prisma = new PrismaClient();
@@ -262,7 +278,7 @@ async function main() {
         },
       }),
       (err: unknown) =>
-        err instanceof Prisma.PrismaClientKnownRequestError && err.code === "23505",
+        isExpectedAccountUniqueViolation(err, "SaasUpiPayment_one_pending_per_account_idx"),
       "Expected PG partial unique index violation for second PENDING payment on same account",
     );
 
@@ -294,7 +310,7 @@ async function main() {
         },
       }),
       (err: unknown) =>
-        err instanceof Prisma.PrismaClientKnownRequestError && err.code === "23505",
+        isExpectedAccountUniqueViolation(err, "SaasSubscription_one_active_per_account_idx"),
       "Expected PG partial unique index violation for duplicate ACTIVE subscription",
     );
 
