@@ -75,6 +75,7 @@ function SignupForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -154,6 +155,11 @@ function SignupForm() {
       return;
     }
 
+    if (!acceptedTerms) {
+      setError("Please accept the Terms of Service and Privacy Policy to continue");
+      return;
+    }
+
     if (!turnstileToken) {
       setError("Please complete the security verification check");
       return;
@@ -168,6 +174,7 @@ function SignupForm() {
         email,
         password,
         turnstileToken,
+        acceptedTerms,
       };
       if (slug.trim()) {
         payload.slug = slug.trim().toLowerCase();
@@ -391,6 +398,28 @@ function SignupForm() {
                     Cloudflare Turnstile is not configured for this environment.
                   </div>
                 )}
+
+                <label className="flex items-start gap-2.5 text-xs text-white/75 cursor-pointer select-none">
+                  <input
+                    id="acceptedTerms"
+                    type="checkbox"
+                    checked={acceptedTerms}
+                    onChange={(e) => setAcceptedTerms(e.target.checked)}
+                    required
+                    className="mt-0.5 h-4 w-4 rounded border-white/20 bg-white/5 accent-orange-500"
+                  />
+                  <span>
+                    I agree to the{" "}
+                    <Link href="/terms" className="text-orange-400 underline hover:text-orange-300">
+                      Terms of Service
+                    </Link>{" "}
+                    and{" "}
+                    <Link href="/privacy" className="text-orange-400 underline hover:text-orange-300">
+                      Privacy Policy
+                    </Link>{" "}
+                    and understand my workspace includes a 48-hour free trial with no credit card required.
+                  </span>
+                </label>
 
                 {error && (
                   <div

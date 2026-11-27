@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { gymKeyWhere } from "@/domains/platform/settings/service";
 import { buildAttendanceHeatmap } from "./attendance-heatmap";
+import { getOperationalGymsForCron } from "@/lib/saas/cron-scope";
 
 const SETTING_PREFIX = "gym_operating_hours:";
 
@@ -53,7 +54,7 @@ export async function getOperatingHoursFact(
 }
 
 export async function refreshAllGymOperatingHoursFacts() {
-  const gyms = await prisma.gym.findMany({ select: { id: true } });
+  const gyms = await getOperationalGymsForCron(prisma);
   const results: { gymId: string; ok: boolean }[] = [];
   for (const gym of gyms) {
     try {

@@ -13,6 +13,8 @@ import {
 } from "@/lib/gym-scope";
 import { PermissionError, requirePermission, type Permission } from "@/lib/permissions";
 import { isAccountAdminRole } from "@/lib/rbac/account-roles";
+import { enforceGymWriteEntitlement } from "@/lib/saas/entitlements";
+import type { SaasOperationCategory } from "@/lib/saas/policy";
 
 export type AuthorizedGymContext = {
   session: Session;
@@ -45,6 +47,8 @@ export async function requireAuthorizedGymContext(
     adminOnly?: boolean;
     trainerMemberId?: string;
     allowSuperAdminBypassGym?: boolean;
+    operationCategory?: SaasOperationCategory;
+    skipEntitlementCheck?: boolean;
   } = {},
 ): Promise<AuthorizedGymContext | NextResponse> {
   const session = await auth();
@@ -112,6 +116,18 @@ export async function requireAuthorizedGymContext(
     );
     if (!assigned) {
       return ApiErrors.forbidden("Trainers can only access assigned clients");
+    }
+  }
+
+  if (!options.skipEntitlementCheck) {
+    const entitlementBlock = await enforceGymWriteEntitlement({
+      gymId,
+      method: request.method,
+      category: options.operationCategory,
+      isSuperAdmin: session.user.isSuperAdmin === true,
+    });
+    if (entitlementBlock) {
+      return entitlementBlock;
     }
   }
 

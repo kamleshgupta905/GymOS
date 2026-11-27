@@ -10,6 +10,7 @@ import { MemberStatus, Prisma } from "@prisma/client";
 import { todayIST, compareDateIST, toDateOnlyIST } from "@/lib/date-only";
 import { validateStateTransition } from "@/lib/state-machine";
 import { createLogger } from "@/lib/logger";
+import { getOperationalGymsForCron } from "@/lib/saas/cron-scope";
 
 const logger = createLogger("status-updater");
 
@@ -164,7 +165,7 @@ export async function updateAllExpiredMemberStatuses(
     throw new Error("gymId or explicit allowGlobalCron: true is required");
   }
 
-  const gyms = await prisma.gym.findMany({ select: { id: true } });
+  const gyms = await getOperationalGymsForCron(prisma);
   let totalUpdated = 0;
   for (const gym of gyms) {
     totalUpdated += await updateAllExpiredMemberStatusesForGym(gym.id);

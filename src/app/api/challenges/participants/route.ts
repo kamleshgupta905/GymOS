@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { withRateLimit } from "@/lib/middleware/rate-limit";
 import { createLogger } from "@/lib/logger";
 import { ApiErrors } from "@/lib/api-handler";
+import { requireActiveSessionWriteAccess } from "@/lib/saas/request-guard";
 import {
   joinChallengeHandler,
   leaveChallengeHandler,
@@ -13,6 +14,8 @@ const logger = createLogger("api-challenges");
 export async function POST(request: NextRequest) {
   const rl = withRateLimit(request, "lenient");
   if (rl) return rl;
+  const blocked = await requireActiveSessionWriteAccess(request);
+  if (blocked) return blocked;
   try {
     return await joinChallengeHandler(request);
   } catch (error) {
@@ -24,6 +27,8 @@ export async function POST(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   const rl = withRateLimit(request, "lenient");
   if (rl) return rl;
+  const blocked = await requireActiveSessionWriteAccess(request);
+  if (blocked) return blocked;
   try {
     return await updateChallengeParticipantHandler(request);
   } catch (error) {
@@ -35,6 +40,8 @@ export async function PATCH(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   const rl = withRateLimit(request, "lenient");
   if (rl) return rl;
+  const blocked = await requireActiveSessionWriteAccess(request);
+  if (blocked) return blocked;
   try {
     return await leaveChallengeHandler(request);
   } catch (error) {

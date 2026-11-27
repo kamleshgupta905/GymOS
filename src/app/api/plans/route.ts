@@ -12,6 +12,7 @@ import {
 } from "@/lib/gym-scope";
 import { createLogger } from "@/lib/logger";
 import { ApiErrors } from "@/lib/api-handler";
+import { enforceGymWriteEntitlement } from "@/lib/saas/entitlements";
 
 const logger = createLogger("api-plans");
 
@@ -60,6 +61,13 @@ export async function POST(request: NextRequest) {
     if (!gymId) {
       return ApiErrors.validationError("No gym selected or account has no locations.");
     }
+
+    const blocked = await enforceGymWriteEntitlement({
+      gymId,
+      method: "POST",
+      isSuperAdmin: session.user.isSuperAdmin === true,
+    });
+    if (blocked) return blocked;
 
     const body = await request.json();
     const name = typeof body.name === "string" ? body.name.trim() : "";

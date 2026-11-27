@@ -10,6 +10,7 @@ import {
 } from "@/platform/tools/registry";
 import type { AgentScope } from "@/lib/rbac/agent-scopes";
 import { parseJsonBody } from "@/lib/security/parse-json-body";
+import { enforceGymWriteEntitlement } from "@/lib/saas/entitlements";
 
 const bodySchema = z.record(z.string(), z.unknown()).optional();
 
@@ -79,6 +80,15 @@ export async function dispatchAgentToolHandler(
 
   const agentAuth = await requireAgentAuth(request, scope);
   if (!agentAuth.ok) return agentAuth.response;
+
+  if (scope.startsWith("write:")) {
+    const blocked = await enforceGymWriteEntitlement({
+      gymId: agentAuth.gymId,
+      method: "POST",
+      category: "GYM_OPERATIONAL_WRITE",
+    });
+    if (blocked) return blocked;
+  }
 
   const parsed = await parseJsonBody(request, bodySchema);
   if (!parsed.ok) return parsed.response;

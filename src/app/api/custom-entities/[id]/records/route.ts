@@ -7,6 +7,7 @@ import {
   resolveGymIdForUser,
 } from "@/lib/gym-scope";
 import { parseJsonBody } from "@/lib/security/parse-json-body";
+import { enforceGymWriteEntitlement } from "@/lib/saas/entitlements";
 import {
   createCustomEntityRecord,
   createRecordSchema,
@@ -45,6 +46,8 @@ export async function POST(
 
   const gymId = await resolveGymIdForUser(session.user.id, readRequestedGymIdFromRequest(request));
   if (!gymId) return ApiErrors.badRequest("No gym selected");
+  const blocked = await enforceGymWriteEntitlement({ gymId, method: "POST" });
+  if (blocked) return blocked;
 
   const parsed = await parseJsonBody(request, createRecordSchema);
   if (!parsed.ok) return parsed.response;

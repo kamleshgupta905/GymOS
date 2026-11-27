@@ -19,6 +19,7 @@ import { createLogger } from "@/lib/logger";
 import { LanguageSwitcher } from "@/components/i18n/locale-provider";
 import { ServicesCatalogCard } from "@/components/settings/ServicesCatalogCard";
 import { WhatsAppLifecycleTemplatesCard } from "@/components/settings/WhatsAppLifecycleTemplatesCard";
+import { BranchLocationsCard } from "@/components/settings/BranchLocationsCard";
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 import { useActionQueue } from "@/hooks/use-action-queue";
 
@@ -703,6 +704,9 @@ export default function SettingsPage() {
                   Read-only oversight mode: settings changes are disabled.
                 </p>
               )}
+              <BranchLocationsCard
+                canCreate={Boolean((gymPermissions?.canEditProfile ?? isAdmin) && !isOversightOnly)}
+              />
               <div className="pt-4 border-t border-border">
                 <Label>Dashboard language</Label>
                 <div className="mt-2">

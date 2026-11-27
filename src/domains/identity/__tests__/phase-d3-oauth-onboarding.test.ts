@@ -177,6 +177,18 @@ function buildTx(snap: typeof state) {
       ),
     },
     userAuthProvider: {
+      findFirst: jest.fn(
+        async ({
+          where,
+        }: {
+          where: { userId?: string; provider?: string };
+        }) =>
+          snap.authProviders.find(
+            (p) =>
+              (where.userId === undefined || p.userId === where.userId) &&
+              (where.provider === undefined || p.provider === where.provider),
+          ) ?? null,
+      ),
       findUnique: jest.fn(
         async ({
           where,
@@ -497,6 +509,21 @@ describe("Phase D3: Google OAuth onboarding, cookie security, Turnstile, and CSP
       turnstileRequired: false,
     });
 
+    // Reject missing or false acceptedTerms on OAuth onboarding
+    const missingTermsRes = await postOAuthOnboardingHandler(
+      new NextRequest("https://app.gymos.in/api/auth/oauth-onboarding", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: "https://app.gymos.in",
+          host: "app.gymos.in",
+          cookie: `${OAUTH_ONBOARDING_COOKIE_NAME}=${onboardingCookie!.value}`,
+        },
+        body: JSON.stringify({ gymName: "No Terms Gym", acceptedTerms: false }),
+      }),
+    );
+    expect(missingTermsRes.status).toBe(400);
+
     // Reject cross-origin POST attempts
     const crossOriginRes = await postOAuthOnboardingHandler(
       new NextRequest("https://app.gymos.in/api/auth/oauth-onboarding", {
@@ -507,7 +534,7 @@ describe("Phase D3: Google OAuth onboarding, cookie security, Turnstile, and CSP
           host: "app.gymos.in",
           cookie: `${OAUTH_ONBOARDING_COOKIE_NAME}=${onboardingCookie!.value}`,
         },
-        body: JSON.stringify({ gymName: "Evil Origin" }),
+        body: JSON.stringify({ gymName: "Evil Origin", acceptedTerms: true }),
       }),
     );
     expect(crossOriginRes.status).toBe(403);
@@ -526,6 +553,7 @@ describe("Phase D3: Google OAuth onboarding, cookie security, Turnstile, and CSP
         body: JSON.stringify({
           gymName: "Titan Iron Club",
           slug: "titan-iron-club",
+          acceptedTerms: true,
         }),
       }),
     );
@@ -550,7 +578,7 @@ describe("Phase D3: Google OAuth onboarding, cookie security, Turnstile, and CSP
           "content-type": "application/json",
           cookie: `${OAUTH_ONBOARDING_COOKIE_NAME}=${onboardingCookie!.value}`,
         },
-        body: JSON.stringify({ gymName: "Duplicate Attempt" }),
+        body: JSON.stringify({ gymName: "Duplicate Attempt", acceptedTerms: true }),
       }),
     );
     expect(replayRes.status).toBe(409);
@@ -604,7 +632,7 @@ describe("Phase D3: Google OAuth onboarding, cookie security, Turnstile, and CSP
           "content-type": "application/json",
           cookie: `${OAUTH_ONBOARDING_COOKIE_NAME}=${cookieToken}`,
         },
-        body: JSON.stringify({ gymName: "Turnstile Gym", turnstileToken: "bad-token" }),
+        body: JSON.stringify({ gymName: "Turnstile Gym", turnstileToken: "bad-token", acceptedTerms: true }),
       }),
     );
     expect(invalidTokenRes.status).toBe(403);
@@ -618,7 +646,7 @@ describe("Phase D3: Google OAuth onboarding, cookie security, Turnstile, and CSP
           "content-type": "application/json",
           cookie: `${OAUTH_ONBOARDING_COOKIE_NAME}=${cookieToken}`,
         },
-        body: JSON.stringify({ gymName: "Turnstile Gym", turnstileToken: "good-token" }),
+        body: JSON.stringify({ gymName: "Turnstile Gym", turnstileToken: "good-token", acceptedTerms: true }),
       }),
     );
     expect(validRes.status).toBe(201);
@@ -643,7 +671,7 @@ describe("Phase D3: Google OAuth onboarding, cookie security, Turnstile, and CSP
           "content-type": "application/json",
           cookie: `${OAUTH_ONBOARDING_COOKIE_NAME}=${cookieToken}`,
         },
-        body: JSON.stringify({ gymName: "Safe Preserve Gym", slug: "safe-preserve-gym" }),
+        body: JSON.stringify({ gymName: "Safe Preserve Gym", slug: "safe-preserve-gym", acceptedTerms: true }),
       }),
     );
 
@@ -682,6 +710,7 @@ describe("Phase D3: Google OAuth onboarding, cookie security, Turnstile, and CSP
           body: JSON.stringify({
             gymName: "Rollback Studio",
             slug: "rollback-studio",
+            acceptedTerms: true,
           }),
         }),
       ),
@@ -693,5 +722,66 @@ describe("Phase D3: Google OAuth onboarding, cookie security, Turnstile, and CSP
     expect(state.users).toHaveLength(0);
     expect(state.memberships).toHaveLength(0);
     expect(state.authProviders).toHaveLength(0);
+  });
+
+  it("blocks automatic email-based OAuth linking onto Super Admin accounts and conflicting provider subjects", async () => {
+    state.users.push(
+      {
+        id: "usr-sa-1",
+        email: "superadmin@gymos.in",
+        contactNumber: "e:superadmin@gymos.in",
+        name: "Platform Super Admin",
+        passwordHash: "hash",
+        role: "ADMIN",
+        isSuperAdmin: true,
+        mustChangePassword: false,
+        isActive: true,
+        accountId: null,
+      },
+      {
+        id: "usr-owner-2",
+        email: "owner2@gymos.in",
+        contactNumber: "e:owner2@gymos.in",
+        name: "Owner Two",
+        passwordHash: "hash",
+        role: "ADMIN",
+        isSuperAdmin: false,
+        mustChangePassword: false,
+        isActive: true,
+        accountId: "acc-2",
+      },
+    );
+    state.authProviders.push({
+      id: "ap-owner2-google",
+      userId: "usr-owner-2",
+      provider: "google",
+      providerUserId: "google-sub-original",
+    });
+
+    // Unlinked Super Admin email must NEVER auto-link via OAuth email claim
+    const superAdminAttempt = await resolveOAuthSignInOutcome({
+      provider: "google",
+      providerUserId: "google-attacker-sub",
+      email: "superadmin@gymos.in",
+      emailVerified: true,
+      name: "Platform Super Admin",
+    });
+    expect(superAdminAttempt).toMatchObject({
+      status: "REJECTED",
+      reason: "SUPER_ADMIN_LINK_BLOCKED",
+    });
+
+    // Existing user already linked to one Google sub rejects a second Google sub with the same email
+    const conflictAttempt = await resolveOAuthSignInOutcome({
+      provider: "google",
+      providerUserId: "google-sub-second",
+      email: "owner2@gymos.in",
+      emailVerified: true,
+      name: "Owner Two",
+    });
+    expect(conflictAttempt).toMatchObject({
+      status: "REJECTED",
+      reason: "PROVIDER_IDENTITY_CONFLICT",
+    });
   });
 });

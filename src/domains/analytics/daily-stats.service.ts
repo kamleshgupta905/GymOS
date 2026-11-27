@@ -9,6 +9,7 @@ import {
 } from "@/lib/gym-operational-days";
 import { createLogger } from "@/lib/logger";
 import { Prisma } from "@prisma/client";
+import { getOperationalGymsForCron } from "@/lib/saas/cron-scope";
 
 const logger = createLogger("daily-stats");
 
@@ -241,7 +242,7 @@ export async function upsertDailyStats(gymId: string, dateYmd?: string): Promise
 }
 
 export async function refreshAllGymDailyStats(): Promise<{ gymId: string; ok: boolean }[]> {
-  const gyms = await prisma.gym.findMany({ select: { id: true } });
+  const gyms = await getOperationalGymsForCron(prisma);
   const results: { gymId: string; ok: boolean }[] = [];
   for (const gym of gyms) {
     try {

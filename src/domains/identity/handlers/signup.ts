@@ -75,6 +75,9 @@ export const signupSchema = z
       .trim()
       .min(1, "Security verification is required")
       .max(4096, "Security verification token is too long"),
+    acceptedTerms: z.literal(true, {
+      error: "You must accept the Terms of Service and Privacy Policy",
+    }),
   })
   .strict()
   .superRefine((obj, ctx) => {
@@ -162,6 +165,7 @@ export async function signupHandler(request: NextRequest) {
       password: parsed.data.password,
       gymName: parsed.data.gymName,
       slug: parsed.data.slug,
+      acceptedTerms: parsed.data.acceptedTerms,
     });
 
     return NextResponse.json(

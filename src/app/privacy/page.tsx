@@ -3,8 +3,8 @@ import { LegalPageLayout } from "@/components/legal/legal-page-layout";
 import { privacySections } from "@/lib/legal/content";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | Fitness360",
-  description: "How Fitness360 collects, uses, and protects personal and member data.",
+  title: "Privacy Policy | GymOS",
+  description: "How GymOS collects, uses, and protects workspace and gym member data.",
 };
 
 export default function PrivacyPage() {

@@ -1,0 +1,24 @@
+# GymOS Master Product Requirements Document (PRD v1.0)
+
+**Product:** GymOS — Multi-Tenant Gym Management SaaS  
+**Derived From:** Fitness360 (Apache-2.0, preserving core gym domain operations)  
+**Target Hosting (Development & Private Staging Only):** Vercel Hobby (`bom1` region, non-commercial use only; Fluid Compute required for `maxDuration = 300`, `*.vercel.app`) + Supabase Free PostgreSQL 16 & Private Storage (`ap-south-1`, `500 MB` DB, `1 GB` storage, `5 GB` egress, 7-day idle pause, no automated backups; bucket `gymos-private`). Commercial launch requires explicit user approval to upgrade to Vercel Pro + Supabase Pro.
+**Bot Protection & Identity:** Auth.js v5 (Credentials + Google/GitHub OAuth) + Cloudflare Turnstile Free  
+**Commercial Model:** Self-service 48-hour trial (`trial-pro-48h`, INR 0, 5 branches, unlimited members) followed by manual UPI intent/QR + UTR + private proof (`<= 4 MB`) verified manually by Platform Super Admin.
+
+---
+
+## 1. Non-Negotiable Product Invariants
+
+1. **Authoritative Trial & Subscription Clock:** All trial start (`trialStartedAt`), trial expiration (`trialExpiresAt = NOW() + 48 hours`), and subscription validity checks derive from PostgreSQL `NOW()` — never browser clocks, client payloads, or mutable JWT claims.
+2. **Data Preservation After Expiry:** When a workspace's trial or commercial subscription expires (`TRIAL_EXPIRED` / `SUBSCRIPTION_EXPIRED`) or is suspended (`SUSPENDED`), all existing member, attendance, and financial records remain strictly preserved and readable (`READ_ONLY`), while billing (`/dashboard/billing`, `/api/saas/*`) and support (`/api/saas/support`) remain operational. Mutating tenant operations return HTTP `402` (`PAYMENT_REQUIRED` / `TRIAL_EXPIRED` / `SUBSCRIPTION_EXPIRED` / `ACCOUNT_SUSPENDED`).
+3. **Commercial Plan Hygiene:** Internal trial plan (`trial-pro-48h`) is strictly excluded from public commercial plan catalogs (`getPublicCommercialPlans`, `/pricing`, `/api/saas/plans`, and Super Admin conversion blocks).
+4. **Strict Financial Separation & Manual Verification:** Gym-member payments (`Payment`, `Bill`, `PaymentCheckoutLink`) remain strictly separate from SaaS platform billing (`SaasPlan`, `SaasSubscription`, `SaasUpiPayment`). Uploading a screenshot never activates a subscription; activation requires explicit Super Admin verification inside a PostgreSQL transaction blocking submitter self-approval (`VERIFY_SELF_APPROVAL_BLOCKED`) and preventing concurrent overlapping `ACTIVE` rows (`SaasSubscription_one_active_per_account_idx`).
+5. **No Unapproved UPI Credentials:** `SAAS_UPI_VPA` and `SAAS_UPI_PAYEE_NAME` remain unconfigured by default; the system renders an explicit disabled/unconfigured state until authorized operator configuration is supplied at deploy time.
+
+## 2. Implemented Capabilities (Phases 1 through D12)
+
+- **Self-Service Owner Signup & Onboarding (D1, D3, D8):** Public homepage (`/`), capabilities (`/features`), dynamic DB-driven pricing (`/pricing`), support contact (`/contact`), legal pages (`/privacy`, `/terms`), Turnstile + server-enforced Terms/Privacy acceptance (`termsAcceptedAt`, `termsVersion`, `privacyVersion` persisted) across `/signup` and Google OAuth `/onboarding`, auto/explicit slug routing (`/g/[slug]`), and 7-step onboarding checklist + live trial countdown banner on `/dashboard`.
+- **Tenant Isolation, Storage & Enforcement (B, C, D2, D4):** Account- and gym-scoped queries (`resolveAccountIdForUser`, `resolveGymIdForUser`), private Supabase Storage adapter (`gymos-private`) with magic-byte validation (`validateUploadFile`) and 4 MB Vercel-safe proof upload (`VERCEL_SAFE_UPI_PROOF_MAX_BYTES`) verified for existence and single-use attachment, plus fail-closed D4 entitlement write gates across mutating API routes, domain handlers, payment links, MCP tools, and server actions (`scripts/audit-d4-write-gates.mjs`).
+- **Billing, Self-Hosted UPI & Platform Super Admin (D5, D6, D7):** Server-computed INR plan selection, upgrade/downgrade and member/location capacity enforcement (`assertAccountPlanLimitInTx` with transaction advisory locks), HMAC-signed order tokens (`QR_SECRET`), zero-external-API local SVG QR generation (`qrcode-terminal/vendor/QRCode`), duplicate UTR rejection (`409`), Super Admin `/super-admin` console & `/api/platform/*` governance suite with mandatory `AuditLog` entries.
+- **Lifecycle Notifications & Cron Automation (D9):** Idempotent `StaffNotification` emission (`dedupeKey` unique constraint) across `WELCOME`, `TRIAL_STARTED`, `TRIAL_EXPIRING` (24h window), `TRIAL_EXPIRED`, `SUBSCRIPTION_SELECTED`, `SUBSCRIPTION_SUBMITTED`, `SUBSCRIPTION_VERIFIED`, `SUBSCRIPTION_REJECTED`, `SUBSCRIPTION_EXPIRING` (3-day window), and `SYSTEM` expiration alerts orchestrated by separated SaaS lifecycle tasks in `/api/cron/unified` (`0 0 * * *`), while tenant operational cron maintenance skips expired and suspended accounts.

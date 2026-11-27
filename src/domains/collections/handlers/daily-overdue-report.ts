@@ -6,6 +6,7 @@ import { todayIST, toDateOnlyIST, addDaysIST } from "@/lib/date-only";
 import { sendMetaWabaText, isMetaWabaConfigured } from "@/lib/whatsapp/meta-cloud";
 import { createLogger } from "@/lib/logger";
 import { differenceInCalendarDays } from "date-fns";
+import { getOperationalGymsForCron } from "@/lib/saas/cron-scope";
 
 const logger = createLogger("collections-daily-overdue-report");
 const OVERDUE_WINDOW_DAYS = 15;
@@ -147,7 +148,7 @@ async function buildGymReport(gymId: string, gymName: string) {
 }
 
 export async function runDailyOverdueReport() {
-  const gyms = await prisma.gym.findMany({ select: { id: true, name: true } });
+  const gyms = await getOperationalGymsForCron(prisma);
   const reports: Array<{
     gymId: string;
     gymName: string;

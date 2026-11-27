@@ -25,6 +25,8 @@ import {
   ListTodo,
   History,
   Megaphone,
+  ShieldCheck,
+  ReceiptText,
 } from "lucide-react"
 import Link from "next/link"
 import { useSession } from "next-auth/react"
@@ -49,6 +51,7 @@ import {
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { data: session } = useSession()
   const isAdmin = session?.user?.role === "ADMIN"
+  const isSuperAdmin = Boolean(session?.user?.isSuperAdmin)
   const assumeEmployee = useAssumeEmployeeView()
   const staffView = assumeEmployee && isAdmin
   const counts = useSidebarCounts()
@@ -214,6 +217,25 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   { title: "Plans & pricing", url: "/dashboard/settings?tab=plans" },
                   { title: "Action logs", url: "/dashboard/settings?tab=logs" },
                 ],
+              },
+              {
+                title: "SaaS Billing",
+                url: "/dashboard/billing",
+                icon: ReceiptText,
+              },
+            ],
+          },
+        ]
+      : []),
+    ...(isSuperAdmin
+      ? [
+          {
+            label: "Platform",
+            items: [
+              {
+                title: "Super Admin",
+                url: "/super-admin",
+                icon: ShieldCheck,
               },
             ],
           },

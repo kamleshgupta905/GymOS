@@ -10,6 +10,8 @@ import { runUnifiedCronMaintenance } from "@/domains/platform/cron-tasks/run-uni
 
 const logger = createLogger("cron-unified");
 
+// Vercel Hobby supports maxDuration=300 only with Fluid Compute enabled (60s cap without Fluid Compute).
+// Supports optional ?task=<name> targeting and CRON_SOFT_BUDGET_MS for incremental execution.
 export const maxDuration = 300;
 
 export async function GET(request: NextRequest) {
@@ -17,5 +19,5 @@ export async function GET(request: NextRequest) {
     logger.warn("Unauthorized cron attempt");
     return ApiErrors.unauthorized();
   }
-  return runUnifiedCronMaintenance();
+  return runUnifiedCronMaintenance(request);
 }

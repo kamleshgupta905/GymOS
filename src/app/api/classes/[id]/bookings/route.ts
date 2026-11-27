@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { withRateLimit } from "@/lib/middleware/rate-limit";
+import { requireActiveSessionWriteAccess } from "@/lib/saas/request-guard";
 import {
   createClassBookingHandler,
   listClassBookingsHandler,
@@ -11,6 +12,8 @@ export async function POST(
 ) {
   const rl = withRateLimit(request, "moderate");
   if (rl) return rl;
+  const blocked = await requireActiveSessionWriteAccess(request);
+  if (blocked) return blocked;
 
   const { id: classId } = await params;
   return createClassBookingHandler(request, classId);

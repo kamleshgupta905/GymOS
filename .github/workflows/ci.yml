@@ -36,11 +36,22 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Typecheck app & PG validation scripts
+        run: |
+          npm run typecheck
+          npm run typecheck:scripts
+        env:
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+          DIRECT_DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
+
       - name: Mutating routes Zod gate
         run: npm run audit:mutating-zod
 
       - name: Tenant scope P0 gate
         run: npm run audit:tenant-scope:p0
+
+      - name: D4 Entitlement write gate audit
+        run: npm run audit:d4-write-gates
 
       - name: Generate OpenAPI spec
         run: npm run openapi:generate
@@ -157,6 +168,7 @@ jobs:
           npm run db:validate:phase3
           npm run db:validate:phase4-d1
           npm run db:validate:phase4-d3
+          npm run db:validate:phase4-d4-d9
         env:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymkhana_ci
           DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymkhana_ci

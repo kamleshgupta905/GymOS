@@ -1,8 +1,8 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { ApiErrors, successResponse } from "@/lib/api-response";
-import { getApiGymId } from "@/lib/api/gym-context";
+import { requireApiGymId } from "@/lib/api/gym-context";
 import { parseJsonBody } from "@/lib/security/parse-json-body";
 import {
   deleteWhatsAppTemplate,
@@ -23,8 +23,8 @@ export async function PATCH(
 ) {
   const session = await auth();
   if (!session?.user) return ApiErrors.unauthorized();
-  const gymId = await getApiGymId(session, request);
-  if (!gymId) return ApiErrors.badRequest("No gym selected");
+  const gymId = await requireApiGymId(session, request);
+  if (gymId instanceof NextResponse) return gymId;
 
   const { id } = await params;
   const parsed = await parseJsonBody(request, updateSchema);
@@ -41,8 +41,8 @@ export async function DELETE(
 ) {
   const session = await auth();
   if (!session?.user) return ApiErrors.unauthorized();
-  const gymId = await getApiGymId(session, request);
-  if (!gymId) return ApiErrors.badRequest("No gym selected");
+  const gymId = await requireApiGymId(session, request);
+  if (gymId instanceof NextResponse) return gymId;
 
   const { id } = await params;
   const ok = await deleteWhatsAppTemplate(gymId, id);

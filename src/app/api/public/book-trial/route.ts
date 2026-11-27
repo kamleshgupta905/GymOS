@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { ApiErrors, successResponse } from "@/lib/api-response";
 import { withRateLimit } from "@/lib/middleware/rate-limit";
 import { parseJsonBody } from "@/lib/security/parse-json-body";
+import { enforceGymWriteEntitlement } from "@/lib/saas/entitlements";
 import { createLead, convertLeadToTrial } from "@/domains/leads/service";
 
 const bodySchema = z.object({
@@ -28,6 +29,13 @@ export async function POST(request: NextRequest) {
     select: { id: true, name: true },
   });
   if (!gym) return ApiErrors.notFound("Gym");
+
+  const blocked = await enforceGymWriteEntitlement({
+    gymId: gym.id,
+    method: "POST",
+    category: "GYM_OPERATIONAL_WRITE",
+  });
+  if (blocked) return blocked;
 
   const lead = await createLead(gym.id, {
     name: parsed.data.name,
@@ -58,6 +66,9 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
+  const rl = withRateLimit(request, "lenient");
+  if (rl) return rl;
+
   const slug = request.nextUrl.searchParams.get("slug");
   if (!slug) return ApiErrors.badRequest("slug required");
 

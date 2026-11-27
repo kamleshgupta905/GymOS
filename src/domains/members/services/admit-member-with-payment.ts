@@ -14,6 +14,7 @@ import { createMemberSchema } from "@/lib/validators";
 import type { z } from "zod";
 import { markLeadConvertedByPhone } from "@/domains/leads/service";
 import { getChargePolicy } from "@/lib/gym-settings/charge-policy";
+import { assertAccountPlanLimitInTx } from "@/lib/saas/subscriptions";
 import { memberApiDetailInclude, type MemberApiDetailDTO } from "../types";
 
 export type AdmitMemberInput = z.infer<typeof createMemberSchema> & {
@@ -111,6 +112,12 @@ export async function admitMemberWithPayment(
   }
 
   const member = await prisma.$transaction(async (tx) => {
+    await assertAccountPlanLimitInTx({
+      tx,
+      gymId: ctx.gymId,
+      target: "members",
+    });
+
     const newMember = await tx.member.create({
       data: {
         id: await getNextMemberId(phone, ctx.gymId),

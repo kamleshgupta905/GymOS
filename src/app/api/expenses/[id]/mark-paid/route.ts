@@ -8,6 +8,7 @@ import {
 import { resourceBelongsToGym } from "@/domains/tenancy";
 import { withRateLimit } from "@/lib/middleware/rate-limit";
 import { ApiErrors } from "@/lib/api-handler";
+import { requireActiveSessionWriteAccess } from "@/lib/saas/request-guard";
 import { ExpenseStatus } from "@prisma/client";
 
 export async function POST(
@@ -19,6 +20,9 @@ export async function POST(
 
   const session = await auth();
   if (!session?.user?.id) return ApiErrors.unauthorized();
+
+  const blocked = await requireActiveSessionWriteAccess(request);
+  if (blocked) return blocked;
 
   const gymId = await resolveGymIdForUser(
     session.user.id,

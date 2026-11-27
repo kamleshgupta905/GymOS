@@ -8,6 +8,7 @@ import { withRateLimit } from "@/lib/middleware/rate-limit";
 import { createLogger } from "@/lib/logger";
 import { ApiErrors } from "@/lib/api-handler";
 import { gymKeyWhere } from "@/domains/platform/settings/service";
+import { enforceGymWriteEntitlement } from "@/lib/saas/entitlements";
 import {
   readRequestedGymIdFromRequest,
   resolveGymIdForUser,
@@ -79,6 +80,8 @@ export async function GET(request: NextRequest) {
     if (!gymId) {
       return ApiErrors.validationError("No gym selected or account has no locations.");
     }
+    const blocked = await enforceGymWriteEntitlement({ gymId, method: request.method });
+    if (blocked) return blocked;
 
     const config = await getNotificationSettings(gymId);
     return NextResponse.json(config);
@@ -113,6 +116,8 @@ export async function PUT(request: NextRequest) {
     if (!gymId) {
       return ApiErrors.validationError("No gym selected or account has no locations.");
     }
+    const blocked = await enforceGymWriteEntitlement({ gymId, method: request.method });
+    if (blocked) return blocked;
 
     const parsedBody = await parseJsonBody(request, mutatingBodySchema);
     if (!parsedBody.ok) return parsedBody.response;

@@ -1,8 +1,8 @@
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { ApiErrors, successResponse } from "@/lib/api-response";
-import { getApiGymId } from "@/lib/api/gym-context";
+import { getApiGymId, requireApiGymId } from "@/lib/api/gym-context";
 import { parseJsonBody } from "@/lib/security/parse-json-body";
 import { withRateLimit } from "@/lib/middleware/rate-limit";
 import {
@@ -38,8 +38,8 @@ export async function POST(request: NextRequest) {
 
   const session = await auth();
   if (!session?.user?.id) return ApiErrors.unauthorized();
-  const gymId = await getApiGymId(session, request);
-  if (!gymId) return ApiErrors.badRequest("No gym selected");
+  const gymId = await requireApiGymId(session, request);
+  if (gymId instanceof NextResponse) return gymId;
 
   const parsed = await parseJsonBody(request, createSchema);
   if (!parsed.ok) return parsed.response;

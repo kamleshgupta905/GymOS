@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { createLogger } from "@/lib/logger";
 import { syncAllAdminTasks } from "@/domains/admin-tasks/service";
 import { refreshAllGymDailyStats } from "@/domains/analytics/daily-stats.service";
+import { getOperationalGymsForCron } from "@/lib/saas/cron-scope";
 
 const logger = createLogger("inngest-lifecycle-cron");
 
@@ -15,7 +16,7 @@ export const runLifecycleMaintenanceCron = inngest.createFunction(
   [{ cron: "30 0 * * *" }, { event: "cron/lifecycle-maintenance.run" }],
   async ({ step }) => {
     const gyms = await step.run("load-gyms", async () =>
-      prisma.gym.findMany({ select: { id: true, name: true } }),
+      getOperationalGymsForCron(prisma),
     );
 
     let tasksSynced = 0;

@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { ApiErrors, successResponse } from "@/lib/api-response";
 import { parseJsonBody } from "@/lib/security/parse-json-body";
 import { isMarketplaceAppEnabled } from "@/lib/marketplace/install";
+import { enforceGymWriteEntitlement } from "@/lib/saas/entitlements";
 import { createRazorpayPaymentLink } from "@/lib/payments/razorpay";
 import { verifyMemberPayToken } from "@/lib/member-pay-token";
 
@@ -44,6 +45,13 @@ export async function publicMemberPayHandler(request: NextRequest) {
   });
 
   if (!member) return ApiErrors.notFound("Member");
+
+  const blocked = await enforceGymWriteEntitlement({
+    gymId: parsed.data.gymId,
+    method: "POST",
+    category: "GYM_OPERATIONAL_WRITE",
+  });
+  if (blocked) return blocked;
 
   const enabled = await isMarketplaceAppEnabled(
     parsed.data.gymId,

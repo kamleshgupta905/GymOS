@@ -7,10 +7,11 @@ import { BusinessRuleViolation } from "@/lib/crud-business-validation";
 import { admitMemberWithPayment, AdmitMemberError } from "../services/admit-member-with-payment";
 import type { MemberApiDetailDTO } from "../types";
 import { publishDomainEvent } from "@/lib/platform/outbox";
+import { SaasSubscriptionError } from "@/lib/saas/subscriptions";
 
 export async function admitMemberHandler(
   req: NextRequest
-): Promise<NextResponse<MemberApiDetailDTO | { error: string }>> {
+): Promise<NextResponse<MemberApiDetailDTO | { error: string; code?: string }>> {
   try {
     const { gymId, userId } = await getGymContext(req);
     const json = await req.json().catch(() => null);
@@ -32,7 +33,16 @@ export async function admitMemberHandler(
     return NextResponse.json(member, { status: 201 });
   } catch (e) {
     if (e instanceof GymContextError) {
-      return NextResponse.json({ error: e.message }, { status: e.statusCode });
+      return NextResponse.json(
+        { error: e.message, ...(e.code ? { code: e.code } : {}) },
+        { status: e.statusCode },
+      );
+    }
+    if (e instanceof SaasSubscriptionError) {
+      return NextResponse.json(
+        { error: e.message, code: e.code },
+        { status: e.statusCode },
+      );
     }
     if (e instanceof z.ZodError) {
       return ApiErrors.validationError("Validation failed", e.issues);

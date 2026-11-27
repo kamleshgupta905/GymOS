@@ -4,6 +4,7 @@ import { NextRequest } from "next/server";
 import { auth } from "@/lib/auth";
 import { withRateLimit } from "@/lib/middleware/rate-limit";
 import { ApiErrors } from "@/lib/api-handler";
+import { requireActiveSessionWriteAccess } from "@/lib/saas/request-guard";
 import {
   handleQuickEntryGet,
   handleQuickEntryPost,
@@ -24,6 +25,9 @@ export async function POST(request: NextRequest) {
   if (session.user.role !== "ADMIN" && session.user.role !== "SUB_ADMIN") {
     return ApiErrors.forbidden("Permission denied: cannot record payments");
   }
+
+  const blocked = await requireActiveSessionWriteAccess(request);
+  if (blocked) return blocked;
 
   return handleQuickEntryPost(request);
 }

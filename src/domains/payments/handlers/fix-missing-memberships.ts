@@ -23,6 +23,8 @@ const logger = createLogger("fix-missing-memberships");
 
 /** Payments within this window may still warrant an active membership. */
 const PAYMENT_LOOKBACK_DAYS = 120;
+/** Keep well inside Vercel Hobby 60s ceiling so repeated calls stay resumable. */
+const FIX_MISSING_MEMBERSHIPS_BUDGET_MS = 45_000;
 
 export async function fixMissingMembershipsHandler(request: NextRequest) {
   const rl = withRateLimit(request, "moderate");
@@ -73,6 +75,9 @@ export async function fixMissingMembershipsHandler(request: NextRequest) {
     let fixed = 0;
     let skipped = 0;
     let errors = 0;
+    let processedCount = 0;
+    let stoppedEarlyDueToBudget = false;
+    const startedAt = Date.now();
     const results: Array<{
       member: string;
       amount: unknown;
@@ -82,6 +87,11 @@ export async function fixMissingMembershipsHandler(request: NextRequest) {
     }> = [];
 
     for (const payment of allPayments) {
+      if (Date.now() - startedAt >= FIX_MISSING_MEMBERSHIPS_BUDGET_MS) {
+        stoppedEarlyDueToBudget = true;
+        break;
+      }
+      processedCount++;
       try {
         const paymentDate = toDateOnlyIST(payment.receivedAt);
         const amount = Number(payment.amount);
@@ -148,15 +158,24 @@ export async function fixMissingMembershipsHandler(request: NextRequest) {
       }
     }
 
-    logger.info("Fix completed", { fixed, skipped, errors });
+    logger.info("Fix completed", {
+      fixed,
+      skipped,
+      errors,
+      processedCount,
+      stoppedEarlyDueToBudget,
+    });
 
     return NextResponse.json({
       success: true,
       summary: {
         totalPayments: allPayments.length,
+        processedCount,
         fixed,
         skipped,
         errors,
+        hasMore: stoppedEarlyDueToBudget,
+        stoppedEarlyDueToBudget,
       },
       results: results.slice(0, 10),
     });
@@ -165,5 +184,3 @@ export async function fixMissingMembershipsHandler(request: NextRequest) {
     return ApiErrors.internal("Failed to fix missing memberships");
   }
 }
-
-export const maxDuration = 300;

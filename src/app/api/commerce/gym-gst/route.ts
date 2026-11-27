@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { withRateLimit } from "@/lib/middleware/rate-limit";
+import { requireActiveSessionWriteAccess } from "@/lib/saas/request-guard";
 import {
   getGymGstHandler,
   patchGymGstHandler,
@@ -14,5 +15,7 @@ export async function GET(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   const rl = withRateLimit(request, "moderate");
   if (rl) return rl;
+  const blocked = await requireActiveSessionWriteAccess(request);
+  if (blocked) return blocked;
   return patchGymGstHandler(request);
 }

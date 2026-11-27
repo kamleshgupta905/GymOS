@@ -29,7 +29,12 @@ export type OAuthSignInOutcome =
     }
   | {
       status: "REJECTED";
-      reason: "UNVERIFIED_EMAIL" | "ACCOUNT_DEACTIVATED" | "SIGNUP_DISABLED";
+      reason:
+        | "UNVERIFIED_EMAIL"
+        | "ACCOUNT_DEACTIVATED"
+        | "SIGNUP_DISABLED"
+        | "SUPER_ADMIN_LINK_BLOCKED"
+        | "PROVIDER_IDENTITY_CONFLICT";
       message: string;
     };
 
@@ -79,6 +84,31 @@ export async function resolveOAuthSignInOutcome(
       };
     }
 
+    if (existingByEmail.isSuperAdmin) {
+      return {
+        status: "REJECTED",
+        reason: "SUPER_ADMIN_LINK_BLOCKED",
+        message: "Super Admin accounts cannot auto-link by email without prior explicit provider binding",
+      };
+    }
+
+    if (typeof prisma.userAuthProvider.findFirst === "function") {
+      const existingProvider = await prisma.userAuthProvider.findFirst({
+        where: {
+          userId: existingByEmail.id,
+          provider,
+        },
+        select: { providerUserId: true },
+      });
+      if (existingProvider && existingProvider.providerUserId !== providerUserId) {
+        return {
+          status: "REJECTED",
+          reason: "PROVIDER_IDENTITY_CONFLICT",
+          message: "A different external identity is already linked for this provider",
+        };
+      }
+    }
+
     await prisma.userAuthProvider.upsert({
       where: {
         provider_providerUserId: { provider, providerUserId },
@@ -88,9 +118,7 @@ export async function resolveOAuthSignInOutcome(
         provider,
         providerUserId,
       },
-      update: {
-        userId: existingByEmail.id,
-      },
+      update: {},
     });
 
     return { status: "SIGNED_IN", user: existingByEmail };

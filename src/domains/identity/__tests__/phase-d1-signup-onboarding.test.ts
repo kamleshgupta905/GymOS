@@ -543,6 +543,7 @@ describe("Phase D1: owner signup onboarding, slug safety, OAuth compatibility, O
         email: "owner@ironpeak.in",
         password: "Password123!",
         turnstileToken: "some-token",
+        acceptedTerms: true,
       }),
     );
     expect(unavailableRes.status).toBe(503);
@@ -556,10 +557,38 @@ describe("Phase D1: owner signup onboarding, slug safety, OAuth compatibility, O
         email: "owner@ironpeak.in",
         password: "Password123!",
         turnstileToken: "bad-token",
+        acceptedTerms: true,
       }),
     );
     expect(failedRes.status).toBe(403);
     expect(mockState.accounts).toHaveLength(0);
+  });
+
+  it("rejects missing or false acceptedTerms on server-side signup", async () => {
+    const missingTerms = await signupHandler(
+      makeSignupRequest({
+        name: "Owner",
+        gymName: "Iron Peak",
+        email: "noterms@ironpeak.in",
+        password: "Password123!",
+        turnstileToken: "valid-token",
+      }),
+    );
+    expect(missingTerms.status).toBe(400);
+
+    const falseTerms = await signupHandler(
+      makeSignupRequest({
+        name: "Owner",
+        gymName: "Iron Peak",
+        email: "noterms@ironpeak.in",
+        password: "Password123!",
+        turnstileToken: "valid-token",
+        acceptedTerms: false,
+      }),
+    );
+    expect(falseTerms.status).toBe(400);
+    expect(mockState.accounts).toHaveLength(0);
+    expect(mockVerifyTurnstileToken).not.toHaveBeenCalled();
   });
 
   it("rejects client-injected privilege, tenant, billing, trial, or turnstileVerified fields", async () => {
@@ -583,6 +612,7 @@ describe("Phase D1: owner signup onboarding, slug safety, OAuth compatibility, O
           email: "owner@ironpeak.in",
           password: "Password123!",
           turnstileToken: "valid-token",
+          acceptedTerms: true,
           ...extra,
         }),
       );
@@ -631,6 +661,7 @@ describe("Phase D1: owner signup onboarding, slug safety, OAuth compatibility, O
         email: "Aarav@IronPeak.IN ",
         password: "StrongPassword123!",
         turnstileToken: "cf-turnstile-token",
+        acceptedTerms: true,
       }),
     );
 
@@ -641,6 +672,11 @@ describe("Phase D1: owner signup onboarding, slug safety, OAuth compatibility, O
       slug: "iron-peak-gym",
       trialExpiresAt: "2026-11-28T10:00:00.000Z",
     });
+    expect(mockState.users[0]).toMatchObject({
+      termsVersion: "2026-11-26",
+      privacyVersion: "2026-11-26",
+    });
+    expect(mockState.users[0].termsAcceptedAt).toBeInstanceOf(Date);
 
     expect(mockState.accounts[0]).toMatchObject({
       name: "Iron Peak Gym",
@@ -799,6 +835,7 @@ describe("Phase D1: owner signup onboarding, slug safety, OAuth compatibility, O
         email: "one@apex.in",
         password: "Password123!",
         turnstileToken: "token-1",
+        acceptedTerms: true,
       }),
     );
     expect(first.status).toBe(201);
@@ -811,6 +848,7 @@ describe("Phase D1: owner signup onboarding, slug safety, OAuth compatibility, O
         email: "two@apex.in",
         password: "Password123!",
         turnstileToken: "token-2",
+        acceptedTerms: true,
       }),
     );
     expect(dupExplicit.status).toBe(409);
@@ -823,6 +861,7 @@ describe("Phase D1: owner signup onboarding, slug safety, OAuth compatibility, O
         email: "three@apex.in",
         password: "Password123!",
         turnstileToken: "token-3",
+        acceptedTerms: true,
       }),
     );
     expect(autoRace.status).toBe(201);

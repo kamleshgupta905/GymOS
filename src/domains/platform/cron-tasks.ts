@@ -12,6 +12,8 @@ import { syncAllAdminTasks } from "@/domains/admin-tasks/service";
 import { refreshAllGymDailyStats } from "@/domains/analytics/daily-stats.service";
 import { markStaleOverdueInactive } from "@/domains/collections/handlers/mark-stale-overdue-inactive";
 import { runDailyOverdueReport } from "@/domains/collections/handlers/daily-overdue-report";
+import { runSaasLifecycleSync } from "@/lib/saas/lifecycle-cron";
+import { getOperationalGymsForCron } from "@/lib/saas/cron-scope";
 
 export type CronJobResult = {
   task: string;
@@ -53,7 +55,7 @@ export async function runResolveExpiredOverdueTask(): Promise<CronJobResult> {
     const thirtyDaysAgo = new Date(today);
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-    const gyms = await prisma.gym.findMany({ select: { id: true } });
+    const gyms = await getOperationalGymsForCron(prisma);
     let recordsResolved = 0;
 
     for (const gym of gyms) {
@@ -90,7 +92,7 @@ export async function runOperatingHoursFactsTask(): Promise<CronJobResult> {
 
 export async function runAdminTasksAndDailyStatsTask(): Promise<CronJobResult> {
   return runTask("admin-tasks-daily-stats", async () => {
-    const gyms = await prisma.gym.findMany({ select: { id: true } });
+    const gyms = await getOperationalGymsForCron(prisma);
     let tasksUpserted = 0;
     for (const gym of gyms) {
       const sync = await syncAllAdminTasks(gym.id);
@@ -119,8 +121,17 @@ export async function runCloudDbBackupTask(): Promise<CronJobResult> {
   });
 }
 
-/** All tasks run by /api/cron/unified in order. */
-export const UNIFIED_CRON_TASKS = [
+export async function runSaasLifecycleSyncTask(): Promise<CronJobResult> {
+  return runTask("saas-lifecycle-sync", async () => {
+    return runSaasLifecycleSync();
+  });
+}
+
+/** SaaS lifecycle tasks (trial & commercial subscription expiry + notifications). */
+export const SAAS_LIFECYCLE_CRON_TASKS = [runSaasLifecycleSyncTask] as const;
+
+/** Tenant operational maintenance tasks (skipping expired/suspended workspaces). */
+export const GYM_OPERATIONAL_CRON_TASKS = [
   runUpdateMembershipStatusTask,
   runResolveExpiredOverdueTask,
   runMarkStaleOverdueInactiveTask,
@@ -128,4 +139,26 @@ export const UNIFIED_CRON_TASKS = [
   runAdminTasksAndDailyStatsTask,
   runDailyOverdueReportTask,
   runCloudDbBackupTask,
+] as const;
+
+export type CronTaskEntry = {
+  name: string;
+  run: () => Promise<CronJobResult>;
+};
+
+export const UNIFIED_CRON_TASK_ENTRIES: readonly CronTaskEntry[] = [
+  { name: "saas-lifecycle-sync", run: runSaasLifecycleSyncTask },
+  { name: "update-membership-status", run: runUpdateMembershipStatusTask },
+  { name: "resolve-expired-overdue", run: runResolveExpiredOverdueTask },
+  { name: "mark-stale-overdue-inactive", run: runMarkStaleOverdueInactiveTask },
+  { name: "operating-hours-facts", run: runOperatingHoursFactsTask },
+  { name: "admin-tasks-daily-stats", run: runAdminTasksAndDailyStatsTask },
+  { name: "daily-overdue-report", run: runDailyOverdueReportTask },
+  { name: "db-backup", run: runCloudDbBackupTask },
+] as const;
+
+/** All tasks run by /api/cron/unified in order. */
+export const UNIFIED_CRON_TASKS = [
+  ...SAAS_LIFECYCLE_CRON_TASKS,
+  ...GYM_OPERATIONAL_CRON_TASKS,
 ] as const;

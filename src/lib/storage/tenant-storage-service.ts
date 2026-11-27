@@ -676,9 +676,13 @@ export async function createAuthorizedSignedReadUrlService(params: {
               accountId: parsed.accountId,
             },
           },
-          select: { role: true, isActive: true },
+          select: { role: true, gymId: true, isActive: true },
         });
-        if (!membership || !membership.isActive || membership.role !== "OWNER") {
+        const isAuthorizedProofViewer =
+          Boolean(membership?.isActive) &&
+          (membership?.role === "OWNER" ||
+            (membership?.role === "ADMIN" && membership?.gymId === null));
+        if (!isAuthorizedProofViewer) {
           return {
             ok: false,
             response: ApiErrors.forbidden("Access denied for payment proof"),
@@ -699,6 +703,12 @@ export async function createAuthorizedSignedReadUrlService(params: {
       }
 
       const adapter = params.adapter ?? getPrivateStorageAdapter();
+      if (typeof adapter.privateObjectExists === "function") {
+        const exists = await adapter.privateObjectExists(parsed.key);
+        if (!exists) {
+          return { ok: false, response: ApiErrors.notFound("File") };
+        }
+      }
       const signed = await adapter.createSignedReadUrl({
         key: parsed.key,
         expiresInSeconds: ttl,

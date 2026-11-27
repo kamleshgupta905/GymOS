@@ -7,6 +7,7 @@ import {
   resolveGymIdForUser,
 } from "@/lib/gym-scope";
 import { parseJsonBody } from "@/lib/security/parse-json-body";
+import { enforceGymWriteEntitlement } from "@/lib/saas/entitlements";
 import {
   createCustomEntity,
   createEntitySchema,
@@ -22,6 +23,8 @@ export async function GET(request: NextRequest) {
 
   const gymId = await resolveGymIdForUser(session.user.id, readRequestedGymIdFromRequest(request));
   if (!gymId) return ApiErrors.badRequest("No gym selected");
+  const blocked = await enforceGymWriteEntitlement({ gymId, method: request.method });
+  if (blocked) return blocked;
 
   const entities = await listCustomEntities(gymId);
   return NextResponse.json(entities);
@@ -37,6 +40,8 @@ export async function POST(request: NextRequest) {
 
   const gymId = await resolveGymIdForUser(session.user.id, readRequestedGymIdFromRequest(request));
   if (!gymId) return ApiErrors.badRequest("No gym selected");
+  const blocked = await enforceGymWriteEntitlement({ gymId, method: request.method });
+  if (blocked) return blocked;
 
   const parsed = await parseJsonBody(request, createEntitySchema);
   if (!parsed.ok) return parsed.response;

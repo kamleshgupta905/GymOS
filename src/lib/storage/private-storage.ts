@@ -278,6 +278,26 @@ export class SupabasePrivateStorageAdapter implements PrivateStorageAdapter {
       throw mapProviderFailure(err, "delete");
     }
   }
+
+  async privateObjectExists(key: string): Promise<boolean> {
+    const parsed = parseTenantStorageKey(key);
+    const lastSlash = parsed.key.lastIndexOf("/");
+    const folder = lastSlash >= 0 ? parsed.key.slice(0, lastSlash) : "";
+    const fileName = lastSlash >= 0 ? parsed.key.slice(lastSlash + 1) : parsed.key;
+
+    try {
+      const { data, error } = await this.client.storage
+        .from(this.bucket)
+        .list(folder, { search: fileName, limit: 10 });
+
+      if (error) {
+        throw mapProviderFailure(error, "list");
+      }
+      return Array.isArray(data) && data.some((item) => item.name === fileName);
+    } catch (err) {
+      throw mapProviderFailure(err, "list");
+    }
+  }
 }
 
 export function getPrivateStorageAdapter(): PrivateStorageAdapter {

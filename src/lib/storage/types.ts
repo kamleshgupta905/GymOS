@@ -93,4 +93,5 @@ export interface PrivateStorageAdapter {
   uploadPrivateObject(input: UploadPrivateObjectInput): Promise<UploadedPrivateObject>;
   createSignedReadUrl(input: CreateSignedUrlInput): Promise<SignedStorageUrl>;
   deletePrivateObject(input: DeletePrivateObjectInput): Promise<void>;
+  privateObjectExists?(key: string): Promise<boolean>;
 }

@@ -22,6 +22,8 @@ import { ApiErrors, getErrorMessage, parseBodyWithLimit, validateEnum } from "./
 import { BusinessRuleViolation } from "./crud-business-validation";
 import { createLogger } from "./logger";
 import { mapPrismaKnownError } from "@/lib/prisma-errors";
+import { enforceAccountOperation } from "@/lib/saas/entitlements";
+import type { SaasOperationCategory } from "@/lib/saas/policy";
 import { z } from "zod";
 
 const logger = createLogger("api-handler");
@@ -35,6 +37,8 @@ interface HandlerOptions {
   public?: boolean;
   /** Require admin role */
   adminOnly?: boolean;
+  /** Phase D4 SaaS operation classification */
+  operationCategory?: SaasOperationCategory;
 }
 
 type HandlerContext<T = unknown> = {
@@ -90,12 +94,13 @@ export function createApiHandler<T = unknown>(
       }
 
       let accountMemberRole = null;
-      if ((adminOnly || permission) && session?.user?.id) {
-        const accountId = await resolveAccountIdForUser(
+      let resolvedAccountId: string | null = null;
+      if ((adminOnly || permission || !isPublic) && session?.user?.id) {
+        resolvedAccountId = await resolveAccountIdForUser(
           session.user.id,
           readRequestedAccountIdFromRequest(request),
         );
-        if (accountId) {
+        if (resolvedAccountId && (adminOnly || permission)) {
           const gymId = await resolveGymIdForUser(
             session.user.id,
             readRequestedGymIdFromRequest(request),
@@ -103,8 +108,43 @@ export function createApiHandler<T = unknown>(
           );
           accountMemberRole = await getAccountMemberRole(
             session.user.id,
-            accountId,
+            resolvedAccountId,
             gymId,
+          );
+        }
+      }
+
+      if (!isPublic && session?.user?.id) {
+        const isReadMethod =
+          request.method === "GET" ||
+          request.method === "HEAD" ||
+          request.method === "OPTIONS";
+        const effectiveCategory: SaasOperationCategory =
+          options.operationCategory ??
+          (isReadMethod ? "READ_ONLY" : "GYM_OPERATIONAL_WRITE");
+
+        if (resolvedAccountId) {
+          const blocked = await enforceAccountOperation({
+            accountId: resolvedAccountId,
+            category: effectiveCategory,
+            isSuperAdmin: session.user.isSuperAdmin === true,
+            accountMemberRole,
+          });
+          if (blocked) return blocked;
+        } else if (
+          effectiveCategory !== "READ_ONLY" &&
+          effectiveCategory !== "AUTHENTICATION" &&
+          effectiveCategory !== "SUPPORT" &&
+          effectiveCategory !== "SUPER_ADMIN_FINANCIAL_ACTION" &&
+          session.user.isSuperAdmin !== true
+        ) {
+          return NextResponse.json(
+            {
+              success: false,
+              error: "Workspace account is required before performing this mutation",
+              code: "WORKSPACE_REQUIRED",
+            },
+            { status: 403 },
           );
         }
       }

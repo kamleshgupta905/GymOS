@@ -83,6 +83,9 @@ export const oauthOnboardingSchema = z
         }
       }),
     turnstileToken: z.string().trim().max(4096).optional(),
+    acceptedTerms: z.literal(true, {
+      error: "You must accept the Terms of Service and Privacy Policy",
+    }),
   })
   .strict()
   .superRefine((obj, ctx) => {
@@ -412,6 +415,7 @@ export async function postOAuthOnboardingHandler(request: NextRequest) {
       name: payload.name,
       gymName: parsed.data.gymName,
       slug: parsed.data.slug,
+      acceptedTerms: parsed.data.acceptedTerms,
       oauthProvider: {
         provider: payload.provider,
         providerUserId: payload.providerUserId,

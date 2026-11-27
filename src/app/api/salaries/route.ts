@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { withRateLimit } from "@/lib/middleware/rate-limit";
 import { createLogger } from "@/lib/logger";
 import { ApiErrors } from "@/lib/api-handler";
+import { requireActiveSessionWriteAccess } from "@/lib/saas/request-guard";
 import {
   createSalaryHandler,
   listSalariesHandler,
@@ -24,6 +25,8 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const rl = withRateLimit(request, "strict");
   if (rl) return rl;
+  const blocked = await requireActiveSessionWriteAccess(request);
+  if (blocked) return blocked;
 
   try {
     return await createSalaryHandler(request);

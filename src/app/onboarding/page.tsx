@@ -59,6 +59,7 @@ function OAuthOnboardingForm() {
   const [gymName, setGymName] = useState("");
   const [slug, setSlug] = useState("");
   const [slugEdited, setSlugEdited] = useState(false);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
   const [submitError, setSubmitError] = useState("");
   const [recoverableSignInUrl, setRecoverableSignInUrl] = useState<string | null>(null);
@@ -190,6 +191,10 @@ function OAuthOnboardingForm() {
       setSubmitError("Gym name must be at least 2 characters.");
       return;
     }
+    if (!acceptedTerms) {
+      setSubmitError("Please accept the Terms of Service and Privacy Policy to continue.");
+      return;
+    }
     if (shouldRenderTurnstile && !turnstileToken) {
       setSubmitError("Please complete the security check before continuing.");
       return;
@@ -204,6 +209,7 @@ function OAuthOnboardingForm() {
         body: JSON.stringify({
           gymName: gymName.trim(),
           slug: slug.trim() || undefined,
+          acceptedTerms,
           ...(turnstileToken ? { turnstileToken } : {}),
         }),
       });
@@ -340,6 +346,28 @@ function OAuthOnboardingForm() {
                     <div ref={turnstileContainerRef} className="min-h-[65px]" />
                   </div>
                 ) : null}
+
+                <label className="flex items-start gap-2.5 text-xs text-white/75 cursor-pointer select-none">
+                  <input
+                    id="acceptedTerms"
+                    type="checkbox"
+                    checked={acceptedTerms}
+                    onChange={(e) => setAcceptedTerms(e.target.checked)}
+                    required
+                    className="mt-0.5 h-4 w-4 rounded border-white/20 bg-white/5 accent-orange-500"
+                  />
+                  <span>
+                    I agree to the{" "}
+                    <Link href="/terms" className="text-orange-400 underline hover:text-orange-300">
+                      Terms of Service
+                    </Link>{" "}
+                    and{" "}
+                    <Link href="/privacy" className="text-orange-400 underline hover:text-orange-300">
+                      Privacy Policy
+                    </Link>
+                    .
+                  </span>
+                </label>
 
                 {submitError ? (
                   <div

@@ -871,6 +871,9 @@ model User {
   isActive                       Boolean             @default(true)
   mustChangePassword             Boolean             @default(true)
   lastPasswordChange             DateTime?
+  termsAcceptedAt                DateTime?
+  termsVersion                   String?
+  privacyVersion                 String?
   createdAt                      DateTime            @default(now())
   updatedAt                      DateTime            @updatedAt
   commissionRate                 Decimal?            @db.Decimal(5, 2)
@@ -936,6 +939,7 @@ model AuditLog {
   @@index([userId])
   @@index([createdAt])
   @@index([action])
+  @@index([entityType, createdAt])
 }
 
 model Workout {
@@ -1883,11 +1887,15 @@ enum PasswordRecoveryPurpose {
 
 enum StaffNotificationType {
   GENERAL
+  WELCOME
+  TRIAL_STARTED
   TRIAL_EXPIRING
   TRIAL_EXPIRED
+  SUBSCRIPTION_SELECTED
   SUBSCRIPTION_SUBMITTED
   SUBSCRIPTION_VERIFIED
   SUBSCRIPTION_REJECTED
+  SUBSCRIPTION_EXPIRING
   SYSTEM
 }
 
@@ -1936,6 +1944,7 @@ model StaffNotification {
   lastPushError String?
   pushedAt      DateTime?
   readAt        DateTime?
+  dedupeKey     String?               @unique
   createdAt     DateTime              @default(now())
   Gym           Gym                   @relation(fields: [gymId], references: [id], onDelete: Cascade)
   Account       Account?              @relation(fields: [accountId], references: [id], onDelete: Cascade)
@@ -2132,7 +2141,7 @@ model SaasUpiPayment {
   upiVpa               String
   utrNumber            String               @unique
   payerName            String?
-  screenshotStorageKey String?
+  screenshotStorageKey String?              @unique
   status               SaasUpiPaymentStatus @default(PENDING)
   submittedAt          DateTime             @default(now())
   verifiedAt           DateTime?

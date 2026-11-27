@@ -15,6 +15,7 @@ import {
   resolveAccountIdForRequest,
 } from "@/lib/account-user-scope";
 import { parseJsonBody } from "@/lib/security/parse-json-body";
+import { enforceAccountOperation } from "@/lib/saas/entitlements";
 
 const logger = createLogger("api-users");
 
@@ -123,6 +124,14 @@ export async function createUserHandler(request: NextRequest) {
     ) {
       return ApiErrors.forbidden("Admin access required");
     }
+
+    const blocked = await enforceAccountOperation({
+      accountId,
+      category: "GYM_OPERATIONAL_WRITE",
+      isSuperAdmin: session.user.isSuperAdmin === true,
+      accountMemberRole: actorRole,
+    });
+    if (blocked) return blocked;
 
     const parsedBody = await parseJsonBody(request, mutatingBodySchema);
     if (!parsedBody.ok) return parsedBody.response;

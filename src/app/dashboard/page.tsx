@@ -21,6 +21,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { countActiveMembers, countExpiredMembers } from "@/lib/queries/member-status";
+import { resolveAccountIdForUser } from "@/lib/account-scope";
+import { getWorkspaceTrialAndChecklist } from "@/lib/saas/onboarding";
+import { TrialBannerAndChecklist } from "@/components/saas/TrialBannerAndChecklist";
 
 async function getDashboardStatsUncached(gymId: string) {
   const today = new Date();
@@ -241,9 +244,21 @@ export default async function DashboardPage() {
   );
 
   const stats = await getDashboardStats();
+  const accountId = session ? await resolveAccountIdForUser(session.user.id, null) : null;
+  const trialAndChecklist = accountId
+    ? await getWorkspaceTrialAndChecklist(accountId).catch(() => null)
+    : null;
 
   return (
     <div className="space-y-8">
+      {trialAndChecklist && (
+        <TrialBannerAndChecklist
+          entitlement={trialAndChecklist.entitlement}
+          checklist={trialAndChecklist.checklist}
+          completedCount={trialAndChecklist.completedCount}
+          totalCount={trialAndChecklist.totalCount}
+        />
+      )}
       {/* Light: defined “canvas” so metrics don’t float on blank white; dark: flat (tokens handle depth) */}
       <div className="space-y-6 rounded-2xl border border-border bg-card p-4 shadow-md ring-1 ring-border md:p-6 dark:rounded-none dark:border-0 dark:bg-transparent dark:p-0 dark:shadow-none dark:ring-0">
       <DashboardPageHeader

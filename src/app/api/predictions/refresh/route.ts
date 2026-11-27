@@ -7,6 +7,7 @@ import {
   resolveGymIdForUser,
 } from "@/lib/gym-scope";
 import { generateOpportunitiesForGym } from "@/domains/revenue-opportunities/service";
+import { enforceGymWriteEntitlement } from "@/lib/saas/entitlements";
 import { createLogger } from "@/lib/logger";
 
 const logger = createLogger("api-predictions-refresh");
@@ -30,6 +31,9 @@ export async function POST(request: NextRequest) {
     if (!gymId) {
       return ApiErrors.badRequest("No gym selected or account has no locations.");
     }
+
+    const blocked = await enforceGymWriteEntitlement({ gymId, method: "POST" });
+    if (blocked) return blocked;
 
     const result = await generateOpportunitiesForGym(gymId);
     return NextResponse.json({ success: true, ...result });

@@ -26,6 +26,7 @@ import { PaymentMethod, ExpenseCategory, ExpenseType } from "@prisma/client";
 import { withRateLimit } from "@/lib/middleware/rate-limit";
 import { createLogger } from "@/lib/logger";
 import { ApiErrors, validateEnumParam } from "@/lib/api-handler";
+import { requireActiveSessionWriteAccess } from "@/lib/saas/request-guard";
 
 const logger = createLogger("api-expenses");
 
@@ -54,6 +55,9 @@ export async function PUT(
     if (!gymId) {
       return ApiErrors.badRequest("No gym selected");
     }
+
+    const blocked = await requireActiveSessionWriteAccess(request);
+    if (blocked) return blocked;
 
     const { id } = await params;
 
@@ -150,6 +154,9 @@ export async function DELETE(
     if (!gymId) {
       return ApiErrors.badRequest("No gym selected");
     }
+
+    const blocked = await requireActiveSessionWriteAccess(request);
+    if (blocked) return blocked;
 
     const { id } = await params;
 

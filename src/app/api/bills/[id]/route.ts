@@ -9,6 +9,7 @@ import { resourceBelongsToGym } from "@/domains/tenancy";
 import { withRateLimit } from "@/lib/middleware/rate-limit";
 import { createLogger } from "@/lib/logger";
 import { ApiErrors } from "@/lib/api-handler";
+import { requireActiveSessionWriteAccess } from "@/lib/saas/request-guard";
 
 const logger = createLogger("api-bills");
 
@@ -79,6 +80,9 @@ export async function DELETE(
     if (session.user.role !== "ADMIN") {
       return ApiErrors.forbidden("Admin access required");
     }
+
+    const blocked = await requireActiveSessionWriteAccess(request);
+    if (blocked) return blocked;
 
     const gymId = await resolveGymIdForUser(
       session.user.id,

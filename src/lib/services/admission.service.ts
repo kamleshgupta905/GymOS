@@ -8,6 +8,7 @@ import { logAction } from "@/lib/audit-logger";
 import { createPayment } from "./payment.service";
 import { BUSINESS_RULES } from "@/lib/business-rules";
 import { inferPlanFromAmount } from "./plan-inference";
+import { assertAccountPlanLimitInTx } from "@/lib/saas/subscriptions";
 import {
   validateMemberDisplayName,
   validateMemberPhoneDigits,
@@ -107,20 +108,47 @@ export async function createAdmission(
   const paymentDateOnly = toDateOnlyIST(paymentDate);
   validatePaymentCreateContext({ amount, paymentDate: paymentDateOnly });
 
-  // Create member with member ID
+  // Create member with member ID atomically under plan member-cap check
   const memberId = await getNextMemberId(phone, gymId);
-  
-  const member = await prisma.member.create({
-    data: {
-      id: memberId,
-      gymId,
-      name,
-      phone,
-      status: MemberStatus.ACTIVE,
-      joinDate: paymentDateOnly,
-      createdById: userId,
-    },
-  });
+
+  const member =
+    typeof prisma.$transaction === "function"
+      ? await prisma.$transaction(async (tx) => {
+          await assertAccountPlanLimitInTx({
+            tx,
+            gymId,
+            target: "members",
+          });
+          return tx.member.create({
+            data: {
+              id: memberId,
+              gymId,
+              name,
+              phone,
+              status: MemberStatus.ACTIVE,
+              joinDate: paymentDateOnly,
+              createdById: userId,
+            },
+          });
+        })
+      : await (async () => {
+          await assertAccountPlanLimitInTx({
+            tx: prisma,
+            gymId,
+            target: "members",
+          });
+          return prisma.member.create({
+            data: {
+              id: memberId,
+              gymId,
+              name,
+              phone,
+              status: MemberStatus.ACTIVE,
+              joinDate: paymentDateOnly,
+              createdById: userId,
+            },
+          });
+        })();
   
   // Create payment (which will create membership automatically)
   const paymentResult = await createPayment({

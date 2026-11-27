@@ -1,0 +1,634 @@
+"use client";
+
+import * as React from "react";
+import { AlertTriangle, CheckCircle2, FileUp, LifeBuoy, QrCode } from "lucide-react";
+import type {
+  AccountSubscriptionOverview,
+  CommercialPlanDTO,
+} from "@/lib/saas/subscriptions";
+import { Button } from "@/components/ui/button";
+
+export type SupportTicketItem = {
+  id: string;
+  subject: string;
+  message: string;
+  status: string;
+  priority: string;
+  adminNotes: string | null;
+  createdAt: string;
+  resolvedAt: string | null;
+};
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+
+type UpiOrderState =
+  | null
+  | {
+      configured: false;
+      code: string;
+      message: string;
+    }
+  | {
+      configured: true;
+      orderReference: string;
+      planName: string;
+      amountInr: number;
+      upiIntentUri: string;
+      qrSvg: string;
+      payeeName: string;
+      payeeVpa: string;
+      signedOrderToken: string;
+    };
+
+export function OwnerBillingConsole({
+  accountName,
+  initialOverview,
+  initialPlans,
+  initialTickets,
+  canManageBilling,
+}: {
+  accountName: string;
+  initialOverview: AccountSubscriptionOverview;
+  initialPlans: CommercialPlanDTO[];
+  initialTickets: SupportTicketItem[];
+  canManageBilling: boolean;
+}) {
+  const [overview, setOverview] = React.useState(initialOverview);
+  const [tickets, setTickets] = React.useState(initialTickets);
+  const [selectedPlanSlug, setSelectedPlanSlug] = React.useState(
+    initialOverview.pendingSubscription?.planSlug ??
+      initialPlans[1]?.slug ??
+      initialPlans[0]?.slug ??
+      "",
+  );
+  const [order, setOrder] = React.useState<UpiOrderState>(null);
+  const [utrNumber, setUtrNumber] = React.useState("");
+  const [notes, setNotes] = React.useState("");
+  const [proofStorageKey, setProofStorageKey] = React.useState<string | null>(null);
+  const [proofFileName, setProofFileName] = React.useState<string | null>(null);
+  const [busyAction, setBusyAction] = React.useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = React.useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+
+  // Support ticket state
+  const [ticketSubject, setTicketSubject] = React.useState("");
+  const [ticketMessage, setTicketMessage] = React.useState("");
+  const [ticketPriority, setTicketPriority] = React.useState<"LOW" | "MEDIUM" | "HIGH">("MEDIUM");
+
+  async function refreshOverview() {
+    const [subRes, supRes] = await Promise.all([
+      fetch("/api/saas/subscription", { cache: "no-store" }),
+      fetch("/api/saas/support", { cache: "no-store" }),
+    ]);
+    if (subRes.ok) {
+      const data = await subRes.json();
+      if (data.entitlement) {
+        setOverview({
+          entitlement: data.entitlement,
+          usage: data.usage,
+          currentSubscription: data.currentSubscription,
+          pendingSubscription: data.pendingSubscription,
+          history: data.history ?? [],
+          payments: data.payments ?? [],
+        });
+      }
+    }
+    if (supRes.ok) {
+      const data = await supRes.json();
+      if (Array.isArray(data.tickets)) {
+        setTickets(data.tickets);
+      }
+    }
+  }
+
+  async function handleSelectAndOrder(planSlug: string) {
+    setSelectedPlanSlug(planSlug);
+    setBusyAction("select-order");
+    setStatusMessage(null);
+    try {
+      const selectRes = await fetch("/api/saas/subscription", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planId: planSlug }),
+      });
+      const selectData = await selectRes.json().catch(() => ({}));
+      if (!selectRes.ok) {
+        setStatusMessage({
+          type: "error",
+          text: selectData.error || "Could not select subscription plan",
+        });
+        return;
+      }
+
+      const orderRes = await fetch("/api/saas/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          planId: planSlug,
+        }),
+      });
+      const orderData = await orderRes.json().catch(() => ({}));
+      if (!orderRes.ok) {
+        setStatusMessage({
+          type: "error",
+          text: orderData.error || "Could not create UPI order",
+        });
+        return;
+      }
+
+      if (!orderData.configured) {
+        setOrder({
+          configured: false,
+          code: orderData.code ?? "UPI_NOT_CONFIGURED",
+          message:
+            orderData.reason ??
+            orderData.message ??
+            "UPI payment collection is not configured for this environment yet.",
+        });
+      } else {
+        const parsedAmount = Number(orderData.plan?.priceInr ?? orderData.amountInr);
+        setOrder({
+          configured: true,
+          orderReference: String(orderData.orderRef ?? orderData.orderReference ?? ""),
+          planName: String(orderData.plan?.name ?? orderData.planName ?? planSlug),
+          amountInr: Number.isFinite(parsedAmount) ? parsedAmount : 0,
+          upiIntentUri: String(orderData.upiIntentUri ?? ""),
+          qrSvg: String(orderData.qrSvg ?? ""),
+          payeeName: String(orderData.payeeName ?? "GymOS"),
+          payeeVpa: String(orderData.upiVpa ?? orderData.payeeVpa ?? ""),
+          signedOrderToken: String(orderData.signedOrderToken ?? ""),
+        });
+      }
+      await refreshOverview();
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleUploadProof(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      setStatusMessage({
+        type: "error",
+        text: "Payment screenshot must be 4 MB or smaller.",
+      });
+      return;
+    }
+
+    setBusyAction("upload-proof");
+    setStatusMessage(null);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const res = await fetch("/api/saas/payments/proof", {
+        method: "POST",
+        body: form,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setStatusMessage({
+          type: "error",
+          text: data.error || "Failed to upload payment proof",
+        });
+        return;
+      }
+      setProofStorageKey(data.screenshotStorageKey ?? null);
+      setProofFileName(file.name);
+      setStatusMessage({
+        type: "success",
+        text: "Proof uploaded to private workspace storage.",
+      });
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleSubmitPayment(e: React.FormEvent) {
+    e.preventDefault();
+    if (!selectedPlanSlug || !utrNumber.trim()) {
+      setStatusMessage({
+        type: "error",
+        text: "Select a plan and enter your 10-32 character UPI UTR reference.",
+      });
+      return;
+    }
+    setBusyAction("submit-payment");
+    setStatusMessage(null);
+    try {
+      const res = await fetch("/api/saas/payments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          planId: selectedPlanSlug,
+          utrNumber: utrNumber.trim(),
+          screenshotStorageKey: proofStorageKey ?? undefined,
+          notes: notes.trim() || undefined,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setStatusMessage({
+          type: "error",
+          text: data.error || "Could not submit UPI payment",
+        });
+        return;
+      }
+      setUtrNumber("");
+      setNotes("");
+      setProofStorageKey(null);
+      setProofFileName(null);
+      setStatusMessage({
+        type: "success",
+        text: "Payment reference submitted! Activation occurs once Platform Super Admin verifies your UTR.",
+      });
+      await refreshOverview();
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  async function handleCreateTicket(e: React.FormEvent) {
+    e.preventDefault();
+    if (!ticketSubject.trim() || !ticketMessage.trim()) return;
+    setBusyAction("create-ticket");
+    setStatusMessage(null);
+    try {
+      const res = await fetch("/api/saas/support", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subject: ticketSubject.trim(),
+          message: ticketMessage.trim(),
+          priority: ticketPriority,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setStatusMessage({
+          type: "error",
+          text: data.error || "Could not submit support ticket",
+        });
+        return;
+      }
+      setTicketSubject("");
+      setTicketMessage("");
+      setStatusMessage({
+        type: "success",
+        text: "Support ticket submitted cleanly.",
+      });
+      await refreshOverview();
+    } finally {
+      setBusyAction(null);
+    }
+  }
+
+  const { entitlement, usage } = overview;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">SaaS Plan & Billing</h1>
+          <p className="text-sm text-muted-foreground">
+            Workspace: <strong>{accountName}</strong> • Status:{" "}
+            <Badge variant={entitlement.canMutateWorkspace ? "default" : "destructive"}>
+              {entitlement.state}
+            </Badge>
+          </p>
+        </div>
+        <div className="text-xs text-muted-foreground space-y-0.5 sm:text-right">
+          <p>
+            Branches: {usage.locationsCount}
+            {usage.maxLocations !== null ? ` / ${usage.maxLocations}` : " / Unlimited"}
+          </p>
+          <p>
+            Members: {usage.membersCount}
+            {usage.maxMembers !== null ? ` / ${usage.maxMembers}` : " / Unlimited"}
+          </p>
+        </div>
+      </div>
+
+      {statusMessage && (
+        <div
+          role={statusMessage.type === "error" ? "alert" : "status"}
+          className={`rounded-xl border p-3.5 text-sm flex items-center gap-2.5 ${
+            statusMessage.type === "error"
+              ? "border-destructive/50 bg-destructive/10 text-destructive"
+              : "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+          }`}
+        >
+          {statusMessage.type === "error" ? (
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+          ) : (
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+          )}
+          <span>{statusMessage.text}</span>
+        </div>
+      )}
+
+      {!canManageBilling && (
+        <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+          Only the workspace Owner can select plans or submit SaaS UPI billing updates. You can still view plan status and submit support tickets below.
+        </div>
+      )}
+
+      <div className="grid gap-4 md:grid-cols-3">
+        {initialPlans.map((plan) => {
+          const isCurrent =
+            overview.currentSubscription?.planSlug === plan.slug &&
+            overview.currentSubscription.status === "ACTIVE";
+          const isSelected = selectedPlanSlug === plan.slug;
+          return (
+            <Card
+              key={plan.slug}
+              className={isSelected ? "border-primary ring-1 ring-primary" : ""}
+            >
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle>{plan.name}</CardTitle>
+                  {isCurrent && <Badge>Current Plan</Badge>}
+                </div>
+                <CardDescription>{plan.description}</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <p className="text-2xl font-bold">
+                  ₹{plan.priceInr.toLocaleString("en-IN")}
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {" "}
+                    / {plan.billingCycleDays} days
+                  </span>
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {plan.maxMembers === null ? "Unlimited members" : `Up to ${plan.maxMembers} members`}{" "}
+                  •{" "}
+                  {plan.maxLocations === null
+                    ? "Unlimited branches"
+                    : `Up to ${plan.maxLocations} branch${plan.maxLocations === 1 ? "" : "es"}`}
+                </p>
+                <Button
+                  type="button"
+                  disabled={!canManageBilling || busyAction !== null}
+                  variant={isSelected ? "default" : "outline"}
+                  className="w-full"
+                  onClick={() => handleSelectAndOrder(plan.slug)}
+                >
+                  {busyAction === "select-order" && isSelected
+                    ? "Preparing UPI Order..."
+                    : "Select & Pay via UPI"}
+                </Button>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+
+      {order && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <QrCode className="h-4 w-4" />
+              UPI Payment Instructions
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {!order.configured ? (
+              <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-4 text-sm space-y-1">
+                <p className="font-semibold">{order.message}</p>
+                <p className="text-xs text-muted-foreground">
+                  Code: {order.code}. Once Platform Super Admin configures SAAS_UPI_VPA and SAAS_UPI_PAYEE_NAME, QR codes and UPI deep links become active automatically.
+                </p>
+              </div>
+            ) : (
+              <div className="grid gap-6 md:grid-cols-2 items-center">
+                <div className="space-y-2 text-sm">
+                  <p>
+                    Plan: <strong>{order.planName}</strong> —{" "}
+                    <strong>₹{order.amountInr.toLocaleString("en-IN")}</strong>
+                  </p>
+                  <p>
+                    Order Reference: <code className="text-xs">{order.orderReference}</code>
+                  </p>
+                  <p>
+                    Payee: <strong>{order.payeeName}</strong> ({order.payeeVpa})
+                  </p>
+                  <Button asChild size="sm">
+                    <a href={order.upiIntentUri}>Open UPI App</a>
+                  </Button>
+                </div>
+                <div
+                  className="max-w-[200px] rounded-lg border bg-white p-3"
+                  dangerouslySetInnerHTML={{ __html: order.qrSvg }}
+                />
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {canManageBilling && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Submit UPI UTR & Private Payment Proof</CardTitle>
+            <CardDescription>
+              Submit your 10–32 character UPI Transaction / UTR ID after completing payment. Screenshots are stored privately (max 4 MB).
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form onSubmit={handleSubmitPayment} className="space-y-4 max-w-xl">
+              <div className="space-y-1.5">
+                <Label htmlFor="utrNumber">UPI UTR / Reference Number</Label>
+                <Input
+                  id="utrNumber"
+                  value={utrNumber}
+                  onChange={(e) => setUtrNumber(e.target.value)}
+                  placeholder="e.g. UTR202611260001"
+                  required
+                  minLength={10}
+                  maxLength={32}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="proofUpload">Payment Screenshot (Optional, PNG/JPG/WebP &le; 4 MB)</Label>
+                <div className="flex items-center gap-3">
+                  <Input
+                    id="proofUpload"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={handleUploadProof}
+                    disabled={busyAction !== null}
+                  />
+                  {proofFileName && (
+                    <span className="text-xs text-emerald-600 flex items-center gap-1 shrink-0">
+                      <FileUp className="h-3.5 w-3.5" />
+                      {proofFileName}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="paymentNotes">Notes (Optional)</Label>
+                <Input
+                  id="paymentNotes"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Optional payment note"
+                  maxLength={500}
+                />
+              </div>
+
+              <Button type="submit" disabled={busyAction !== null}>
+                {busyAction === "submit-payment"
+                  ? "Submitting UTR..."
+                  : "Submit for Super Admin Verification"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Recent SaaS Payments & Verification Status</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {overview.payments.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No subscription payments submitted yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b text-left text-xs text-muted-foreground">
+                    <th className="py-2 pr-3">Date</th>
+                    <th className="py-2 pr-3">Plan</th>
+                    <th className="py-2 pr-3">Amount</th>
+                    <th className="py-2 pr-3">UTR</th>
+                    <th className="py-2 pr-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {overview.payments.map((pay) => (
+                    <tr key={pay.id}>
+                      <td className="py-2 pr-3 whitespace-nowrap">
+                        {new Date(pay.submittedAt).toLocaleDateString("en-IN")}
+                      </td>
+                      <td className="py-2 pr-3">{pay.planName}</td>
+                      <td className="py-2 pr-3">₹{pay.amountInr.toLocaleString("en-IN")}</td>
+                      <td className="py-2 pr-3 font-mono text-xs">{pay.utrNumber}</td>
+                      <td className="py-2 pr-3 space-y-1">
+                        <Badge
+                          variant={
+                            pay.status === "VERIFIED"
+                              ? "default"
+                              : pay.status === "REJECTED"
+                                ? "destructive"
+                                : "secondary"
+                          }
+                        >
+                          {pay.status}
+                        </Badge>
+                        {pay.rejectionReason && (
+                          <p className="text-xs text-destructive">{pay.rejectionReason}</p>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card id="support">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <LifeBuoy className="h-4 w-4" />
+            Workspace Support Center
+          </CardTitle>
+          <CardDescription>
+            Submit billing, onboarding, or account questions directly to Platform Support. Remains available even if your trial has expired.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          <form onSubmit={handleCreateTicket} className="space-y-3 max-w-xl">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="sm:col-span-2 space-y-1">
+                <Label htmlFor="ticketSubject">Subject</Label>
+                <Input
+                  id="ticketSubject"
+                  value={ticketSubject}
+                  onChange={(e) => setTicketSubject(e.target.value)}
+                  placeholder="e.g. Payment UTR verification / Trial extension"
+                  required
+                  minLength={3}
+                  maxLength={160}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="ticketPriority">Priority</Label>
+                <select
+                  id="ticketPriority"
+                  value={ticketPriority}
+                  onChange={(e) =>
+                    setTicketPriority(e.target.value as "LOW" | "MEDIUM" | "HIGH")
+                  }
+                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                >
+                  <option value="LOW">Low</option>
+                  <option value="MEDIUM">Medium</option>
+                  <option value="HIGH">High</option>
+                </select>
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="ticketMessage">Message</Label>
+              <textarea
+                id="ticketMessage"
+                value={ticketMessage}
+                onChange={(e) => setTicketMessage(e.target.value)}
+                rows={3}
+                required
+                minLength={5}
+                maxLength={4000}
+                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                placeholder="Describe your request..."
+              />
+            </div>
+            <Button type="submit" disabled={busyAction !== null}>
+              {busyAction === "create-ticket" ? "Sending..." : "Submit Support Ticket"}
+            </Button>
+          </form>
+
+          {tickets.length > 0 && (
+            <div className="space-y-2 border-t pt-4">
+              <p className="text-xs font-semibold uppercase text-muted-foreground">
+                Recent Tickets
+              </p>
+              {tickets.map((t) => (
+                <div key={t.id} className="rounded-lg border p-3 text-sm space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium">{t.subject}</span>
+                    <Badge variant="outline">{t.status}</Badge>
+                  </div>
+                  <p className="text-xs text-muted-foreground">{t.message}</p>
+                  {t.adminNotes && (
+                    <p className="text-xs text-emerald-700 dark:text-emerald-300">
+                      Reply: {t.adminNotes}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "next-env.d.ts",
+    "src/types/**/*.d.ts",
+    "scripts/validate-phase2-postgres.ts",
+    "scripts/validate-phase3-security-pg.ts",
+    "scripts/validate-phase4-d1-pg.ts",
+    "scripts/validate-phase4-d3-pg.ts",
+    "scripts/validate-phase4-d4-d9-pg.ts"
+  ],
+  "exclude": ["node_modules", "services/**/*", "skills/**/*", ".cursor/**/*"]
+}

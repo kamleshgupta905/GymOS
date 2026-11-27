@@ -2,8 +2,8 @@
 
 Auto-generated route inventory (`npm run audit:api-routes`). Regenerate after API changes.
 
-**Generated:** 2026-11-26  
-**Routes:** 176 · **Migrated:** 149 · **Partial:** 27 · **Direct Prisma:** 0
+**Generated:** 2026-11-27  
+**Routes:** 191 · **Migrated:** 162 · **Partial:** 27 · **Direct Prisma:** 2
 
 Regenerate: `npm run audit:api-routes`
 
@@ -140,6 +140,15 @@ Regenerate: `npm run audit:api-routes`
 | `/api/payments/sync-memberships` | payments | no | yes | migrated |
 | `/api/plans` | memberships | yes | yes | partial |
 | `/api/plans/[id]` | memberships | no | yes | migrated |
+| `/api/platform/audit-logs` | platform | no | yes | migrated |
+| `/api/platform/gyms` | platform | no | yes | migrated |
+| `/api/platform/overview` | platform | no | yes | migrated |
+| `/api/platform/owners` | platform | no | yes | migrated |
+| `/api/platform/payments` | platform | no | yes | migrated |
+| `/api/platform/payments/[id]/verify` | platform | no | yes | migrated |
+| `/api/platform/plans` | platform | no | yes | migrated |
+| `/api/platform/subscriptions` | platform | no | yes | migrated |
+| `/api/platform/support` | platform | no | yes | migrated |
 | `/api/predictions/refresh` | platform | no | yes | migrated |
 | `/api/public/book-trial` | platform | yes | yes | partial |
 | `/api/public/member-pay` | platform | no | yes | migrated |
@@ -151,6 +160,12 @@ Regenerate: `npm run audit:api-routes`
 | `/api/renewals/send-bulk-reminders` | memberships | no | yes | migrated |
 | `/api/renewals/send-reminder` | memberships | no | yes | migrated |
 | `/api/restore/[entity]/[id]` | platform | no | yes | migrated |
+| `/api/saas/orders` | platform | no | no | direct-prisma |
+| `/api/saas/payments` | platform | no | yes | migrated |
+| `/api/saas/payments/proof` | platform | no | yes | migrated |
+| `/api/saas/plans` | platform | no | no | direct-prisma |
+| `/api/saas/subscription` | platform | no | yes | migrated |
+| `/api/saas/support` | platform | no | yes | migrated |
 | `/api/salaries` | finance | no | yes | migrated |
 | `/api/salaries/[id]` | finance | yes | yes | partial |
 | `/api/services` | platform | no | yes | migrated |

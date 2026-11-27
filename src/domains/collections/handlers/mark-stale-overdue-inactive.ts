@@ -4,6 +4,7 @@
 import { prisma } from "@/lib/prisma";
 import { createLogger } from "@/lib/logger";
 import { addDaysIST, todayIST } from "@/lib/date-only";
+import { getOperationalGymsForCron } from "@/lib/saas/cron-scope";
 
 const logger = createLogger("collections-overdue-inactive");
 
@@ -83,9 +84,9 @@ export async function markStaleOverdueInactiveForGym(gymId: string) {
   };
 }
 
-/** Platform cron: run stale overdue cleanup for every gym. */
+/** Platform cron: run stale overdue cleanup for active/trial gyms only. */
 export async function markStaleOverdueInactive() {
-  const gyms = await prisma.gym.findMany({ select: { id: true } });
+  const gyms = await getOperationalGymsForCron(prisma);
   let markedInactive = 0;
   const members: Array<{ id: string; name: string; month: string }> = [];
 

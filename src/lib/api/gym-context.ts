@@ -5,6 +5,8 @@ import {
   readRequestedGymIdFromRequest,
   resolveGymIdForUser,
 } from "@/lib/gym-scope";
+import { enforceGymWriteEntitlement } from "@/lib/saas/entitlements";
+import type { SaasOperationCategory } from "@/lib/saas/policy";
 
 export async function getApiGymId(
   session: Session,
@@ -17,10 +19,11 @@ export async function getApiGymId(
   );
 }
 
-/** Resolves gym for the session or returns a 403 JSON response */
+/** Resolves gym for the session or returns a 403/402 JSON response (enforces D4 on mutations). */
 export async function requireApiGymId(
   session: Session,
   request: NextRequest,
+  options?: { operationCategory?: SaasOperationCategory; skipEntitlementCheck?: boolean },
 ): Promise<string | NextResponse> {
   const gymId = await getApiGymId(session, request);
   if (!gymId) {
@@ -28,6 +31,15 @@ export async function requireApiGymId(
       { success: false, error: "No gym access", code: "GYM_FORBIDDEN" },
       { status: 403 },
     );
+  }
+  if (!options?.skipEntitlementCheck) {
+    const blocked = await enforceGymWriteEntitlement({
+      gymId,
+      method: request.method,
+      category: options?.operationCategory,
+      isSuperAdmin: session.user.isSuperAdmin === true,
+    });
+    if (blocked) return blocked;
   }
   return gymId;
 }

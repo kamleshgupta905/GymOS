@@ -9,17 +9,43 @@ import { prisma } from "@/lib/prisma";
 
 export type JobStatus = "RUNNING" | "COMPLETED" | "FAILED";
 
-export async function startJob(jobName: string): Promise<{ ok: boolean; executionId?: string; error?: string }> {
+/** Any RUNNING lock older than 15 minutes is assumed orphaned after a serverless timeout/crash. */
+export const DEFAULT_STALE_JOB_LOCK_MS = 15 * 60 * 1000;
+
+export async function startJob(
+  jobName: string,
+  opts?: { staleAfterMs?: number },
+): Promise<{ ok: boolean; executionId?: string; error?: string; recoveredStaleCount?: number }> {
+  const staleAfterMs = opts?.staleAfterMs ?? DEFAULT_STALE_JOB_LOCK_MS;
+  const staleCutoff = new Date(Date.now() - staleAfterMs);
+  let recoveredStaleCount = 0;
+
+  if (typeof prisma.jobExecution.updateMany === "function") {
+    const recovered = await prisma.jobExecution.updateMany({
+      where: {
+        jobName,
+        status: JobExecutionStatus.RUNNING,
+        startedAt: { lt: staleCutoff },
+      },
+      data: {
+        status: JobExecutionStatus.FAILED,
+        completedAt: new Date(),
+        error: "Marked FAILED automatically after exceeding stale RUNNING lock window",
+      },
+    });
+    recoveredStaleCount = recovered.count;
+  }
+
   const running = await prisma.jobExecution.findFirst({
     where: { jobName, status: JobExecutionStatus.RUNNING },
   });
   if (running) {
-    return { ok: false, error: "Job already running" };
+    return { ok: false, error: "Job already running", recoveredStaleCount };
   }
   const exec = await prisma.jobExecution.create({
     data: { jobName, status: JobExecutionStatus.RUNNING },
   });
-  return { ok: true, executionId: exec.id };
+  return { ok: true, executionId: exec.id, recoveredStaleCount };
 }
 
 export async function completeJob(

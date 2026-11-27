@@ -6,7 +6,7 @@ import { ApiErrors, successResponse } from "@/lib/api-response";
 import { requirePermission, PermissionError } from "@/lib/permissions";
 import { isMarketplaceAppEnabled } from "@/lib/marketplace/install";
 import { createRazorpayPaymentLink } from "@/lib/payments/razorpay";
-import { getApiGymId } from "@/lib/api/gym-context";
+import { requireApiGymId } from "@/lib/api/gym-context";
 
 const bodySchema = z.object({
   memberId: z.string().optional(),
@@ -25,8 +25,10 @@ export async function createRazorpayLinkHandler(request: NextRequest) {
     throw error;
   }
 
-  const gymId = await getApiGymId(session, request);
-  if (!gymId) return ApiErrors.badRequest("No gym selected");
+  const gymId = await requireApiGymId(session, request, {
+    operationCategory: "GYM_OPERATIONAL_WRITE",
+  });
+  if (gymId instanceof Response) return gymId;
 
   const enabled = await isMarketplaceAppEnabled(gymId, "razorpay-payments");
   if (!enabled) {

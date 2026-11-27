@@ -4,6 +4,7 @@ import { ApiErrors } from "@/lib/api-handler";
 import { withRateLimit } from "@/lib/middleware/rate-limit";
 import { parseJsonBody } from "@/lib/security/parse-json-body";
 import { prisma } from "@/lib/prisma";
+import { enforceGymWriteEntitlement } from "@/lib/saas/entitlements";
 import { createLead } from "@/domains/leads/service";
 
 /** Public enquiry capture (website / landing embed). Rate-limited; gymId required. */
@@ -29,6 +30,13 @@ export async function POST(request: NextRequest) {
       select: { id: true },
     });
     if (!gym) return ApiErrors.notFound("Gym");
+
+    const blocked = await enforceGymWriteEntitlement({
+      gymId: gym.id,
+      method: "POST",
+      category: "GYM_OPERATIONAL_WRITE",
+    });
+    if (blocked) return blocked;
 
     const lead = await createLead(parsed.data.gymId, {
       name: parsed.data.name,

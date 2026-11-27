@@ -21,6 +21,9 @@ export const ApiAuthClass = {
 export type ApiAuthClassValue = (typeof ApiAuthClass)[keyof typeof ApiAuthClass];
 
 const PUBLIC_PAGE_PREFIXES = [
+  "/features",
+  "/pricing",
+  "/contact",
   "/login",
   "/signup",
   "/onboarding",

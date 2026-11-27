@@ -9,6 +9,7 @@ import {
   resolveGymIdForUser,
 } from "@/lib/gym-scope";
 import { createExpense } from "../adapters/prisma-expense-queries";
+import { enforceGymWriteEntitlement } from "@/lib/saas/entitlements";
 
 const createExpenseBodySchema = z
   .object({
@@ -47,6 +48,13 @@ export async function createExpenseHandler(request: NextRequest) {
   if (!gymId) {
     return ApiErrors.badRequest("No gym selected or account has no locations.");
   }
+
+  const blocked = await enforceGymWriteEntitlement({
+    gymId,
+    method: "POST",
+    isSuperAdmin: session.user.isSuperAdmin === true,
+  });
+  if (blocked) return blocked;
 
   const parsedBody = await parseJsonBody(request, createExpenseBodySchema);
   if (!parsedBody.ok) return parsedBody.response;

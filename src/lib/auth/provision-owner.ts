@@ -9,6 +9,8 @@ import {
   validateExplicitGymSlug,
 } from "@/lib/tenancy/slug-validation";
 import { TRIAL_PRO_48H_SLUG } from "../../../prisma/seed-gymos";
+import { emitSaasLifecycleNotification } from "@/lib/saas/notifications";
+import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal/content";
 
 export function normalizeAuthEmail(email: string): string {
   return email.trim().toLowerCase();
@@ -31,7 +33,8 @@ export type OwnerProvisioningErrorCode =
   | "EMAIL_TAKEN"
   | "OAUTH_ALREADY_LINKED"
   | "TRIAL_PLAN_MISSING"
-  | "SERVER_CLOCK_UNAVAILABLE";
+  | "SERVER_CLOCK_UNAVAILABLE"
+  | "TERMS_NOT_ACCEPTED";
 
 export class OwnerProvisioningError extends Error {
   readonly code: OwnerProvisioningErrorCode;
@@ -49,6 +52,7 @@ export type ProvisionOwnerInput = {
   password?: string;
   gymName: string;
   slug?: string | null;
+  acceptedTerms?: boolean;
   oauthProvider?: {
     provider: string;
     providerUserId: string;
@@ -99,6 +103,12 @@ function detectUniqueViolationTarget(
 export async function provisionOwnerAccountWithWorkspace(
   input: ProvisionOwnerInput,
 ): Promise<ProvisionOwnerResult> {
+  if (input.acceptedTerms === false) {
+    throw new OwnerProvisioningError(
+      "TERMS_NOT_ACCEPTED",
+      "Terms of Service and Privacy Policy acceptance is required",
+    );
+  }
   const email = normalizeAuthEmail(input.email);
   const normalizedName = input.name.replace(/\s+/g, " ").trim();
   const gymName = normalizeGymName(input.gymName);
@@ -130,7 +140,7 @@ export async function provisionOwnerAccountWithWorkspace(
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     try {
-      return await prisma.$transaction(async (tx) => {
+      const provisioned = await prisma.$transaction(async (tx) => {
         const trialPlan = await tx.saasPlan.findUnique({
           where: { slug: TRIAL_PRO_48H_SLUG },
           select: { id: true, slug: true },
@@ -234,6 +244,13 @@ export async function provisionOwnerAccountWithWorkspace(
             mustChangePassword: false,
             isActive: true,
             accountId: account.id,
+            ...(input.acceptedTerms
+              ? {
+                  termsAcceptedAt: trialStartedAt,
+                  termsVersion: TERMS_VERSION,
+                  privacyVersion: PRIVACY_VERSION,
+                }
+              : {}),
             AccountMembership: {
               create: {
                 accountId: account.id,
@@ -255,8 +272,54 @@ export async function provisionOwnerAccountWithWorkspace(
           });
         }
 
+        if (input.acceptedTerms && typeof tx.auditLog?.create === "function") {
+          await tx.auditLog.create({
+            data: {
+              userId: user.id,
+              gymId: gym.id,
+              action: "legal_terms_accepted",
+              entityType: "User",
+              entityId: user.id,
+              details: {
+                accountId: account.id,
+                termsVersion: TERMS_VERSION,
+                privacyVersion: PRIVACY_VERSION,
+                acceptedAt: trialStartedAt.toISOString(),
+                channel: input.oauthProvider ? "oauth_onboarding" : "email_signup",
+              },
+            },
+          });
+        }
+
         return { user, account, gym, subscription };
       });
+
+      if (typeof prisma.staffNotification?.create === "function") {
+        await Promise.allSettled([
+          emitSaasLifecycleNotification({
+            prismaClient: prisma,
+            accountId: provisioned.account.id,
+            gymId: provisioned.gym.id,
+            type: "WELCOME",
+            dedupeKey: `welcome:${provisioned.account.id}`,
+            title: "Welcome to GymOS",
+            body: `Your isolated workspace (${provisioned.gym.name}) is ready. Complete your setup checklist to get started.`,
+            actionUrl: "/dashboard",
+          }),
+          emitSaasLifecycleNotification({
+            prismaClient: prisma,
+            accountId: provisioned.account.id,
+            gymId: provisioned.gym.id,
+            type: "TRIAL_STARTED",
+            dedupeKey: `trial_started:${provisioned.account.id}`,
+            title: "48-Hour Pro Trial Started",
+            body: `Your 48-hour evaluation expires on ${provisioned.account.trialExpiresAt?.toISOString() ?? "in 48 hours"}. Up to 5 gym locations and unlimited members are unlocked.`,
+            actionUrl: "/dashboard/billing",
+          }),
+        ]);
+      }
+
+      return provisioned;
     } catch (error) {
       if (error instanceof OwnerProvisioningError) {
         throw error;
