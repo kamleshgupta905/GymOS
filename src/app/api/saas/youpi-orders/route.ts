@@ -15,7 +15,10 @@ import {
   listLiveYoupiOrdersForAccount,
   SaasPaymentOrderError,
 } from "@/lib/saas/payment-orders";
-import { SaasPaymentProviderConfigError } from "@/lib/saas/payment-provider";
+import {
+  SaasPaymentProviderConfigError,
+  SaasPaymentProviderError,
+} from "@/lib/saas/payment-provider";
 import { getYoupiPgPublicLiveStatus } from "@/lib/saas/youpi-pg/config";
 
 const createLiveOrderSchema = z
@@ -85,7 +88,8 @@ export async function POST(request: NextRequest) {
     if (
       error instanceof SaasPaymentOrderError ||
       error instanceof SaasSubscriptionError ||
-      error instanceof SaasPaymentProviderConfigError
+      error instanceof SaasPaymentProviderConfigError ||
+      error instanceof SaasPaymentProviderError
     ) {
       return NextResponse.json(
         { success: false, error: error.message, code: error.code },

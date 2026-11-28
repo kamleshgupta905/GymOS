@@ -12,6 +12,7 @@ import {
 } from "@/lib/saas/youpi-pg/provider";
 import {
   createLiveYoupiSaasOrder,
+  listLiveYoupiOrdersForAccount,
   processYoupiPgLiveWebhook,
 } from "@/lib/saas/payment-orders";
 
@@ -355,5 +356,128 @@ describe("YouPI-PG Live instant checkout & webhook auto-activation", () => {
     const singleCb = jest.fn();
     invokePinnedDnsLookup(pinned, { family: 4 }, singleCb);
     expect(singleCb).toHaveBeenCalledWith(null, "13.54.6.1", 4);
+  });
+
+  it("verifies live webhook when amountPaise is a string and syncs PENDING order on status lookup", async () => {
+    const provider = new YoupiPgLiveProvider({
+      envOverride: VALID_LIVE_ENV,
+      dnsLookupImpl: async () => [{ address: "93.184.216.34", family: 4 }],
+      transport: async () => ({ status: 200, rawText: "{}" }),
+    });
+
+    const nowMs = Date.now();
+    const body = JSON.stringify({
+      event: "OBSERVED_SUCCESS",
+      settlementState: "NOT_RECONCILED",
+      deliveryId: "del_str_paise_1",
+      timestamp: nowMs,
+      merchantId: VALID_LIVE_ENV.YOUPI_PG_LIVE_MERCHANT_ID,
+      paymentId: "yp_str_1",
+      orderId: "ord_str_1",
+      amount: "1.00",
+      amountPaise: "100",
+      currency: "INR",
+      method: "UPI",
+      utr: null,
+    });
+
+    const parsedWebhook = await provider.verifyAndParseWebhook({
+      rawBody: body,
+      headers: signV2(
+        VALID_LIVE_ENV.YOUPI_PG_LIVE_WEBHOOK_SECRET,
+        body,
+        nowMs,
+        "del_str_paise_1",
+        "OBSERVED_SUCCESS",
+      ),
+      nowMs,
+    });
+    expect(parsedWebhook.amountPaise).toBe(100);
+    expect(parsedWebhook.normalizedEvent).toBe("OBSERVED_SUCCESS");
+
+    const orderState = {
+      id: "ord_1rs_sync",
+      accountId: "acc_sync",
+      planId: "plan_48h",
+      createdByUserId: "owner_1",
+      provider: "YOUPI_PG" as const,
+      isSandbox: false,
+      status: "PENDING",
+      settlementState: "NOT_RECONCILED",
+      expectedAmountInr: 1,
+      expectedAmountPaise: 100,
+      currency: "INR",
+      idempotencyKey: "idem_sync_1",
+      receivingAccountRef: "9315515700@kotakbank",
+      providerSessionId: "sess_1rs_live",
+      providerMethod: "UPI",
+      checkoutUrl: "https://pay.example.com/checkout/sess_1rs_live",
+      utrReference: null as string | null,
+      decisionReason: null as string | null,
+      activatedSubscriptionId: null as string | null,
+      expiresAt: new Date(Date.now() + 600_000),
+      verifiedAt: null as Date | null,
+      lastEventAt: null as Date | null,
+      createdAt: new Date(),
+      SaasPlan: {
+        id: "plan_48h",
+        slug: "trial-pass-48h",
+        name: "48-Hour Trial Pass",
+        billingCycleDays: 2,
+        maxLocations: 5,
+        maxMembers: null,
+      },
+      Events: [] as Array<Record<string, unknown>>,
+    };
+    const mockDb = {
+      $queryRaw: jest.fn(async () => [{ dbNow: new Date() }]),
+      saasPaymentOrder: {
+        findMany: jest.fn(async () => [{ ...orderState }]),
+        findUnique: jest.fn(async () => ({ ...orderState })),
+        updateMany: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
+          Object.assign(orderState, data);
+          return { count: 1 };
+        }),
+      },
+      saasPaymentOrderEvent: {
+        create: jest.fn(async ({ data }: { data: Record<string, unknown> }) => {
+          const ev = { id: "ev_sync_1", createdAt: new Date(), ...data };
+          orderState.Events.unshift(ev);
+          return ev;
+        }),
+      },
+      saasSubscription: {
+        findFirst: jest.fn(async () => null),
+        updateMany: jest.fn(async () => ({ count: 0 })),
+        create: jest.fn(async () => ({ id: "sub_48h_activated" })),
+      },
+      account: { update: jest.fn(async () => ({ id: "acc_sync", status: "ACTIVE" })) },
+      auditLog: { create: jest.fn(async () => ({})) },
+      staffNotification: { create: jest.fn(async () => ({})) },
+      gym: { count: jest.fn(async () => 1) },
+      $transaction: jest.fn(async (fn: (tx: unknown) => Promise<unknown>) => fn(mockDb)),
+    } as unknown as PrismaClient;
+
+    jest.spyOn(provider, "fetchLiveOrderStatus").mockResolvedValue({
+      paymentId: "sess_1rs_live",
+      orderId: "ord_1rs_sync",
+      amountPaise: 100,
+      currency: "INR",
+      normalizedEvent: "OBSERVED_SUCCESS",
+      rawStatus: "OBSERVED_SUCCESS",
+      settlementClaim: "NOT_RECONCILED",
+      method: "UPI",
+      utrReference: null,
+      completedAt: new Date(),
+    });
+
+    const orders = await listLiveYoupiOrdersForAccount({
+      accountId: "acc_sync",
+      prismaClient: mockDb,
+      provider,
+    });
+
+    expect(orders[0].status).toBe("VERIFIED");
+    expect(orderState.activatedSubscriptionId).toBe("sub_48h_activated");
   });
 });

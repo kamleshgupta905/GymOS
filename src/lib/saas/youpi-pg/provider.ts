@@ -51,6 +51,19 @@ const createSessionResponseSchema = z
   })
   .passthrough();
 
+const COERCE_POSITIVE_PAISE = z
+  .union([
+    z.number().int().positive(),
+    z
+      .string()
+      .trim()
+      .regex(/^\d+$/)
+      .transform((v) => Number(v)),
+  ])
+  .refine((v) => Number.isSafeInteger(v) && v > 0, {
+    message: "amountPaise must be a positive safe integer",
+  });
+
 const youpiWebhookPayloadSchema = z
   .object({
     event: z.string().trim().min(1).max(64),
@@ -62,7 +75,7 @@ const youpiWebhookPayloadSchema = z
     orderId: z.string().trim().min(1).max(160),
     attemptId: z.string().trim().min(1).max(160).optional(),
     amount: z.string().trim().regex(RUPEES_STRING_RE).optional(),
-    amountPaise: z.number().int().positive(),
+    amountPaise: COERCE_POSITIVE_PAISE,
     currency: z.string().trim().refine((v) => v.toUpperCase() === "INR", {
       message: "Currency must explicitly be INR",
     }),
@@ -73,6 +86,23 @@ const youpiWebhookPayloadSchema = z
     utr: z.string().trim().max(64).optional().nullable(),
     verificationTag: z.string().trim().max(64).optional(),
     verificationLevel: z.number().int().min(0).max(10).optional(),
+    completedAt: z.string().trim().max(64).optional().nullable(),
+  })
+  .passthrough();
+
+const paymentStatusResponseSchema = z
+  .object({
+    paymentId: z.string().trim().min(1).max(160),
+    orderId: z.string().trim().min(1).max(160),
+    amount: z.string().trim().regex(RUPEES_STRING_RE).optional(),
+    amountPaise: COERCE_POSITIVE_PAISE,
+    currency: z.string().trim().refine((v) => v.toUpperCase() === "INR", {
+      message: "Currency must explicitly be INR",
+    }),
+    status: z.string().trim().min(1).max(64),
+    settlementState: z.string().trim().min(1).max(64).optional(),
+    method: z.string().trim().max(64).optional(),
+    utr: z.string().trim().max(64).optional().nullable(),
     completedAt: z.string().trim().max(64).optional().nullable(),
   })
   .passthrough();
@@ -132,14 +162,24 @@ export function invokePinnedDnsLookup(
   callback(null, pinnedAddress.address, pinnedAddress.family);
 }
 
-async function defaultPinnedHttpsPost(params: {
+async function defaultPinnedHttpsRequest(params: {
+  method: "GET" | "POST";
   endpointUrl: string;
   pinnedAddress: DnsAddressRecord;
   headers: Record<string, string>;
-  body: string;
+  body?: string;
   timeoutMs: number;
 }): Promise<{ status: number; rawText: string }> {
   const parsed = new URL(params.endpointUrl);
+  const bodyStr = params.body ?? "";
+  const reqHeaders: Record<string, string> = {
+    ...params.headers,
+    Host: parsed.host,
+  };
+  if (params.method === "POST") {
+    reqHeaders["Content-Length"] = String(Buffer.byteLength(bodyStr, "utf8"));
+  }
+
   return new Promise((resolve, reject) => {
     const req = https.request(
       {
@@ -147,13 +187,9 @@ async function defaultPinnedHttpsPost(params: {
         hostname: parsed.hostname,
         port: parsed.port ? Number(parsed.port) : 443,
         path: `${parsed.pathname}${parsed.search}`,
-        method: "POST",
+        method: params.method,
         servername: parsed.hostname,
-        headers: {
-          ...params.headers,
-          Host: parsed.host,
-          "Content-Length": String(Buffer.byteLength(params.body, "utf8")),
-        },
+        headers: reqHeaders,
         lookup: (_hostname, options, callback) => {
           invokePinnedDnsLookup(
             params.pinnedAddress,
@@ -211,9 +247,21 @@ async function defaultPinnedHttpsPost(params: {
       );
     });
     req.on("error", (err) => reject(err));
-    req.write(params.body);
+    if (params.method === "POST") {
+      req.write(bodyStr);
+    }
     req.end();
   });
+}
+
+async function defaultPinnedHttpsPost(params: {
+  endpointUrl: string;
+  pinnedAddress: DnsAddressRecord;
+  headers: Record<string, string>;
+  body: string;
+  timeoutMs: number;
+}): Promise<{ status: number; rawText: string }> {
+  return defaultPinnedHttpsRequest({ ...params, method: "POST" });
 }
 
 function verifySha256Signature(
@@ -823,5 +871,78 @@ export class YoupiPgLiveProvider {
     input: VerifyProviderWebhookInput,
   ): Promise<VerifiedProviderWebhookEvent> {
     return verifyAndParseYoupiWebhookWithConfig(this.loadConfig(), input);
+  }
+
+  async fetchLiveOrderStatus(providerSessionId: string): Promise<{
+    paymentId: string;
+    orderId: string;
+    amountPaise: number;
+    currency: "INR";
+    normalizedEvent: NormalizedProviderWebhookEvent | null;
+    rawStatus: string;
+    settlementClaim: string;
+    method: string;
+    utrReference: string | null;
+    completedAt: Date | null;
+  } | null> {
+    const cfg = this.loadConfig();
+    const baseParsed = new URL(cfg.baseUrl);
+    const pinnedAddress = await resolveAndValidatePinnedSandboxAddress(
+      baseParsed.hostname,
+      this.dnsLookupImpl,
+    );
+
+    const res = await defaultPinnedHttpsRequest({
+      method: "GET",
+      endpointUrl: `${cfg.baseUrl}/api/v1/payments/${encodeURIComponent(providerSessionId)}`,
+      pinnedAddress,
+      headers: {
+        Accept: "application/json",
+        "X-Merchant-Id": cfg.merchantId,
+        "X-Api-Key": cfg.apiKey,
+        Authorization: `Bearer ${cfg.apiKey}`,
+      },
+      timeoutMs: 8_000,
+    });
+
+    if (res.status === 404) return null;
+    if (res.status < 200 || res.status >= 300) {
+      throw new SaasPaymentProviderError(
+        "PROVIDER_STATUS_FETCH_FAILED",
+        `YouPI-PG status lookup returned HTTP ${res.status}`,
+        502,
+      );
+    }
+
+    let json: unknown;
+    try {
+      json = JSON.parse(res.rawText);
+    } catch {
+      return null;
+    }
+    const parsed = paymentStatusResponseSchema.safeParse(json);
+    if (!parsed.success) return null;
+
+    const rawStatus = parsed.data.status.toUpperCase();
+    const method = (parsed.data.method || "UPI").toUpperCase();
+    let normalizedEvent: NormalizedProviderWebhookEvent | null = null;
+    try {
+      normalizedEvent = mapYoupiEvent(rawStatus, method);
+    } catch {
+      normalizedEvent = null;
+    }
+
+    return {
+      paymentId: parsed.data.paymentId,
+      orderId: parsed.data.orderId,
+      amountPaise: parsed.data.amountPaise,
+      currency: "INR",
+      normalizedEvent,
+      rawStatus,
+      settlementClaim: parsed.data.settlementState?.toUpperCase() ?? "NOT_RECONCILED",
+      method,
+      utrReference: parsed.data.utr?.trim() || null,
+      completedAt: parsed.data.completedAt ? new Date(parsed.data.completedAt) : null,
+    };
   }
 }

@@ -14,7 +14,7 @@ import {
   type SaasSubscriptionStatus,
 } from "@prisma/client";
 import { prisma as defaultPrisma } from "@/lib/prisma";
-import { TRIAL_PRO_48H_SLUG } from "../../../prisma/seed-gymos";
+import { TRIAL_PASS_48H_SLUG, TRIAL_PRO_48H_SLUG } from "../../../prisma/seed-gymos";
 import {
   evaluateAccountEntitlement,
   type AccountEntitlementSnapshot,
@@ -109,7 +109,83 @@ export type AccountSubscriptionOverview = {
     verifiedAt: string | null;
     rejectionReason: string | null;
   }>;
+  hasUsed48HourPass?: boolean;
 };
+
+/**
+ * Checks whether the workspace has already consumed its one-time ₹1 48-Hour Trial Pass.
+ * Unpaid/cancelled/rejected attempts do NOT consume eligibility; verified/activated passes do.
+ */
+export async function hasUsedOneTime48HourPass(params: {
+  accountId: string;
+  prismaClient?: PrismaClient;
+}): Promise<boolean> {
+  const db = params.prismaClient ?? defaultPrisma;
+
+  if (typeof db.saasSubscription?.findFirst === "function") {
+    const usedSub = await db.saasSubscription.findFirst({
+      where: {
+        accountId: params.accountId,
+        status: { in: ["ACTIVE", "EXPIRED"] },
+        SaasPlan: { slug: TRIAL_PASS_48H_SLUG },
+      },
+      select: { id: true },
+    });
+    if (usedSub) return true;
+  }
+
+  if (typeof db.saasPaymentOrder?.findFirst === "function") {
+    const usedOrder = await db.saasPaymentOrder.findFirst({
+      where: {
+        accountId: params.accountId,
+        status: {
+          in: [
+            "OBSERVED_SUCCESS",
+            "RECONCILIATION_REQUIRED",
+            "RECONCILED",
+            "VERIFIED",
+          ],
+        },
+        SaasPlan: { slug: TRIAL_PASS_48H_SLUG },
+      },
+      select: { id: true },
+    });
+    if (usedOrder) return true;
+  }
+
+  if (typeof db.saasUpiPayment?.findFirst === "function") {
+    const usedUpi = await db.saasUpiPayment.findFirst({
+      where: {
+        accountId: params.accountId,
+        status: "VERIFIED",
+        SaasPlan: { slug: TRIAL_PASS_48H_SLUG },
+      },
+      select: { id: true },
+    });
+    if (usedUpi) return true;
+  }
+
+  return false;
+}
+
+export async function assertOneTime48HourPassEligible(params: {
+  accountId: string;
+  planSlug: string;
+  prismaClient?: PrismaClient;
+}): Promise<void> {
+  if (params.planSlug !== TRIAL_PASS_48H_SLUG) return;
+  const used = await hasUsedOneTime48HourPass({
+    accountId: params.accountId,
+    prismaClient: params.prismaClient,
+  });
+  if (used) {
+    throw new SaasSubscriptionError(
+      "TRIAL_PASS_ALREADY_USED",
+      "The ₹1 48-Hour Trial Pass can only be used once per workspace. Please choose Starter, Growth, or Pro.",
+      409,
+    );
+  }
+}
 
 function parsePlanFeatures(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
@@ -186,24 +262,26 @@ export async function getAccountSubscriptionOverview(
   });
   if (!entitlement) return null;
 
-  const [subs, payments, locationsCount, membersCount] = await Promise.all([
-    prismaClient.saasSubscription.findMany({
-      where: { accountId },
-      include: { SaasPlan: true },
-      orderBy: { createdAt: "desc" },
-      take: 30,
-    }),
-    prismaClient.saasUpiPayment.findMany({
-      where: { accountId },
-      include: { SaasPlan: { select: { id: true, name: true, slug: true } } },
-      orderBy: { submittedAt: "desc" },
-      take: 30,
-    }),
-    prismaClient.gym.count({ where: { accountId } }),
-    prismaClient.member.count({
-      where: { Gym: { accountId }, deletedAt: null },
-    }),
-  ]);
+  const [subs, payments, locationsCount, membersCount, hasUsed48HourPass] =
+    await Promise.all([
+      prismaClient.saasSubscription.findMany({
+        where: { accountId },
+        include: { SaasPlan: true },
+        orderBy: { createdAt: "desc" },
+        take: 30,
+      }),
+      prismaClient.saasUpiPayment.findMany({
+        where: { accountId },
+        include: { SaasPlan: { select: { id: true, name: true, slug: true } } },
+        orderBy: { submittedAt: "desc" },
+        take: 30,
+      }),
+      prismaClient.gym.count({ where: { accountId } }),
+      prismaClient.member.count({
+        where: { Gym: { accountId }, deletedAt: null },
+      }),
+      hasUsedOneTime48HourPass({ accountId, prismaClient }),
+    ]);
 
   const currentRow =
     (entitlement.activeSubscription
@@ -275,6 +353,7 @@ export async function getAccountSubscriptionOverview(
       verifiedAt: p.verifiedAt?.toISOString() ?? null,
       rejectionReason: p.rejectionReason,
     })),
+    hasUsed48HourPass,
   };
 }
 
@@ -584,6 +663,12 @@ export async function selectCommercialPlanOrder(params: {
         400,
       );
     }
+
+    await assertOneTime48HourPassEligible({
+      accountId: params.accountId,
+      planSlug: plan.slug,
+      prismaClient: tx as unknown as PrismaClient,
+    });
 
     // Downgrade guard: prevent switching to a smaller plan that cannot fit existing locations/members
     if (plan.maxLocations !== null) {

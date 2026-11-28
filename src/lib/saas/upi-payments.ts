@@ -26,6 +26,7 @@ import { validateUploadFile } from "@/lib/storage/validation";
 import { StorageError, type PrivateStorageAdapter } from "@/lib/storage/types";
 import { enforceAccountOperation } from "./entitlements";
 import {
+  assertOneTime48HourPassEligible,
   requireAccountOwnerOrSuperAdmin,
   SaasSubscriptionError,
   selectCommercialPlanOrder,
@@ -369,6 +370,12 @@ export async function submitSaasUpiPayment(params: {
           400,
         );
       }
+
+      await assertOneTime48HourPassEligible({
+        accountId: params.accountId,
+        planSlug: plan.slug,
+        prismaClient: tx as unknown as PrismaClient,
+      });
 
       // Enforce capacity checks inside submitSaasUpiPayment as well as plan selection
       if (plan.maxLocations !== null && typeof tx.gym?.count === "function") {

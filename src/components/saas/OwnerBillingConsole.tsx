@@ -64,18 +64,30 @@ export function OwnerBillingConsole({
     [initialPlans],
   );
   const isWorkspaceExpired = !initialOverview.entitlement.canMutateWorkspace;
+  const initialTrialPassUsed = Boolean(initialOverview.hasUsed48HourPass);
   const resolvedDefaultSlug = React.useMemo(() => {
     if (
       initialSelectedPlanSlug &&
-      initialPlans.some((p) => p.slug === initialSelectedPlanSlug)
+      initialPlans.some((p) => p.slug === initialSelectedPlanSlug) &&
+      !(initialTrialPassUsed && initialSelectedPlanSlug === "trial-pass-48h")
     ) {
       return initialSelectedPlanSlug;
     }
-    if (initialOverview.pendingSubscription?.planSlug) {
+    if (
+      initialOverview.pendingSubscription?.planSlug &&
+      !(initialTrialPassUsed && initialOverview.pendingSubscription.planSlug === "trial-pass-48h")
+    ) {
       return initialOverview.pendingSubscription.planSlug;
     }
     if (isWorkspaceExpired && highestPremiumPlan) {
       return highestPremiumPlan.slug;
+    }
+    if (initialTrialPassUsed) {
+      return (
+        highestPremiumPlan?.slug ??
+        initialPlans.find((p) => p.slug !== "trial-pass-48h")?.slug ??
+        ""
+      );
     }
     return (
       initialPlans.find((p) => p.slug === "trial-pass-48h")?.slug ??
@@ -88,6 +100,7 @@ export function OwnerBillingConsole({
     initialOverview.pendingSubscription?.planSlug,
     initialPlans,
     initialSelectedPlanSlug,
+    initialTrialPassUsed,
     isWorkspaceExpired,
   ]);
 
@@ -143,8 +156,28 @@ export function OwnerBillingConsole({
     orderId: string;
   } | null>(null);
   const [youpiOrderRefreshKey, setYoupiOrderRefreshKey] = React.useState(0);
+  const hasUsed48HourPass = Boolean(overview.hasUsed48HourPass);
+
+  React.useEffect(() => {
+    if (hasUsed48HourPass && selectedPlanSlug === "trial-pass-48h") {
+      const nextSlug =
+        highestPremiumPlan?.slug ??
+        initialPlans.find((p) => p.slug !== "trial-pass-48h")?.slug ??
+        "";
+      if (nextSlug) {
+        setSelectedPlanSlug(nextSlug);
+      }
+    }
+  }, [hasUsed48HourPass, highestPremiumPlan?.slug, initialPlans, selectedPlanSlug]);
 
   async function handleSelectAndOrder(planSlug: string) {
+    if (hasUsed48HourPass && planSlug === "trial-pass-48h") {
+      setStatusMessage({
+        type: "error",
+        text: "The ₹1 48-Hour Trial Pass can only be used once per workspace. Please choose Starter, Growth, or Pro.",
+      });
+      return;
+    }
     setSelectedPlanSlug(planSlug);
     setBusyAction("select-order");
     setStatusMessage(null);
@@ -477,21 +510,26 @@ export function OwnerBillingConsole({
           const isCurrent =
             overview.currentSubscription?.planSlug === plan.slug &&
             overview.currentSubscription.status === "ACTIVE";
-          const isSelected = selectedPlanSlug === plan.slug;
+          const isOneTimeTrialLocked =
+            hasUsed48HourPass && plan.slug === "trial-pass-48h";
+          const isSelected = selectedPlanSlug === plan.slug && !isOneTimeTrialLocked;
           const isPopular = plan.slug === "growth-monthly";
           return (
             <Card
               key={plan.slug}
               className={`flex flex-col justify-between transition-all ${
-                isSelected
-                  ? "border-primary/70 ring-1 ring-primary/60 bg-primary/[0.04]"
-                  : "hover:border-primary/35"
+                isOneTimeTrialLocked
+                  ? "opacity-70 border-border/60"
+                  : isSelected
+                    ? "border-primary/70 ring-1 ring-primary/60 bg-primary/[0.04]"
+                    : "hover:border-primary/35"
               }`}
             >
               <CardHeader>
                 <div className="flex items-center justify-between gap-2">
                   <CardTitle className="text-lg">{plan.name}</CardTitle>
                   <div className="flex items-center gap-1.5">
+                    {isOneTimeTrialLocked && <Badge variant="secondary">Already Used</Badge>}
                     {isPopular && !isCurrent && <Badge variant="secondary">Popular</Badge>}
                     {isCurrent && <Badge>Current Plan</Badge>}
                   </div>
@@ -520,16 +558,23 @@ export function OwnerBillingConsole({
                 </div>
                 <Button
                   type="button"
-                  disabled={!canManageBilling || busyAction !== null}
+                  disabled={!canManageBilling || busyAction !== null || isOneTimeTrialLocked}
                   variant={isSelected ? "default" : "outline"}
                   className="w-full"
                   onClick={() => handleSelectAndOrder(plan.slug)}
                 >
                   <CreditCard className="h-4 w-4" aria-hidden="true" />
-                  {busyAction === "select-order" && isSelected
-                    ? "Starting YouPI-PG Checkout..."
-                    : "Select & Pay via UPI"}
+                  {isOneTimeTrialLocked
+                    ? "Already Used (1-Time Only)"
+                    : busyAction === "select-order" && isSelected
+                      ? "Starting YouPI-PG Checkout..."
+                      : "Select & Pay via UPI"}
                 </Button>
+                {isOneTimeTrialLocked && (
+                  <p className="text-[11px] text-muted-foreground">
+                    One-time ₹1 trial pass already used on this workspace. Choose Starter, Growth, or Pro.
+                  </p>
+                )}
                 {!canManageBilling && (
                   <p className="text-[11px] text-amber-600 dark:text-amber-400">
                     Only the Gym Owner account can start UPI billing checkout.
@@ -625,6 +670,11 @@ export function OwnerBillingConsole({
           key={youpiOrderRefreshKey}
           selectedPlanSlug={selectedPlanSlug}
           canManageBilling={canManageBilling}
+          disabledPlanReason={
+            hasUsed48HourPass && selectedPlanSlug === "trial-pass-48h"
+              ? "The ₹1 48-Hour Trial Pass is limited to one use per workspace."
+              : null
+          }
           onOrderVerified={() => void refreshOverview()}
         />
       </div>

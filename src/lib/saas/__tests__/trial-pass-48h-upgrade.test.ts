@@ -9,6 +9,11 @@ import {
   seedGymosCatalog,
 } from "../../../../prisma/seed-gymos";
 import { runSaasLifecycleSync } from "@/lib/saas/lifecycle-cron";
+import {
+  assertOneTime48HourPassEligible,
+  hasUsedOneTime48HourPass,
+  SaasSubscriptionError,
+} from "@/lib/saas/subscriptions";
 
 jest.mock("@/lib/saas/notifications", () => ({
   emitSaasLifecycleNotification: jest.fn(async () => ({
@@ -139,5 +144,50 @@ describe("48-hour ₹1 trial pass & post-expiry Pro ₹3,499 WhatsApp prompt", (
     expect(sentMessages[0].to).toBe("919315515700");
     expect(sentMessages[0].message).toContain("3,499");
     expect(sentMessages[0].message).toContain("plan=pro-monthly");
+  });
+
+  it("enforces one-time eligibility for ₹1 trial-pass-48h after payment/activation while keeping paid plans open", async () => {
+    const unusedDb = {
+      saasSubscription: { findFirst: jest.fn(async () => null) },
+      saasPaymentOrder: { findFirst: jest.fn(async () => null) },
+      saasUpiPayment: { findFirst: jest.fn(async () => null) },
+    } as unknown as PrismaClient;
+
+    await expect(
+      hasUsedOneTime48HourPass({ accountId: "acc_new", prismaClient: unusedDb }),
+    ).resolves.toBe(false);
+    await expect(
+      assertOneTime48HourPassEligible({
+        accountId: "acc_new",
+        planSlug: TRIAL_PASS_48H_SLUG,
+        prismaClient: unusedDb,
+      }),
+    ).resolves.toBeUndefined();
+
+    const paidViaOrderDb = {
+      saasSubscription: { findFirst: jest.fn(async () => null) },
+      saasPaymentOrder: { findFirst: jest.fn(async () => ({ id: "ord_paid_1" })) },
+      saasUpiPayment: { findFirst: jest.fn(async () => null) },
+    } as unknown as PrismaClient;
+
+    await expect(
+      hasUsedOneTime48HourPass({ accountId: "acc_used", prismaClient: paidViaOrderDb }),
+    ).resolves.toBe(true);
+    await expect(
+      assertOneTime48HourPassEligible({
+        accountId: "acc_used",
+        planSlug: TRIAL_PASS_48H_SLUG,
+        prismaClient: paidViaOrderDb,
+      }),
+    ).rejects.toThrow(SaasSubscriptionError);
+
+    // Commercial upgrade plan remains eligible
+    await expect(
+      assertOneTime48HourPassEligible({
+        accountId: "acc_used",
+        planSlug: PREMIUM_UPGRADE_PLAN_SLUG,
+        prismaClient: paidViaOrderDb,
+      }),
+    ).resolves.toBeUndefined();
   });
 });

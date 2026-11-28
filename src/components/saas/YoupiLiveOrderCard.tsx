@@ -54,10 +54,12 @@ function liveStatusLabel(status: string): string {
 export function YoupiLiveOrderCard({
   selectedPlanSlug,
   canManageBilling,
+  disabledPlanReason,
   onOrderVerified,
 }: {
   selectedPlanSlug: string;
   canManageBilling: boolean;
+  disabledPlanReason?: string | null;
   onOrderVerified?: () => void;
 }) {
   const [providerStatus, setProviderStatus] = React.useState<YoupiLiveStatus | null>(null);
@@ -109,6 +111,10 @@ export function YoupiLiveOrderCard({
   async function handleStartInstantCheckout() {
     if (!selectedPlanSlug) {
       setFeedback({ type: "err", text: "Select a plan above first." });
+      return;
+    }
+    if (disabledPlanReason) {
+      setFeedback({ type: "err", text: disabledPlanReason });
       return;
     }
     setCreating(true);
@@ -192,7 +198,12 @@ export function YoupiLiveOrderCard({
               type="button"
               size="sm"
               className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold"
-              disabled={creating || !providerStatus?.liveEnabled || !selectedPlanSlug}
+              disabled={
+                creating ||
+                !providerStatus?.liveEnabled ||
+                !selectedPlanSlug ||
+                Boolean(disabledPlanReason)
+              }
               onClick={() => void handleStartInstantCheckout()}
             >
               {creating ? (
