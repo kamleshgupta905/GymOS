@@ -303,4 +303,42 @@ describe("YouPI-PG Live instant checkout & webhook auto-activation", () => {
     expect(Object.keys(subscriptions)).toHaveLength(1);
     expect(orders[created.id].settlementState).toBe("RECONCILED");
   });
+
+  it("accepts live YouPI-PG create-payment payload containing queuePosition and stringified amountPaise", async () => {
+    const provider = new YoupiPgLiveProvider({
+      envOverride: VALID_LIVE_ENV,
+      dnsLookupImpl: async () => [{ address: "93.184.216.34", family: 4 }],
+      transport: async ({ body }) => {
+        const reqJson = JSON.parse(body);
+        return {
+          status: 201,
+          rawText: JSON.stringify({
+            paymentId: "yp_live_queue_1",
+            orderId: reqJson.orderId,
+            merchantId: VALID_LIVE_ENV.YOUPI_PG_LIVE_MERCHANT_ID,
+            amountPaise: "100",
+            currency: "INR",
+            status: "PENDING",
+            queuePosition: 0,
+            checkoutUrl: "https://pay.example.com/checkout/yp_live_queue_1",
+          }),
+        };
+      },
+    });
+
+    const session = await provider.createLiveOrder({
+      orderId: "ord_48h_queue_test",
+      accountId: "acc_test",
+      planSlug: "trial-pass-48h",
+      planName: "48-Hour Trial Pass",
+      amountInr: 1,
+      amountPaise: 100,
+      currency: "INR",
+      idempotencyKey: "idem_48h_queue_test",
+    });
+
+    expect(session.providerSessionId).toBe("yp_live_queue_1");
+    expect(session.checkoutUrl).toBe("https://pay.example.com/checkout/yp_live_queue_1");
+    expect(session.status).toBe("PENDING");
+  });
 });

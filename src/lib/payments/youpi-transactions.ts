@@ -6,6 +6,7 @@ import { toDateOnlyIST } from "@/lib/date-only";
 import { clearWorkspaceSampleDataIfActive } from "@/lib/demo/workspace-sample-data";
 import { createLogger } from "@/lib/logger";
 import { processYoupiPgLiveWebhook } from "@/lib/saas/payment-orders";
+import { SaasPaymentProviderError } from "@/lib/saas/payment-provider";
 
 const logger = createLogger("youpi-transactions");
 
@@ -539,18 +540,26 @@ export async function processYoupiMemberWebhook(rawBody: string, headers: Header
   if (!txRow) {
     // Fallback cleanly if webhook belongs to a SaaS subscription order
     const headerRecord = Object.fromEntries(headers.entries());
-    const saasResult = await processYoupiPgLiveWebhook({ rawBody, headers: headerRecord }).catch(
-      (err: unknown) => {
-        logger.warn("SaaS fallback webhook notice:", {
-          error: err instanceof Error ? err.message : String(err),
-        });
-        return null;
-      },
-    );
-    if (saasResult) {
+    try {
+      const saasResult = await processYoupiPgLiveWebhook({ rawBody, headers: headerRecord });
       return { statusCode: 200, body: { success: true, scope: "saas", ...saasResult } };
+    } catch (err: unknown) {
+      if (err instanceof SaasPaymentProviderError && err.code !== "UNKNOWN_ORDER") {
+        logger.warn("SaaS fallback webhook rejected:", {
+          code: err.code,
+          statusCode: err.statusCode,
+          error: err.message,
+        });
+        return {
+          statusCode: err.statusCode,
+          body: { success: false, scope: "saas", code: err.code, error: err.message },
+        };
+      }
+      logger.warn("SaaS fallback webhook notice:", {
+        error: err instanceof Error ? err.message : String(err),
+      });
+      return { statusCode: 404, body: { success: false, error: "Order not found" } };
     }
-    return { statusCode: 404, body: { success: false, error: "Order not found" } };
   }
 
   const rawEvent = String(

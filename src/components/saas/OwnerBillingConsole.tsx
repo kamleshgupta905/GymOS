@@ -136,11 +136,74 @@ export function OwnerBillingConsole({
     }
   }
 
+  const [liveCheckoutSession, setLiveCheckoutSession] = React.useState<{
+    planName: string;
+    amountInr: number;
+    checkoutUrl: string;
+    orderId: string;
+  } | null>(null);
+  const [youpiOrderRefreshKey, setYoupiOrderRefreshKey] = React.useState(0);
+
   async function handleSelectAndOrder(planSlug: string) {
     setSelectedPlanSlug(planSlug);
     setBusyAction("select-order");
     setStatusMessage(null);
+    const matchedPlan = initialPlans.find((plan) => plan.slug === planSlug);
+
     try {
+      const returnUrl = typeof window !== "undefined" ? window.location.href : undefined;
+      const liveRes = await fetch("/api/saas/youpi-orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          planId: planSlug,
+          ...(returnUrl ? { returnUrl } : {}),
+        }),
+      });
+      const liveData = await liveRes.json().catch(() => ({}));
+
+      if (liveRes.ok && liveData?.order?.checkoutUrl) {
+        const checkoutUrl = String(liveData.order.checkoutUrl);
+        setOrder(null);
+        setLiveCheckoutSession({
+          planName: matchedPlan?.name ?? planSlug,
+          amountInr: Number(liveData.order.expectedAmountInr ?? matchedPlan?.priceInr ?? 0),
+          checkoutUrl,
+          orderId: String(liveData.order.id ?? ""),
+        });
+        setYoupiOrderRefreshKey((prev: number) => prev + 1);
+
+        const popup = window.open(checkoutUrl, "_blank", "noopener,noreferrer");
+        setStatusMessage({
+          type: "success",
+          text: popup
+            ? "YouPI-PG UPI checkout opened in a new tab. Pay using any UPI app and return here for automatic activation."
+            : "YouPI-PG UPI checkout is ready below. Click Open UPI Payment Page to pay.",
+        });
+
+        setTimeout(() => {
+          document
+            .getElementById("youpi-live-checkout-banner")
+            ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }, 50);
+
+        await refreshOverview();
+        return;
+      }
+
+      const isLiveDisabled =
+        liveData?.code === "YOUPI_LIVE_DISABLED" || liveRes.status === 503;
+
+      if (!isLiveDisabled) {
+        setStatusMessage({
+          type: "error",
+          text:
+            liveData?.error ||
+            "Could not create YouPI-PG checkout session. Please try again or use manual UTR below.",
+        });
+        return;
+      }
+
       const selectRes = await fetch("/api/saas/subscription", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -464,14 +527,55 @@ export function OwnerBillingConsole({
                 >
                   <CreditCard className="h-4 w-4" aria-hidden="true" />
                   {busyAction === "select-order" && isSelected
-                    ? "Preparing UPI Order..."
+                    ? "Starting YouPI-PG Checkout..."
                     : "Select & Pay via UPI"}
                 </Button>
+                {!canManageBilling && (
+                  <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                    Only the Gym Owner account can start UPI billing checkout.
+                  </p>
+                )}
               </CardContent>
             </Card>
           );
         })}
       </div>
+
+      {liveCheckoutSession && (
+        <Card
+          id="youpi-live-checkout-banner"
+          className="border-emerald-500/40 bg-emerald-500/5"
+        >
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center justify-between gap-2 text-base">
+              <span>YouPI-PG Live Checkout Ready — {liveCheckoutSession.planName}</span>
+              <Badge variant="default">
+                ₹{liveCheckoutSession.amountInr.toLocaleString("en-IN")}
+              </Badge>
+            </CardTitle>
+            <CardDescription>
+              Pay via PhonePe, Google Pay, Paytm, or BHIM. Your subscription activates automatically as soon as YouPI-PG confirms payment.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-center gap-3">
+            <Button asChild>
+              <a
+                href={liveCheckoutSession.checkoutUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <CreditCard className="h-4 w-4" aria-hidden="true" />
+                Open UPI Payment Page
+              </a>
+            </Button>
+            {liveCheckoutSession.orderId && (
+              <span className="text-xs text-muted-foreground">
+                Order: <code className="font-mono">{liveCheckoutSession.orderId}</code>
+              </span>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {order && (
         <Card>
@@ -516,11 +620,14 @@ export function OwnerBillingConsole({
         </Card>
       )}
 
-      <YoupiLiveOrderCard
-        selectedPlanSlug={selectedPlanSlug}
-        canManageBilling={canManageBilling}
-        onOrderVerified={() => void refreshOverview()}
-      />
+      <div id="youpi-live-checkout">
+        <YoupiLiveOrderCard
+          key={youpiOrderRefreshKey}
+          selectedPlanSlug={selectedPlanSlug}
+          canManageBilling={canManageBilling}
+          onOrderVerified={() => void refreshOverview()}
+        />
+      </div>
 
       {canManageBilling && (
         <Card>

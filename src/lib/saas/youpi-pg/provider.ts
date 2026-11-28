@@ -47,8 +47,9 @@ const createSessionResponseSchema = z
     }),
     status: z.string().trim().min(1).max(64),
     checkoutUrl: z.string().trim().url().max(1024).optional().nullable(),
+    queuePosition: z.number().int().min(0).optional(),
   })
-  .strict();
+  .passthrough();
 
 const youpiWebhookPayloadSchema = z
   .object({
