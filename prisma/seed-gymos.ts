@@ -5,6 +5,27 @@
  */
 import { AccountMemberRole, PrismaClient } from "@prisma/client";
 
+export const TRIAL_PASS_48H_SLUG = "trial-pass-48h" as const;
+export const PREMIUM_UPGRADE_PLAN_SLUG = "pro-monthly" as const;
+
+export const TRIAL_PASS_48H_PLAN = {
+  slug: TRIAL_PASS_48H_SLUG,
+  name: "48-Hour Trial Pass",
+  description: "Pay ₹1 via YouPI-PG UPI for 48 hours of full Pro Multi-Branch access",
+  priceInr: 1,
+  billingCycleDays: 2,
+  maxMembers: null,
+  maxLocations: 5,
+  sortOrder: 0,
+  isActive: true,
+  features: [
+    "Full Pro features (48 hours)",
+    "Up to 5 gym branches",
+    "Unlimited members",
+    "Instant YouPI-PG UPI activation",
+  ],
+} as const;
+
 export const DEFAULT_SAAS_PLANS = [
   {
     slug: "starter-monthly",
@@ -88,6 +109,35 @@ export const DEFAULT_RBAC_ROLE_PERMISSIONS: ReadonlyArray<{
   { role: "TRAINER", permission: "workouts:write", description: "Manage workouts and diet plans" },
 ];
 
+export async function seed48HourPassPlan(prisma: PrismaClient) {
+  return prisma.saasPlan.upsert({
+    where: { slug: TRIAL_PASS_48H_PLAN.slug },
+    create: {
+      slug: TRIAL_PASS_48H_PLAN.slug,
+      name: TRIAL_PASS_48H_PLAN.name,
+      description: TRIAL_PASS_48H_PLAN.description,
+      priceInr: TRIAL_PASS_48H_PLAN.priceInr,
+      billingCycleDays: TRIAL_PASS_48H_PLAN.billingCycleDays,
+      maxMembers: TRIAL_PASS_48H_PLAN.maxMembers,
+      maxLocations: TRIAL_PASS_48H_PLAN.maxLocations,
+      sortOrder: TRIAL_PASS_48H_PLAN.sortOrder,
+      features: [...TRIAL_PASS_48H_PLAN.features],
+      isActive: true,
+    },
+    update: {
+      name: TRIAL_PASS_48H_PLAN.name,
+      description: TRIAL_PASS_48H_PLAN.description,
+      priceInr: TRIAL_PASS_48H_PLAN.priceInr,
+      billingCycleDays: TRIAL_PASS_48H_PLAN.billingCycleDays,
+      maxMembers: TRIAL_PASS_48H_PLAN.maxMembers,
+      maxLocations: TRIAL_PASS_48H_PLAN.maxLocations,
+      sortOrder: TRIAL_PASS_48H_PLAN.sortOrder,
+      features: [...TRIAL_PASS_48H_PLAN.features],
+      isActive: true,
+    },
+  });
+}
+
 export async function seedGymosCatalog(prisma: PrismaClient) {
   for (const plan of DEFAULT_SAAS_PLANS) {
     await prisma.saasPlan.upsert({
@@ -161,6 +211,7 @@ export async function seedGymosCatalog(prisma: PrismaClient) {
 if (require.main === module) {
   const prisma = new PrismaClient();
   seedGymosCatalog(prisma)
+    .then(() => seed48HourPassPlan(prisma))
     .then(() => {
       console.log(
         `Seeded ${DEFAULT_SAAS_PLANS.length} SaaS plans and ${DEFAULT_RBAC_ROLE_PERMISSIONS.length} RBAC permissions.`,

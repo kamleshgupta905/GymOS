@@ -11,6 +11,23 @@ export const dynamic = "force-dynamic";
 
 const FALLBACK_COMMERCIAL_PLANS: CommercialPlanDTO[] = [
   {
+    id: "trial-pass-48h",
+    slug: "trial-pass-48h",
+    name: "48-Hour Trial Pass",
+    description: "Pay ₹1 via YouPI-PG UPI for 48 hours of full Pro Multi-Branch access.",
+    priceInr: 1,
+    billingCycleDays: 2,
+    maxMembers: null,
+    maxLocations: 5,
+    features: [
+      "Full Pro features (48 hours)",
+      "Up to 5 gym locations",
+      "Unlimited active members",
+      "Instant YouPI-PG UPI activation",
+    ],
+    sortOrder: 0,
+  },
+  {
     id: "starter-monthly",
     slug: "starter-monthly",
     name: "Starter",
@@ -91,7 +108,7 @@ export default async function PricingPage() {
           </p>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-3">
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           {plans.map((plan) => {
             const highlighted = plan.slug === "growth-monthly";
             return (
@@ -146,14 +163,20 @@ export default async function PricingPage() {
                 </div>
 
                 <Link
-                  href={session?.user?.id ? "/dashboard/billing" : "/signup"}
+                  href={
+                    session?.user?.id
+                      ? `/dashboard/billing?plan=${encodeURIComponent(plan.slug)}`
+                      : "/signup"
+                  }
                   className={`block w-full text-center rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${
                     highlighted
                       ? "bg-emerald-500 text-slate-950 hover:bg-emerald-400"
                       : "border border-slate-700 text-white hover:bg-slate-900"
                   }`}
                 >
-                  {session?.user?.id ? "Choose in Billing" : "Start 48-Hour Trial"}
+                  {session?.user?.id
+                    ? `Pay ₹${plan.priceInr.toLocaleString("en-IN")} via YouPI-PG`
+                    : "Start 48-Hour Trial"}
                 </Link>
               </div>
             );

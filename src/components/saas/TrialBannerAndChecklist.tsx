@@ -86,19 +86,19 @@ export function TrialBannerAndChecklist({
                   <p className="font-semibold">
                     {entitlement.state === "SUSPENDED"
                       ? "Workspace Suspended — Read-Only Mode"
-                      : "48-Hour Trial / Subscription Expired — Read-Only Mode"}
+                      : "48-Hour Trial / Pass Expired — Upgrade to Pro (₹3,499)"}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    All your member and payment records remain safe and readable. Choose a commercial plan and submit UPI payment verification to resume member writes and billing.
+                    All your member and payment records remain safe. Complete YouPI-PG UPI payment for Pro Multi-Branch (₹3,499/mo) to resume member writes and billing immediately.
                   </p>
                 </>
               ) : (
                 <>
                   <p className="font-semibold">
-                    Free 48-Hour Pro Trial Active • {remainingLabel}
+                    48-Hour Pro Trial Active • {remainingLabel}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Trial ends {expiryFormatted ?? "in 48 hours"}. Up to 5 gym locations and unlimited members included during evaluation.
+                    Trial ends {expiryFormatted ?? "in 48 hours"}. You can extend 48h for ₹1 or upgrade to Pro (₹3,499/mo) anytime via YouPI-PG.
                   </p>
                 </>
               )}
@@ -107,8 +107,8 @@ export function TrialBannerAndChecklist({
 
           <div className="flex items-center gap-2 shrink-0">
             <Button asChild size="sm" variant={isBlocked ? "destructive" : "default"}>
-              <Link href="/dashboard/billing">
-                {isBlocked ? "Upgrade via UPI" : "View Plans & Billing"}
+              <Link href={isBlocked ? "/dashboard/billing?plan=pro-monthly" : "/dashboard/billing"}>
+                {isBlocked ? "Pay Pro (₹3,499) via YouPI-PG" : "₹1 Pass / Plans & Billing"}
               </Link>
             </Button>
           </div>

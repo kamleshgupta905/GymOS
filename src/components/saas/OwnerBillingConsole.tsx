@@ -50,21 +50,50 @@ export function OwnerBillingConsole({
   initialPlans,
   initialTickets,
   canManageBilling,
+  initialSelectedPlanSlug,
 }: {
   accountName: string;
   initialOverview: AccountSubscriptionOverview;
   initialPlans: CommercialPlanDTO[];
   initialTickets: SupportTicketItem[];
   canManageBilling: boolean;
+  initialSelectedPlanSlug?: string;
 }) {
-  const [overview, setOverview] = React.useState(initialOverview);
-  const [tickets, setTickets] = React.useState(initialTickets);
-  const [selectedPlanSlug, setSelectedPlanSlug] = React.useState(
-    initialOverview.pendingSubscription?.planSlug ??
+  const highestPremiumPlan = React.useMemo(
+    () => [...initialPlans].sort((a, b) => b.priceInr - a.priceInr)[0] ?? null,
+    [initialPlans],
+  );
+  const isWorkspaceExpired = !initialOverview.entitlement.canMutateWorkspace;
+  const resolvedDefaultSlug = React.useMemo(() => {
+    if (
+      initialSelectedPlanSlug &&
+      initialPlans.some((p) => p.slug === initialSelectedPlanSlug)
+    ) {
+      return initialSelectedPlanSlug;
+    }
+    if (initialOverview.pendingSubscription?.planSlug) {
+      return initialOverview.pendingSubscription.planSlug;
+    }
+    if (isWorkspaceExpired && highestPremiumPlan) {
+      return highestPremiumPlan.slug;
+    }
+    return (
+      initialPlans.find((p) => p.slug === "trial-pass-48h")?.slug ??
       initialPlans[1]?.slug ??
       initialPlans[0]?.slug ??
-      "",
-  );
+      ""
+    );
+  }, [
+    highestPremiumPlan,
+    initialOverview.pendingSubscription?.planSlug,
+    initialPlans,
+    initialSelectedPlanSlug,
+    isWorkspaceExpired,
+  ]);
+
+  const [overview, setOverview] = React.useState(initialOverview);
+  const [tickets, setTickets] = React.useState(initialTickets);
+  const [selectedPlanSlug, setSelectedPlanSlug] = React.useState(resolvedDefaultSlug);
   const [order, setOrder] = React.useState<UpiOrderState>(null);
   const [utrNumber, setUtrNumber] = React.useState("");
   const [notes, setNotes] = React.useState("");
@@ -355,7 +384,32 @@ export function OwnerBillingConsole({
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-3">
+      {!overview.entitlement.canMutateWorkspace && highestPremiumPlan && (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        >
+          <div className="space-y-1 text-sm">
+            <p className="font-semibold text-foreground">
+              48-Hour Trial / Pass Expired — Recommended Upgrade: {highestPremiumPlan.name} (₹
+              {highestPremiumPlan.priceInr.toLocaleString("en-IN")}/month)
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {highestPremiumPlan.name} is pre-selected below. Complete UPI PIN payment via YouPI-PG Instant Checkout to unlock workspace access immediately (direct UPI does not auto-debit without PIN).
+            </p>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant={selectedPlanSlug === highestPremiumPlan.slug ? "default" : "outline"}
+            onClick={() => setSelectedPlanSlug(highestPremiumPlan.slug)}
+          >
+            Select {highestPremiumPlan.name} (₹{highestPremiumPlan.priceInr.toLocaleString("en-IN")})
+          </Button>
+        </div>
+      )}
+
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {initialPlans.map((plan) => {
           const isCurrent =
             overview.currentSubscription?.planSlug === plan.slug &&

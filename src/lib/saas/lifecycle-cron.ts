@@ -7,6 +7,7 @@
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { prisma as defaultPrisma } from "@/lib/prisma";
 import { emitSaasLifecycleNotification } from "./notifications";
+import { sendSaasExpiryWhatsAppReminder } from "./whatsapp-expiry-reminder";
 
 export type SaasLifecycleSyncResult = {
   dbNow: string;
@@ -72,9 +73,16 @@ export async function runSaasLifecycleSync(
         accountId: acc.id,
         type: "TRIAL_EXPIRED",
         dedupeKey: `trial_expired:${acc.id}:${acc.trialExpiresAt?.toISOString().slice(0, 13) ?? "none"}`,
-        title: "48-Hour Trial Expired",
-        body: `Your 48-hour GymOS trial for ${acc.name} has ended. Upgrade via UPI in SaaS Billing to resume member writes and billing.`,
-        actionUrl: "/dashboard/billing",
+        title: "48-Hour Trial Expired — Upgrade to Pro (₹3,499)",
+        body: `Your 48-hour GymOS pass for ${acc.name} has ended. Complete YouPI-PG UPI payment for Pro Multi-Branch (₹3,499/mo) to resume member writes and billing.`,
+        actionUrl: "/dashboard/billing?plan=pro-monthly",
+      });
+      await sendSaasExpiryWhatsAppReminder({
+        prismaClient,
+        accountId: acc.id,
+        accountName: acc.name,
+        expiredPlanName: "48-Hour Pro Trial Pass",
+        was48HourPass: true,
       });
     }
   }
@@ -115,7 +123,8 @@ export async function runSaasLifecycleSync(
       id: true,
       accountId: true,
       currentPeriodEnd: true,
-      SaasPlan: { select: { name: true } },
+      Account: { select: { name: true } },
+      SaasPlan: { select: { slug: true, name: true, billingCycleDays: true } },
     },
   });
 
@@ -146,14 +155,27 @@ export async function runSaasLifecycleSync(
 
     if (transitioned) {
       subscriptionsExpired += 1;
+      const was48HourPass =
+        sub.SaasPlan.billingCycleDays === 2 || sub.SaasPlan.slug === "trial-pass-48h";
       await emitSaasLifecycleNotification({
         prismaClient,
         accountId: sub.accountId,
         type: "SYSTEM",
         dedupeKey: `sub_expired:${sub.id}`,
-        title: "Subscription Expired",
-        body: `Your ${sub.SaasPlan.name} plan expired. Renew via UPI in SaaS Billing to restore workspace write access.`,
-        actionUrl: "/dashboard/billing",
+        title: was48HourPass
+          ? "48-Hour Pass Expired — Pay Pro (₹3,499)"
+          : "Subscription Expired",
+        body: was48HourPass
+          ? `Your 48-hour ₹1 pass (${sub.SaasPlan.name}) ended. Pay Pro Multi-Branch (₹3,499/mo) via YouPI-PG in SaaS Billing to restore workspace write access.`
+          : `Your ${sub.SaasPlan.name} plan expired. Renew via UPI in SaaS Billing to restore workspace write access.`,
+        actionUrl: "/dashboard/billing?plan=pro-monthly",
+      });
+      await sendSaasExpiryWhatsAppReminder({
+        prismaClient,
+        accountId: sub.accountId,
+        accountName: sub.Account?.name ?? null,
+        expiredPlanName: sub.SaasPlan.name,
+        was48HourPass,
       });
     }
   }
@@ -168,7 +190,8 @@ export async function runSaasLifecycleSync(
       id: true,
       accountId: true,
       currentPeriodEnd: true,
-      SaasPlan: { select: { name: true } },
+      Account: { select: { name: true } },
+      SaasPlan: { select: { slug: true, name: true, billingCycleDays: true } },
     },
   });
 

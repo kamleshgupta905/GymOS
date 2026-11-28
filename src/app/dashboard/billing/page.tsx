@@ -14,11 +14,21 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export default async function DashboardBillingPage() {
+export default async function DashboardBillingPage({
+  searchParams,
+}: {
+  searchParams?: Promise<{ plan?: string }>;
+}) {
   const session = await auth();
   if (!session?.user?.id) {
     redirect("/login");
   }
+
+  const resolvedSearchParams = searchParams ? await searchParams : undefined;
+  const requestedPlanSlug =
+    typeof resolvedSearchParams?.plan === "string"
+      ? resolvedSearchParams.plan.trim()
+      : undefined;
 
   const accountId = await resolveAccountIdForUser(session.user.id, null);
   if (!accountId) {
@@ -72,6 +82,7 @@ export default async function DashboardBillingPage() {
       initialPlans={plans}
       initialTickets={tickets}
       canManageBilling={canManageBilling}
+      initialSelectedPlanSlug={requestedPlanSlug}
     />
   );
 }

@@ -127,9 +127,12 @@ export function YoupiLiveOrderCard({
         });
         return;
       }
+      if (data.order?.checkoutUrl && typeof window !== "undefined") {
+        window.open(String(data.order.checkoutUrl), "_blank", "noopener,noreferrer");
+      }
       setFeedback({
         type: "ok",
-        text: "YouPI-PG checkout ready. Complete payment once — subscription activates automatically without UTR or screenshot.",
+        text: "YouPI-PG checkout ready. Complete payment with your UPI PIN — subscription activates automatically without UTR or screenshot.",
       });
       await loadOrders();
     } finally {
