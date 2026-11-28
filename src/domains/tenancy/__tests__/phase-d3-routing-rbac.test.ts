@@ -308,7 +308,7 @@ function seedFixtures() {
     name: "Apex Fitness Group",
     status: "TRIAL",
     isDemo: false,
-    trialExpiresAt: new Date("2026-11-28T10:00:00.000Z"),
+    trialExpiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
   });
   state.accounts.set(ACCOUNT_B, {
     id: ACCOUNT_B,

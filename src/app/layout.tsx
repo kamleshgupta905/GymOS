@@ -5,22 +5,56 @@ import { Providers } from "./providers";
 import { LoadingBar } from "@/components/ui/loading-bar";
 import { Toaster } from "@/components/ui/toaster";
 import { createLogger } from "@/lib/logger";
-import { APP_NAME, APP_TITLE, APP_DESCRIPTION } from "@/lib/site-config";
+import {
+  APP_NAME,
+  APP_TITLE,
+  APP_DESCRIPTION,
+  APP_SHARE_DESCRIPTION,
+  getMetadataBaseUrl,
+} from "@/lib/site-config";
 
 const logger = createLogger("app");
 
 const inter = Inter({ subsets: ["latin"] });
 
+const OG_IMAGE_PATH = "/og-gymos.jpg?v=2";
+
 export const metadata: Metadata = {
+  metadataBase: getMetadataBaseUrl(),
   title: APP_TITLE,
   description: APP_DESCRIPTION,
   manifest: "/manifest.webmanifest",
+  openGraph: {
+    type: "website",
+    locale: "en_IN",
+    url: "/",
+    siteName: APP_NAME,
+    title: APP_TITLE,
+    description: APP_SHARE_DESCRIPTION,
+    images: [
+      {
+        url: OG_IMAGE_PATH,
+        width: 1200,
+        height: 630,
+        type: "image/jpeg",
+        alt: `${APP_NAME} — ${APP_DESCRIPTION}`,
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: APP_TITLE,
+    description: APP_SHARE_DESCRIPTION,
+    images: [OG_IMAGE_PATH],
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
     title: APP_NAME,
   },
   icons: {
+    icon: "/icon-192x192.png",
+    shortcut: "/favicon.ico",
     apple: "/icon-192x192.png",
   },
 };

@@ -14,6 +14,39 @@ export const APP_DESCRIPTION =
 /** Full title used in <title> and the PWA manifest. */
 export const APP_TITLE = `${APP_NAME} - ${APP_TAGLINE}`;
 
+/** Canonical social share description (used in Open Graph / WhatsApp / Twitter cards). */
+export const APP_SHARE_DESCRIPTION =
+  "Run gym memberships, QR check-ins, GST invoices, WhatsApp renewal alerts, and instant UPI billing across up to 5 branches.";
+
+/** Resolve metadataBase URL safely for Open Graph & WhatsApp link previews. */
+export function getMetadataBaseUrl(): URL {
+  const candidates = [
+    process.env.NEXT_PUBLIC_APP_URL,
+    process.env.NEXTAUTH_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : undefined,
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
+    "https://gymos-roan.vercel.app",
+  ];
+
+  for (const raw of candidates) {
+    if (!raw) continue;
+    const normalized = raw.trim().replace(/\/+$/, "");
+    if (!normalized) continue;
+    try {
+      const parsed = new URL(normalized);
+      if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+        return parsed;
+      }
+    } catch {
+      continue;
+    }
+  }
+
+  return new URL("https://gymos-roan.vercel.app");
+}
+
 /**
  * Primary SaaS site base URL.
  */
