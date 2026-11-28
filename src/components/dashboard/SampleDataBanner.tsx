@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Sparkles, Trash2, Loader2 } from "lucide-react";
+import { FlaskConical, Trash2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export function SampleDataBanner({ initialActive }: { initialActive: boolean }) {
@@ -31,7 +31,7 @@ export function SampleDataBanner({ initialActive }: { initialActive: boolean }) 
     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm">
       <div className="flex items-start sm:items-center gap-2.5 text-foreground">
         <div className="mt-0.5 sm:mt-0 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-500">
-          <Sparkles className="h-4 w-4" />
+          <FlaskConical className="h-4 w-4" />
         </div>
         <p className="text-xs sm:text-sm text-muted-foreground">
           <span className="font-semibold text-foreground">Default sample data is active</span>{" "}

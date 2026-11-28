@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Loader2, Plus, Sparkles } from "lucide-react";
+import { Clock, Loader2, Plus } from "lucide-react";
 
 const fetcher = (url: string) => fetch(url).then((r) => {
   if (!r.ok) throw new Error("Failed");
@@ -75,7 +75,7 @@ export function OffersPanel() {
             <Loader2 className="h-4 w-4 animate-spin" />
           ) : (
             <>
-              <Sparkles className="h-4 w-4 mr-1" />
+              <Clock className="h-4 w-4 mr-1" />
               From quiet hours
             </>
           )}

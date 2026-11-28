@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Camera, Sparkles, Upload } from "lucide-react";
+import { Camera, ImagePlus, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { buildMemberAvatarUrl } from "@/lib/member-avatar";
 
@@ -105,7 +105,7 @@ export function MemberPhotoCard({ memberId, name, photo, onPhotoChange }: Member
             disabled={busy !== null}
             onClick={() => void handleGenerate()}
           >
-            <Sparkles className="mr-2 h-4 w-4" />
+            <ImagePlus className="mr-2 h-4 w-4" />
             {busy === "generate" ? "Generating…" : "Generate avatar"}
           </Button>
         </div>

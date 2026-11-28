@@ -15,7 +15,11 @@ import {
 
 const logger = createLogger("app");
 
-const inter = Inter({ subsets: ["latin"] });
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
 
 const OG_IMAGE_PATH = "/og-gymos-card.jpg";
 
@@ -79,8 +83,16 @@ export default async function RootLayout({
   }
 
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
-      <body className={inter.className}>
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
+      <head>
+        {/* Restore a saved dark preference before first paint (light is default). */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `(function(){try{var t=localStorage.getItem("theme");var d=t==="dark";document.documentElement.classList.toggle("dark",d);document.documentElement.style.colorScheme=d?"dark":"light";}catch(e){}})();`,
+          }}
+        />
+      </head>
+      <body className={`${inter.className} font-sans`}>
         <LoadingBar />
         <Providers>
           {children}

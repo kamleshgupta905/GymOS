@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Trash2, Ticket, Sparkles } from "lucide-react";
+import { Loader2, Trash2, Ticket } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -174,7 +174,7 @@ export function WalkInVisitsPanel({
     <Card className="border-amber-200/60 dark:border-amber-800/40">
       <CardHeader className="pb-3">
         <CardTitle className="text-lg flex items-center gap-2">
-          <Sparkles className="h-5 w-5 text-amber-600" />
+          <Ticket className="h-5 w-5 text-amber-600" />
           Free trial &amp; day pass
         </CardTitle>
         <CardDescription>

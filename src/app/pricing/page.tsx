@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { PublicSiteChrome } from "@/components/public/PublicSiteChrome";
+import { Reveal } from "@/components/marketing/reveal";
 import {
   getPublicCommercialPlans,
   type CommercialPlanDTO,
 } from "@/lib/saas/subscriptions";
-import { CheckCircle2 } from "lucide-react";
+import { ArrowRight, Check, MapPin, Users } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -95,93 +96,113 @@ export default async function PricingPage() {
 
   return (
     <PublicSiteChrome isAuthenticated={Boolean(session?.user?.id)}>
-      <div className="mx-auto max-w-6xl px-4 sm:px-6 py-16 space-y-12">
-        <div className="max-w-2xl space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
-            Simple Monthly INR Plans
-          </p>
-          <h1 className="text-3xl sm:text-4xl font-bold text-white">
-            Start with a 48-hour free trial, upgrade via UPI only when ready.
+      <div className="mx-auto max-w-6xl px-4 pb-8 pt-14 sm:px-6 md:pt-20">
+        <div className="max-w-2xl">
+          <p className="eyebrow animate-fade">Pricing</p>
+          <h1 className="animate-rise mt-3 text-balance text-4xl font-semibold leading-[1.06] tracking-[-0.03em] text-foreground sm:text-[3.2rem]">
+            Start free.
+            <span className="headline-gradient mt-1 block">Upgrade via UPI when ready.</span>
           </h1>
-          <p className="text-slate-300 text-sm sm:text-base">
-            No credit card is collected at signup. After your 48-hour Pro evaluation period, choose the plan that matches your gym size and branch count.
+          <p className="animate-rise mt-5 max-w-xl text-pretty text-[15px] leading-relaxed text-muted-foreground md:text-[17px] [animation-delay:80ms]">
+            No card at signup. After your 48-hour Pro evaluation, choose the plan that matches your
+            gym size and branch count.
           </p>
         </div>
 
-        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-          {plans.map((plan) => {
+        <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {plans.map((plan, index) => {
             const highlighted = plan.slug === "growth-monthly";
             return (
-              <div
-                key={plan.slug}
-                className={`rounded-xl border p-6 flex flex-col justify-between space-y-6 ${
-                  highlighted
-                    ? "border-emerald-500 bg-slate-900"
-                    : "border-slate-800 bg-slate-950"
-                }`}
-              >
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-xl font-bold text-white">{plan.name}</h2>
-                    {highlighted && (
-                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-medium text-emerald-300">
-                        Popular
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-sm text-slate-400">{plan.description}</p>
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-3xl font-bold text-white">
-                      ₹{plan.priceInr.toLocaleString("en-IN")}
-                    </span>
-                    <span className="text-xs text-slate-400">
-                      / {plan.billingCycleDays} days
-                    </span>
-                  </div>
-                  <div className="text-xs text-slate-300 space-y-1 border-t border-slate-800 pt-3">
-                    <p>
-                      Members:{" "}
-                      <strong>
-                        {plan.maxMembers === null ? "Unlimited" : `Up to ${plan.maxMembers}`}
-                      </strong>
-                    </p>
-                    <p>
-                      Locations:{" "}
-                      <strong>
-                        {plan.maxLocations === null ? "Unlimited" : `Up to ${plan.maxLocations}`}
-                      </strong>
-                    </p>
-                  </div>
-                  <ul className="space-y-2 text-sm text-slate-300">
-                    {plan.features.map((feat) => (
-                      <li key={feat} className="flex items-start gap-2">
-                        <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
-                        <span>{feat}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <Link
-                  href={
-                    session?.user?.id
-                      ? `/dashboard/billing?plan=${encodeURIComponent(plan.slug)}`
-                      : "/signup"
-                  }
-                  className={`block w-full text-center rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${
+              <Reveal key={plan.slug} delay={index * 70}>
+                <div
+                  className={`tile tile-hover flex h-full flex-col justify-between p-6 ${
                     highlighted
-                      ? "bg-emerald-500 text-slate-950 hover:bg-emerald-400"
-                      : "border border-slate-700 text-white hover:bg-slate-900"
+                      ? "border-primary/35 bg-gradient-to-b from-primary/[0.06] to-card dark:from-primary/[0.12] dark:to-transparent"
+                      : ""
                   }`}
                 >
-                  {session?.user?.id
-                    ? `Pay ₹${plan.priceInr.toLocaleString("en-IN")} via YouPI-PG`
-                    : "Start 48-Hour Trial"}
-                </Link>
-              </div>
+                  <div>
+                    <div className="flex items-start justify-between gap-3">
+                      <h2 className="text-[15px] font-semibold text-foreground">{plan.name}</h2>
+                      {highlighted && (
+                        <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[10.5px] font-semibold text-primary">
+                          Most popular
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-2.5 text-[12.5px] leading-relaxed text-muted-foreground">
+                      {plan.description}
+                    </p>
+
+                    <p className="mt-5 flex items-baseline gap-1">
+                      <span className="text-[2rem] font-semibold tracking-tight text-foreground">
+                        ₹{plan.priceInr.toLocaleString("en-IN")}
+                      </span>
+                      <span className="text-[12px] text-muted-foreground">
+                        / {plan.billingCycleDays} days
+                      </span>
+                    </p>
+
+                    <div className="mt-4 flex flex-wrap gap-2 border-t border-border pt-4 text-[11.5px] text-muted-foreground">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                        {plan.maxMembers === null
+                          ? "Unlimited members"
+                          : `${plan.maxMembers} members`}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+                        {plan.maxLocations === null
+                          ? "Unlimited locations"
+                          : `${plan.maxLocations} locations`}
+                      </span>
+                    </div>
+
+                    <ul className="mt-5 space-y-2.5">
+                      {plan.features.map((feat) => (
+                        <li
+                          key={feat}
+                          className="flex items-start gap-2 text-[12.5px] leading-relaxed text-muted-foreground"
+                        >
+                          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+                          <span>{feat}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <Link
+                    href={
+                      session?.user?.id
+                        ? `/dashboard/billing?plan=${encodeURIComponent(plan.slug)}`
+                        : "/signup"
+                    }
+                    className={`group mt-7 inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-[13px] font-semibold transition-all duration-300 ${
+                      highlighted
+                        ? "bg-primary text-primary-foreground hover:opacity-90"
+                        : "border border-border text-foreground hover:border-primary/40"
+                    }`}
+                  >
+                    {session?.user?.id
+                      ? `Pay ₹${plan.priceInr.toLocaleString("en-IN")} via UPI`
+                      : "Start 48-hour trial"}
+                    <ArrowRight
+                      className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-0.5"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </div>
+              </Reveal>
             );
           })}
         </div>
+
+        <Reveal className="mt-10">
+          <div className="tile-flat flex flex-col items-start justify-between gap-3 px-5 py-4 text-[12.5px] text-muted-foreground sm:flex-row sm:items-center">
+            <p>All prices are in INR. No setup fee, no forced auto-debit.</p>
+            <p>Your records stay readable if a plan lapses.</p>
+          </div>
+        </Reveal>
       </div>
     </PublicSiteChrome>
   );

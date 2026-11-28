@@ -1,4 +1,3 @@
-import { randomBytes } from "node:crypto";
 
 export const MIN_GYM_SLUG_LENGTH = 3;
 export const MAX_GYM_SLUG_LENGTH = 50;
@@ -96,13 +95,28 @@ export function normalizeSlugCandidate(raw: string): string {
 }
 
 /**
+ * Six hex characters from a cryptographically strong source when available.
+ * Deliberately avoids `node:crypto` so this module stays importable from client
+ * components (the signup form reuses the slug helpers).
+ */
+function randomSlugSuffix(): string {
+  const cryptoApi = globalThis.crypto;
+  if (cryptoApi && typeof cryptoApi.getRandomValues === "function") {
+    const bytes = new Uint8Array(3);
+    cryptoApi.getRandomValues(bytes);
+    return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  }
+  return Math.random().toString(16).slice(2, 8).padEnd(6, "0");
+}
+
+/**
  * Append a short collision-resolution suffix while respecting MAX_GYM_SLUG_LENGTH.
  */
 export function appendSlugSuffix(
   base: string,
-  suffix: string = randomBytes(3).toString("hex"),
+  suffix: string = randomSlugSuffix(),
 ): string {
-  const cleanSuffix = normalizeSlugCandidate(suffix) || randomBytes(3).toString("hex");
+  const cleanSuffix = normalizeSlugCandidate(suffix) || randomSlugSuffix();
   const maxBaseLength = Math.max(
     MIN_GYM_SLUG_LENGTH,
     MAX_GYM_SLUG_LENGTH - 1 - cleanSuffix.length,

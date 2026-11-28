@@ -2,7 +2,7 @@
 
 import useSWR from "swr";
 import Link from "next/link";
-import { Bot, Target, Sparkles } from "lucide-react";
+import { Bot, Database, Target } from "lucide-react";
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 import { RenewalsChasePanel } from "@/components/renewals/RenewalsChasePanel";
 import { ApprovalsQueuePanel } from "@/components/approvals/ApprovalsQueuePanel";
@@ -67,7 +67,7 @@ export default function AgentWorkspacePage() {
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
-              <Sparkles className="h-4 w-4" />
+              <Database className="h-4 w-4" />
               Gym facts (nightly)
             </CardTitle>
           </CardHeader>

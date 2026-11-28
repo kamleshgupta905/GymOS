@@ -291,7 +291,7 @@ export default async function DashboardPage() {
         </Button>
       </div>
 
-      <div className="grid min-w-0 gap-4 md:grid-cols-2 lg:grid-cols-5">
+      <div className="grid min-w-0 gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Total Members"
           value={stats.totalMembers.toString()}

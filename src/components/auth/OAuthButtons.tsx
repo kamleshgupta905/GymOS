@@ -29,7 +29,7 @@ export function OAuthButtons({ callbackUrl = "/dashboard", disabled }: OAuthButt
         variant="outline"
         disabled={disabled || loadingProvider !== null}
         onClick={() => handleOAuth("google")}
-        className="w-full h-11 bg-white/5 border-white/10 text-white hover:bg-white/10 hover:text-white"
+        className="h-11 w-full border border-border bg-card text-foreground hover:bg-muted hover:text-foreground"
       >
         {loadingProvider === "google" ? (
           <Loader2 className="h-4 w-4 animate-spin mr-2" />
@@ -43,7 +43,7 @@ export function OAuthButtons({ callbackUrl = "/dashboard", disabled }: OAuthButt
         variant="outline"
         disabled={disabled || loadingProvider !== null}
         onClick={() => handleOAuth("github")}
-        className="w-full h-11 bg-white/5 border-white/10 text-white hover:bg-white/10 hover:text-white"
+        className="h-11 w-full border border-border bg-card text-foreground hover:bg-muted hover:text-foreground"
       >
         {loadingProvider === "github" ? (
           <Loader2 className="h-4 w-4 animate-spin mr-2" />
@@ -79,10 +79,10 @@ export function AuthDivider({ label = "or" }: { label?: string }) {
   return (
     <div className="relative my-6">
       <div className="absolute inset-0 flex items-center">
-        <span className="w-full border-t border-white/10" />
+        <span className="w-full border-t border-border" />
       </div>
       <div className="relative flex justify-center text-xs uppercase">
-        <span className="bg-transparent px-2 text-white/40">{label}</span>
+        <span className="bg-card px-2 text-muted-foreground">{label}</span>
       </div>
     </div>
   );
