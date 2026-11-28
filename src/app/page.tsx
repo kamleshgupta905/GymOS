@@ -1,6 +1,7 @@
 import Link from "next/link";
-import { auth } from "@/lib/auth";
 import { PublicSiteChrome } from "@/components/public/PublicSiteChrome";
+
+export const dynamic = "force-static";
 import {
   ArrowRight,
   Building2,
@@ -86,9 +87,8 @@ const PLAN_HIGHLIGHTS = [
   },
 ] as const;
 
-export default async function HomePage() {
-  const session = await auth().catch(() => null);
-  const isAuthenticated = Boolean(session?.user?.id);
+export default function HomePage() {
+  const isAuthenticated = false;
 
   return (
     <PublicSiteChrome isAuthenticated={isAuthenticated}>

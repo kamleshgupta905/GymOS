@@ -17,7 +17,7 @@ const logger = createLogger("app");
 
 const inter = Inter({ subsets: ["latin"] });
 
-const OG_IMAGE_PATH = "/og-gymos.jpg?v=2";
+const OG_IMAGE_PATH = "/og-gymos-card.jpg";
 
 export const metadata: Metadata = {
   metadataBase: getMetadataBaseUrl(),
@@ -34,6 +34,7 @@ export const metadata: Metadata = {
     images: [
       {
         url: OG_IMAGE_PATH,
+        secureUrl: `${getMetadataBaseUrl().toString().replace(/\/+$/, "")}${OG_IMAGE_PATH}`,
         width: 1200,
         height: 630,
         type: "image/jpeg",
