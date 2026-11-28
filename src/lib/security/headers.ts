@@ -11,15 +11,33 @@ const isLocalDev = process.env.NODE_ENV === "development";
  */
 const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 
+function getConfiguredYoupiOrigin(): string | null {
+  const raw = (
+    process.env.NEXT_PUBLIC_YOUPI_BASE_URL ||
+    process.env.YOUPI_BASE_URL ||
+    process.env.YOUPI_PG_LIVE_BASE_URL ||
+    ""
+  ).trim();
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "https:" ? parsed.origin : null;
+  } catch {
+    return null;
+  }
+}
+
 export function buildContentSecurityPolicy(): string {
+  const youpiOrigin = getConfiguredYoupiOrigin();
+  const extraOrigins = youpiOrigin ? ` ${youpiOrigin}` : "";
   const directives = [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline' ${TURNSTILE_ORIGIN}${isLocalDev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'unsafe-inline' ${TURNSTILE_ORIGIN}${extraOrigins}${isLocalDev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     "connect-src 'self' https: wss:",
-    `frame-src 'self' ${TURNSTILE_ORIGIN}`,
+    `frame-src 'self' ${TURNSTILE_ORIGIN}${extraOrigins}`,
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",

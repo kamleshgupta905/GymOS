@@ -32,8 +32,7 @@ const mockCreateOrExtendMembership = createOrExtendMembership as jest.Mock;
 const txStore: Record<string, Record<string, unknown>> = {};
 const createdPayments: Array<Record<string, unknown>> = [];
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const mockPrismaClient: Record<string, any> = {
+const mockPrismaClient: Record<string, unknown> = {
   paymentTransaction: {
     findFirst: jest.fn(async ({ where }: { where: Record<string, unknown> }) => {
       if (where.utrNumber && where.NOT && typeof where.NOT === "object") {

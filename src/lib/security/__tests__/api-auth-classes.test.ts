@@ -13,6 +13,8 @@ describe("api-auth-classes", () => {
 
   it("classifies webhook routes as WEBHOOK_SIGNED", () => {
     expect(classifyRoute("/api/webhooks/razorpay")).toBe(ApiAuthClass.WEBHOOK_SIGNED);
+    expect(classifyRoute("/api/webhooks/youpi-pg")).toBe(ApiAuthClass.WEBHOOK_SIGNED);
+    expect(classifyRoute("/api/payments/youpi-webhook")).toBe(ApiAuthClass.WEBHOOK_SIGNED);
     expect(bypassesSessionMiddleware(ApiAuthClass.WEBHOOK_SIGNED)).toBe(true);
   });
 

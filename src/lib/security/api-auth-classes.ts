@@ -47,7 +47,7 @@ export function classifyRoute(pathname: string): ApiAuthClassValue {
   if (pathname.startsWith("/api/cron")) {
     return ApiAuthClass.CRON_BEARER;
   }
-  if (pathname.startsWith("/api/webhooks")) {
+  if (pathname.startsWith("/api/webhooks") || pathname === "/api/payments/youpi-webhook") {
     return ApiAuthClass.WEBHOOK_SIGNED;
   }
   if (pathname.startsWith("/api/v1")) {
