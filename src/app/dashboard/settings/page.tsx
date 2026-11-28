@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { createLogger } from "@/lib/logger";
 import { LanguageSwitcher } from "@/components/i18n/locale-provider";
 import { ServicesCatalogCard } from "@/components/settings/ServicesCatalogCard";
+import { YoupiPlansCollectCard } from "@/components/payments/YoupiPlansCollectCard";
 import { WhatsAppLifecycleTemplatesCard } from "@/components/settings/WhatsAppLifecycleTemplatesCard";
 import { BranchLocationsCard } from "@/components/settings/BranchLocationsCard";
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
@@ -1132,6 +1133,7 @@ export default function SettingsPage() {
               </div>
             </CardContent>
           </Card>
+          <YoupiPlansCollectCard plans={plans} />
           <ServicesCatalogCard />
         </TabsContent>
 

@@ -463,7 +463,7 @@ function readLiveConfigField(
   name: keyof YoupiPgLiveEnvOverride,
   override?: YoupiPgLiveEnvOverride,
 ): string {
-  if (override && override[name] !== undefined) {
+  if (override !== undefined) {
     return String(override[name] ?? "").trim();
   }
   return (readEnvVar(name) ?? "").trim();

@@ -231,6 +231,7 @@ model Gym {
   SupportTicket         SupportTicket[]
   PasswordResetToken    PasswordResetToken[]
   FcmDeviceToken        FcmDeviceToken[]
+  PaymentTransaction    PaymentTransaction[]
 
   @@unique([id, accountId])
   @@index([accountId])
@@ -573,6 +574,7 @@ model Member {
   OverdueTracking      OverdueTracking[]
   ClassBooking         ClassBooking[]
   PaymentCheckoutLink  PaymentCheckoutLink[]
+  PaymentTransaction   PaymentTransaction[]
   DietPlanAssignment   DietPlanAssignment[]
   OrderLine            OrderLine[]
   SupplementGstInvoice SupplementGstInvoice[]
@@ -710,8 +712,9 @@ model Plan {
   updatedAt    DateTime     @updatedAt
   Gym          Gym          @relation(fields: [gymId], references: [id], onDelete: Cascade)
   Service      Service?     @relation(fields: [serviceId], references: [id], onDelete: SetNull)
-  Membership   Membership[]
-  Payment      Payment[]
+  Membership         Membership[]
+  Payment            Payment[]
+  PaymentTransaction PaymentTransaction[]
 
   @@index([gymId])
   @@unique([id, gymId])
@@ -909,6 +912,8 @@ model User {
   VerifiedSaasPaymentOrders      SaasPaymentOrder[]      @relation("SaasPaymentOrderVerifier")
   SaasPaymentOrderEvents         SaasPaymentOrderEvent[] @relation("SaasPaymentOrderEventActor")
   SupportTicketsCreated          SupportTicket[]         @relation("SupportTicketCreator")
+  CreatedPaymentTransactions     PaymentTransaction[]    @relation("PaymentTransactionCreator")
+  VerifiedPaymentTransactions    PaymentTransaction[]    @relation("PaymentTransactionVerifier")
 
   @@index([accountId])
   @@index([isSuperAdmin])
@@ -2303,4 +2308,44 @@ model SaasPaymentOrderEvent {
 
   @@index([orderId, createdAt])
   @@index([accountId, createdAt])
+}
+
+enum PaymentTransactionStatus {
+  PENDING
+  OBSERVED_SUCCESS
+  VERIFIED
+  FAILED
+  EXPIRED
+}
+
+/// Automated & manual-UTR verified YouPI-PG UPI transactions for Gym memberships & renewals.
+model PaymentTransaction {
+  id               String                   @id @default(cuid())
+  gymId            String                   @db.Uuid
+  orderId          String                   @unique
+  memberId         String
+  planId           String
+  amount           Decimal                  @db.Decimal(10, 2)
+  status           PaymentTransactionStatus @default(PENDING)
+  utrNumber        String?                  @unique
+  rawPayload       Json?
+  youpiPaymentId   String?
+  checkoutUrl      String?
+  customerName     String?
+  customerPhone    String?
+  createdByUserId  String?
+  verifiedByUserId String?
+  verifiedAt       DateTime?
+  appliedPaymentId String?                  @unique
+  createdAt        DateTime                 @default(now())
+  updatedAt        DateTime                 @updatedAt
+  Gym              Gym                      @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  Member           Member                   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  Plan             Plan                     @relation(fields: [planId], references: [id], onDelete: Restrict)
+  CreatedByUser    User?                    @relation("PaymentTransactionCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  VerifiedByUser   User?                    @relation("PaymentTransactionVerifier", fields: [verifiedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([gymId, status, createdAt])
+  @@index([memberId, createdAt])
+  @@index([youpiPaymentId])
 }

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SelectNative } from "@/components/ui/select-native";
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
+import { YoupiCheckoutButton } from "@/components/payments/YoupiCheckoutButton";
 import { PaymentMethod } from "@prisma/client";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { toast } from "sonner";
@@ -230,10 +231,21 @@ export default function MemberRenewPage() {
             onChange={(e) => setForm({ ...form, notes: e.target.value })}
           />
         </div>
-        <Button type="submit" disabled={submitting} className="gap-2">
-          {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-          Record renewal payment
-        </Button>
+        <div className="flex flex-wrap items-start gap-3">
+          <Button type="submit" disabled={submitting} className="gap-2">
+            {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            Record renewal payment
+          </Button>
+          <YoupiCheckoutButton
+            memberId={memberId}
+            planId={form.planId}
+            amount={Number(form.amount) || 0}
+            customerName={member.name}
+            customerPhone={member.phone}
+            disabled={!form.planId || !(Number(form.amount) > 0)}
+            onPaid={() => router.refresh()}
+          />
+        </div>
       </form>
     </div>
   );

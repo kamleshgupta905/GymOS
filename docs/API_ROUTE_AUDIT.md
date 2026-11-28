@@ -2,8 +2,8 @@
 
 Auto-generated route inventory (`npm run audit:api-routes`). Regenerate after API changes.
 
-**Generated:** 2026-11-27  
-**Routes:** 195 · **Migrated:** 166 · **Partial:** 27 · **Direct Prisma:** 2
+**Generated:** 2026-11-28  
+**Routes:** 202 · **Migrated:** 172 · **Partial:** 27 · **Direct Prisma:** 3
 
 Regenerate: `npm run audit:api-routes`
 
@@ -130,6 +130,7 @@ Regenerate: `npm run audit:api-routes`
 | `/api/payments` | payments | no | yes | migrated |
 | `/api/payments/[id]` | payments | no | yes | migrated |
 | `/api/payments/[id]/send-bill` | payments | no | yes | migrated |
+| `/api/payments/create-order` | payments | no | yes | migrated |
 | `/api/payments/deduplicate` | payments | no | yes | migrated |
 | `/api/payments/fix-missing-memberships` | payments | no | yes | migrated |
 | `/api/payments/from-whatsapp` | payments | no | yes | migrated |
@@ -137,7 +138,11 @@ Regenerate: `npm run audit:api-routes`
 | `/api/payments/quick-entry` | payments | no | yes | migrated |
 | `/api/payments/razorpay/create-link` | payments | no | yes | migrated |
 | `/api/payments/sent-status` | payments | no | yes | migrated |
+| `/api/payments/status/[orderId]` | payments | no | yes | migrated |
 | `/api/payments/sync-memberships` | payments | no | yes | migrated |
+| `/api/payments/transactions` | payments | no | yes | migrated |
+| `/api/payments/transactions/[orderId]/verify` | payments | no | yes | migrated |
+| `/api/payments/youpi-webhook` | payments | no | yes | migrated |
 | `/api/plans` | memberships | yes | yes | partial |
 | `/api/plans/[id]` | memberships | no | yes | migrated |
 | `/api/platform/audit-logs` | platform | no | yes | migrated |
@@ -169,6 +174,7 @@ Regenerate: `npm run audit:api-routes`
 | `/api/saas/sandbox-orders` | platform | no | yes | migrated |
 | `/api/saas/subscription` | platform | no | yes | migrated |
 | `/api/saas/support` | platform | no | yes | migrated |
+| `/api/saas/youpi-orders` | platform | no | no | direct-prisma |
 | `/api/salaries` | finance | no | yes | migrated |
 | `/api/salaries/[id]` | finance | yes | yes | partial |
 | `/api/services` | platform | no | yes | migrated |
@@ -204,6 +210,7 @@ Regenerate: `npm run audit:api-routes`
 | `/api/whatsapp/templates` | communications | no | yes | migrated |
 | `/api/whatsapp/templates/[id]` | communications | no | yes | migrated |
 | `/api/workouts` | workouts | no | yes | migrated |
+| `/api/workspace/sample-data` | platform | no | yes | migrated |
 
 ## M0.3 priority (next 15)
 

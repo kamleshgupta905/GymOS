@@ -28,6 +28,7 @@ import {
   DashboardQuickEntryButton,
   DashboardQuickEntryPanel,
 } from "@/components/dashboard/dashboard-quick-entry";
+import { YoupiReconciliationPanel } from "@/components/payments/YoupiReconciliationPanel";
 
 interface Payment {
   id: string;
@@ -200,6 +201,7 @@ export default function PaymentsPage() {
 
   const [showQuickEntry, setShowQuickEntry] = useState(false);
   const [deletingPaymentId, setDeletingPaymentId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<"all" | "upi">("all");
   const { enqueueAction, isQueued } = useActionQueue();
 
   const params = new URLSearchParams();
@@ -438,6 +440,36 @@ export default function PaymentsPage() {
           triggerPaymentUpdate(); // Update sidebar counts
         }}
       />
+
+      <div className="flex items-center gap-2 border-b border-border pb-2">
+        <Button
+          type="button"
+          size="sm"
+          variant={activeTab === "all" ? "default" : "ghost"}
+          onClick={() => setActiveTab("all")}
+        >
+          All Payments
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant={activeTab === "upi" ? "default" : "ghost"}
+          onClick={() => setActiveTab("upi")}
+        >
+          UPI Payments
+        </Button>
+      </div>
+
+      {activeTab === "upi" ? (
+        <YoupiReconciliationPanel
+          isAdmin={session?.user?.role === "ADMIN"}
+          onVerified={() => {
+            void fetchPayments();
+            triggerPaymentUpdate();
+          }}
+        />
+      ) : (
+        <>
 
       {/* Filters */}
       <div className="bg-card rounded-lg shadow-md p-3 border border-border min-w-0 overflow-hidden">
@@ -701,6 +733,9 @@ export default function PaymentsPage() {
           </>
         )}
       </div>
+
+        </>
+      )}
 
       {/* WhatsApp Import Modal */}
       {showWhatsAppImport && (
