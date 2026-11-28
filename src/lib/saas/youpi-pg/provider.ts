@@ -108,6 +108,30 @@ export function parseRupeesStringToPaise(raw: string): number {
   return total;
 }
 
+export function invokePinnedDnsLookup(
+  pinnedAddress: DnsAddressRecord,
+  options: unknown,
+  callback: (...args: unknown[]) => void,
+): void {
+  const wantsAll =
+    typeof options === "object" &&
+    options !== null &&
+    "all" in options &&
+    Boolean((options as { all?: unknown }).all);
+
+  if (wantsAll) {
+    callback(null, [
+      {
+        address: pinnedAddress.address,
+        family: pinnedAddress.family,
+      },
+    ]);
+    return;
+  }
+
+  callback(null, pinnedAddress.address, pinnedAddress.family);
+}
+
 async function defaultPinnedHttpsPost(params: {
   endpointUrl: string;
   pinnedAddress: DnsAddressRecord;
@@ -130,8 +154,12 @@ async function defaultPinnedHttpsPost(params: {
           Host: parsed.host,
           "Content-Length": String(Buffer.byteLength(params.body, "utf8")),
         },
-        lookup: (_hostname, _options, callback) => {
-          callback(null, params.pinnedAddress.address, params.pinnedAddress.family);
+        lookup: (_hostname, options, callback) => {
+          invokePinnedDnsLookup(
+            params.pinnedAddress,
+            options,
+            callback as unknown as (...args: unknown[]) => void,
+          );
         },
         timeout: params.timeoutMs,
       },

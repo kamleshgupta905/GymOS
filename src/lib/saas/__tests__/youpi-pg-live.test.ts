@@ -6,7 +6,10 @@ jest.mock("@/lib/auth", () => ({
 }));
 
 import { assertYoupiPgLiveConfig } from "@/lib/saas/youpi-pg/config";
-import { YoupiPgLiveProvider } from "@/lib/saas/youpi-pg/provider";
+import {
+  invokePinnedDnsLookup,
+  YoupiPgLiveProvider,
+} from "@/lib/saas/youpi-pg/provider";
 import {
   createLiveYoupiSaasOrder,
   processYoupiPgLiveWebhook,
@@ -340,5 +343,17 @@ describe("YouPI-PG Live instant checkout & webhook auto-activation", () => {
     expect(session.providerSessionId).toBe("yp_live_queue_1");
     expect(session.checkoutUrl).toBe("https://pay.example.com/checkout/yp_live_queue_1");
     expect(session.status).toBe("PENDING");
+  });
+
+  it("handles both Node.js lookup options.all=true and single-address callbacks", () => {
+    const pinned = { address: "13.54.6.1", family: 4 as const };
+
+    const allCb = jest.fn();
+    invokePinnedDnsLookup(pinned, { all: true, family: 0 }, allCb);
+    expect(allCb).toHaveBeenCalledWith(null, [{ address: "13.54.6.1", family: 4 }]);
+
+    const singleCb = jest.fn();
+    invokePinnedDnsLookup(pinned, { family: 4 }, singleCb);
+    expect(singleCb).toHaveBeenCalledWith(null, "13.54.6.1", 4);
   });
 });
