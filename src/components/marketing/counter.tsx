@@ -13,8 +13,9 @@ type CounterProps = {
 };
 
 /**
- * Counts from zero to `to` the first time it scrolls into view.
- * Respects `prefers-reduced-motion` by rendering the final value immediately.
+ * Renders the final value in the server HTML (so no-JS users and crawlers see
+ * the real number) and counts up from zero the first time it scrolls into view.
+ * Respects `prefers-reduced-motion` by keeping the final value.
  */
 export function Counter({
   to,
@@ -26,7 +27,7 @@ export function Counter({
 }: CounterProps) {
   const ref = React.useRef<HTMLSpanElement | null>(null);
   const started = React.useRef(false);
-  const [value, setValue] = React.useState(0);
+  const [value, setValue] = React.useState(to);
 
   React.useEffect(() => {
     const node = ref.current;
@@ -36,7 +37,7 @@ export function Counter({
       typeof window.matchMedia === "function" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    if (reduceMotion || typeof IntersectionObserver === "undefined") {
+    if (reduceMotion || typeof IntersectionObserver === "undefined" || to === 0) {
       setValue(to);
       return;
     }
@@ -45,6 +46,7 @@ export function Counter({
 
     const run = () => {
       const start = performance.now();
+      setValue(0);
       const step = (now: number) => {
         const progress = Math.min((now - start) / duration, 1);
         const eased = 1 - Math.pow(1 - progress, 3);

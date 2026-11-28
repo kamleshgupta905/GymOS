@@ -33,6 +33,7 @@ import { useSession } from "next-auth/react"
 import { usePathname } from "next/navigation"
 
 import { APP_NAME, APP_TAGLINE } from "@/lib/site-config"
+import { BrandMark } from "@/components/brand-mark"
 import { NavMain } from "@/components/nav-main"
 import { NavUser } from "@/components/nav-user"
 import { useSidebarCounts } from "@/hooks/use-sidebar-counts"
@@ -257,9 +258,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <Link href="/dashboard">
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm shadow-primary/25">
-                  <Dumbbell className="h-4 w-4" aria-hidden="true" />
-                </div>
+                <BrandMark size={32} />
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-semibold">{APP_NAME}</span>
                   <span className="truncate text-xs text-muted-foreground">{APP_TAGLINE}</span>

@@ -61,12 +61,15 @@ export function MemberPhotoCard({ memberId, name, photo, onPhotoChange }: Member
   };
 
   return (
-    <div className="mb-6 flex flex-col gap-4 rounded-xl border border-border bg-card/40 p-4 sm:flex-row sm:items-center">
+    <div className="mb-6 flex flex-col gap-4 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center">
       <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full border border-border bg-muted">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={displayPhoto} alt={`${name} photo`} className="h-full w-full object-cover" />
-        <div className="absolute inset-0 flex items-center justify-center bg-black/0">
-          <Camera className="h-5 w-5 text-white opacity-0" aria-hidden />
+        <div className="group absolute inset-0 flex cursor-pointer items-center justify-center bg-black/0 transition-colors hover:bg-black/45">
+          <Camera
+            className="h-5 w-5 text-white opacity-0 transition-opacity group-hover:opacity-100"
+            aria-hidden
+          />
         </div>
       </div>
 

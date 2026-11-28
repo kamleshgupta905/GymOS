@@ -253,7 +253,7 @@ function KanbanColumn({
       <div className={`rounded-t-xl border-2 border-b-0 p-4 ${colorClasses[column.color as keyof typeof colorClasses]}`}>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
-            <div className="p-2 rounded-lg bg-white/50 dark:bg-black/20">
+            <div className="p-2 rounded-lg bg-muted">
               <Icon className={`h-5 w-5 ${textColorClasses[column.color as keyof typeof textColorClasses]}`} />
             </div>
             <h3 className={`text-sm font-bold uppercase tracking-wide ${textColorClasses[column.color as keyof typeof textColorClasses]}`}>

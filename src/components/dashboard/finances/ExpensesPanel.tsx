@@ -383,7 +383,7 @@ export const ExpensesPanel = forwardRef<ExpensesPanelHandle, ExpensesPanelProps>
                 placeholder="Search expenses..."
                 value={filters.search}
                 onChange={(e) => onFiltersChange({ ...filters, search: e.target.value })}
-                className="w-full px-4 py-2.5 border border-input rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all bg-white bg-background text-foreground font-medium placeholder:text-muted-foreground"
+                className="w-full px-4 py-2.5 border border-input rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all bg-background text-foreground font-medium placeholder:text-muted-foreground"
               />
             </div>
             <div>
@@ -393,7 +393,7 @@ export const ExpensesPanel = forwardRef<ExpensesPanelHandle, ExpensesPanelProps>
                 onChange={(e) =>
                   onFiltersChange({ ...filters, category: e.target.value as ExpenseCategory | "" })
                 }
-                className="w-full px-4 py-2.5 border border-input rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all bg-white bg-background text-foreground font-medium"
+                className="w-full px-4 py-2.5 border border-input rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all bg-background text-foreground font-medium"
               >
                 <option value="">All Categories</option>
                 {Object.values(ExpenseCategory).map((cat) => (
@@ -410,7 +410,7 @@ export const ExpensesPanel = forwardRef<ExpensesPanelHandle, ExpensesPanelProps>
                 onChange={(e) =>
                   onFiltersChange({ ...filters, type: e.target.value as ExpenseType | "" })
                 }
-                className="w-full px-4 py-2.5 border border-input rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all bg-white bg-background text-foreground font-medium"
+                className="w-full px-4 py-2.5 border border-input rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all bg-background text-foreground font-medium"
               >
                 <option value="">All Types</option>
                 <option value="RECURRING">Recurring</option>
@@ -424,7 +424,7 @@ export const ExpensesPanel = forwardRef<ExpensesPanelHandle, ExpensesPanelProps>
                 onChange={(e) =>
                   onFiltersChange({ ...filters, status: e.target.value as ExpenseStatus | "" })
                 }
-                className="w-full px-4 py-2.5 border border-input rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all bg-white bg-background text-foreground font-medium"
+                className="w-full px-4 py-2.5 border border-input rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all bg-background text-foreground font-medium"
               >
                 <option value="">All Statuses</option>
                 <option value="PENDING">Pending</option>
@@ -438,7 +438,7 @@ export const ExpensesPanel = forwardRef<ExpensesPanelHandle, ExpensesPanelProps>
                 type="date"
                 value={filters.startDate}
                 onChange={(e) => onFiltersChange({ ...filters, startDate: e.target.value })}
-                className="w-full px-4 py-2.5 border border-input rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all bg-white bg-background text-foreground font-medium"
+                className="w-full px-4 py-2.5 border border-input rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all bg-background text-foreground font-medium"
               />
             </div>
             <div>
@@ -447,7 +447,7 @@ export const ExpensesPanel = forwardRef<ExpensesPanelHandle, ExpensesPanelProps>
                 type="date"
                 value={filters.endDate}
                 onChange={(e) => onFiltersChange({ ...filters, endDate: e.target.value })}
-                className="w-full px-4 py-2.5 border border-input rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all bg-white bg-background text-foreground font-medium"
+                className="w-full px-4 py-2.5 border border-input rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all bg-background text-foreground font-medium"
               />
             </div>
           </div>

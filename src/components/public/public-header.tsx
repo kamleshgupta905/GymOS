@@ -4,8 +4,9 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { ArrowRight, Dumbbell, Menu, X } from "lucide-react";
+import { ArrowRight, Menu, X } from "lucide-react";
 import { APP_NAME, APP_TAGLINE } from "@/lib/site-config";
+import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { cn } from "@/lib/utils";
 
@@ -49,9 +50,10 @@ export function PublicHeader({ isAuthenticated = false }: { isAuthenticated?: bo
           className="group flex items-center gap-2.5 font-semibold tracking-tight"
           aria-label={`${APP_NAME} home`}
         >
-          <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 via-emerald-500 to-teal-600 text-[#04120c] shadow-sm shadow-emerald-600/20 transition-transform duration-500 group-hover:scale-105">
-            <Dumbbell className="h-[18px] w-[18px]" aria-hidden="true" />
-          </span>
+          <BrandMark
+            size={36}
+            className="transition-transform duration-500 group-hover:scale-105"
+          />
           <span className="flex flex-col leading-none">
             <span className="text-[15px] font-semibold text-foreground">{APP_NAME}</span>
             <span className="mt-1 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">

@@ -6,13 +6,13 @@ import {
   ArrowLeft,
   Building2,
   CheckCircle2,
-  Dumbbell,
   Globe,
   Loader2,
   Mail,
   ShieldCheck,
   User,
 } from "lucide-react";
+import { BrandMark } from "@/components/brand-mark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -234,11 +234,11 @@ function OAuthOnboardingForm() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+    <div className="min-h-screen bg-background text-foreground flex flex-col">
       <header className="relative z-10 p-6">
         <a
           href={MARKETING_SITE_URL}
-          className="inline-flex items-center gap-2 text-slate-400 hover:text-white transition-colors"
+          className="inline-flex items-center gap-2 text-muted-foreground hover:text-foreground transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
           <span className="text-sm">Back to {MARKETING_SITE_LABEL}</span>
@@ -248,20 +248,18 @@ function OAuthOnboardingForm() {
       <main className="relative z-10 flex-1 flex items-center justify-center p-6">
         <div className="w-full max-w-md">
           <div className="text-center mb-6">
-            <div className="inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500 text-slate-950 shadow-sm mb-4">
-              <Dumbbell className="h-8 w-8" />
-            </div>
-            <h1 className="text-2xl font-bold tracking-tight mb-1 text-white">
+            <BrandMark size={56} className="mb-4" />
+            <h1 className="text-2xl font-bold tracking-tight mb-1 text-foreground">
               Set up your gym workspace
             </h1>
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-muted-foreground">
               Start your 48-hour {APP_NAME} Pro trial (up to 5 locations, unlimited members)
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-xl">
+          <div className="rounded-2xl border border-border bg-card p-8 shadow-xl">
             {loadingPreview ? (
-              <div className="flex flex-col items-center justify-center py-8 gap-3 text-white/60">
+              <div className="flex flex-col items-center justify-center py-8 gap-3 text-foreground/60">
                 <Loader2 className="h-6 w-6 animate-spin" />
                 <p className="text-sm">Verifying your Google account...</p>
               </div>
@@ -273,16 +271,16 @@ function OAuthOnboardingForm() {
                 >
                   {previewError}
                 </div>
-                <Button asChild className="w-full bg-orange-500 hover:bg-orange-600 text-white">
+                <Button asChild className="w-full bg-orange-500 hover:bg-orange-600 text-foreground">
                   <Link href="/login">Return to Sign in</Link>
                 </Button>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="rounded-xl border border-white/10 bg-white/5 p-3 space-y-1.5 text-xs text-white/75">
+                <div className="rounded-xl border border-white/10 bg-white/5 p-3 space-y-1.5 text-xs text-foreground/75">
                   <div className="flex items-center gap-2">
                     <User className="h-3.5 w-3.5 text-orange-400" />
-                    <span className="font-medium text-white">{preview?.name}</span>
+                    <span className="font-medium text-foreground">{preview?.name}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Mail className="h-3.5 w-3.5 text-orange-400" />
@@ -295,11 +293,11 @@ function OAuthOnboardingForm() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="gymName" className="text-white/80">
+                  <Label htmlFor="gymName" className="text-foreground/80">
                     Gym / Studio Name
                   </Label>
                   <div className="relative">
-                    <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-white/40" />
+                    <Building2 className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-foreground/40" />
                     <Input
                       id="gymName"
                       value={gymName}
@@ -308,17 +306,17 @@ function OAuthOnboardingForm() {
                       required
                       minLength={2}
                       maxLength={80}
-                      className="pl-10 h-11 bg-white/5 border-white/10 text-white placeholder:text-white/30"
+                      className="pl-10 h-11 bg-white/5 border-white/10 text-foreground placeholder:text-foreground/30"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <Label htmlFor="slug" className="text-white/80">
+                  <Label htmlFor="slug" className="text-foreground/80">
                     Workspace URL Slug
                   </Label>
                   <div className="relative">
-                    <Globe className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-white/40" />
+                    <Globe className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-foreground/40" />
                     <Input
                       id="slug"
                       value={slug}
@@ -328,17 +326,17 @@ function OAuthOnboardingForm() {
                       }}
                       placeholder="iron-oak-fitness"
                       maxLength={50}
-                      className="pl-10 h-11 bg-white/5 border-white/10 text-white font-mono text-sm placeholder:text-white/30"
+                      className="pl-10 h-11 bg-white/5 border-white/10 text-foreground font-mono text-sm placeholder:text-foreground/30"
                     />
                   </div>
-                  <p className="text-xs text-white/45">
+                  <p className="text-xs text-foreground/45">
                     Workspace URL: <code className="text-orange-400">/g/{effectiveSlugPreview}</code>
                   </p>
                 </div>
 
                 {shouldRenderTurnstile ? (
                   <div className="space-y-2">
-                    <div className="flex items-center gap-1.5 text-xs text-white/60">
+                    <div className="flex items-center gap-1.5 text-xs text-foreground/60">
                       <ShieldCheck className="h-3.5 w-3.5 text-orange-400" />
                       <span>Security verification</span>
                     </div>
@@ -346,7 +344,7 @@ function OAuthOnboardingForm() {
                   </div>
                 ) : null}
 
-                <label className="flex items-start gap-2.5 text-xs text-white/75 cursor-pointer select-none">
+                <label className="flex items-start gap-2.5 text-xs text-foreground/75 cursor-pointer select-none">
                   <input
                     id="acceptedTerms"
                     type="checkbox"
@@ -377,7 +375,7 @@ function OAuthOnboardingForm() {
                     {recoverableSignInUrl ? (
                       <Link
                         href={recoverableSignInUrl}
-                        className="inline-block underline font-medium text-white hover:text-orange-300"
+                        className="inline-block underline font-medium text-foreground hover:text-orange-300"
                       >
                         Go to Sign in
                       </Link>

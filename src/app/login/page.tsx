@@ -20,6 +20,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { BrandMark } from "@/components/brand-mark";
 import { AuthDivider, OAuthButtons } from "@/components/auth/OAuthButtons";
 import { APP_NAME } from "@/lib/site-config";
 
@@ -128,9 +129,7 @@ function LoginForm() {
             <div className="w-full max-w-[400px]">
               <div className="animate-rise text-center">
                 <Link href="/" className="inline-flex items-center gap-2.5">
-                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 text-[#04120c] shadow-md shadow-emerald-600/25">
-                    <Dumbbell className="h-5 w-5" />
-                  </span>
+                  <BrandMark size={44} />
                 </Link>
                 <h1 className="mt-6 text-[1.75rem] font-semibold tracking-[-0.02em] text-foreground">
                   Welcome back

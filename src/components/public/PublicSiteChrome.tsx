@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { APP_NAME } from "@/lib/site-config";
 import { LEGAL_CONTACT_EMAIL } from "@/lib/legal/content";
-import { Dumbbell, Mail } from "lucide-react";
+import { Mail } from "lucide-react";
+import { BrandMark } from "@/components/brand-mark";
 import { PublicHeader } from "@/components/public/public-header";
 
 type PublicSiteChromeProps = {
@@ -51,9 +52,7 @@ export function PublicSiteChrome({
             <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-12">
               <div className="space-y-4 lg:col-span-6">
                 <Link href="/" className="inline-flex items-center gap-2.5">
-                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 text-[#04120c] shadow-sm shadow-emerald-600/20">
-                    <Dumbbell className="h-4 w-4" aria-hidden="true" />
-                  </span>
+                  <BrandMark size={36} />
                   <span className="text-[15px] font-semibold text-foreground">{APP_NAME}</span>
                 </Link>
                 <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">

@@ -56,7 +56,7 @@ export function DashboardShell({
           <AssumeEmployeeViewBanner />
           {children}
         </div>
-        <footer className="mt-auto border-t border-border/70 bg-card/40 px-4 py-4 md:px-6">
+        <footer className="mt-auto border-t border-border/70 bg-card px-4 py-4 md:px-6">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-muted-foreground">
             <div className="flex flex-wrap items-center gap-3">
               <span className="font-semibold text-foreground">{APP_NAME}</span>
