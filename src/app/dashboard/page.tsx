@@ -7,7 +7,17 @@ import { cookies } from "next/headers";
 import { auth } from "@/lib/auth";
 import { GYM_COOKIE_NAME } from "@/lib/gym-constants";
 import { resolveGymIdForUser } from "@/lib/gym-scope";
-import { Users, TrendingUp, Calendar, AlertCircle, UserX, DollarSign, RefreshCw } from "lucide-react";
+import {
+  Users,
+  TrendingUp,
+  Calendar,
+  AlertCircle,
+  UserX,
+  DollarSign,
+  RefreshCw,
+  BarChart3,
+  ChevronDown,
+} from "lucide-react";
 import { CollectionDashboard } from "@/components/dashboard/collection-dashboard";
 import { CashflowWidgets } from "@/components/dashboard/cashflow-widgets";
 import { LeadsFollowUpPanel } from "@/components/leads/LeadsFollowUpPanel";
@@ -234,11 +244,23 @@ export default async function DashboardPage() {
 
   if (!gymId) {
     return (
-      <div className="rounded-lg border border-border bg-card p-6 text-center">
-        <p className="text-sm text-muted-foreground">
-          Select a gym from the header to view dashboard metrics.
-        </p>
-      </div>
+      <Card className="mx-auto max-w-lg text-center">
+        <CardHeader>
+          <CardTitle>Pick a workspace</CardTitle>
+          <CardDescription>
+            Choose a gym from the workspace switcher in the header to see its dashboard.
+            If you have not created one yet, set up your first workspace in under a minute.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap justify-center gap-2">
+          <Button asChild>
+            <Link href="/onboarding">Create a workspace</Link>
+          </Button>
+          <Button variant="outline" asChild className="bg-background">
+            <Link href="/dashboard/workspace">Workspace settings</Link>
+          </Button>
+        </CardContent>
+      </Card>
     );
   }
 
@@ -257,8 +279,10 @@ export default async function DashboardPage() {
     ? await getWorkspaceTrialAndChecklist(accountId).catch(() => null)
     : null;
 
+  const firstName = session?.user?.name?.trim().split(/\s+/)[0] ?? null;
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <SampleDataBanner initialActive={sampleDataActive} />
       {trialAndChecklist && (
         <TrialBannerAndChecklist
@@ -268,11 +292,9 @@ export default async function DashboardPage() {
           totalCount={trialAndChecklist.totalCount}
         />
       )}
-      {/* Light: defined “canvas” so metrics don’t float on blank white; dark: flat (tokens handle depth) */}
-      <div className="space-y-6 rounded-2xl border border-border bg-card p-4 shadow-md ring-1 ring-border md:p-6 dark:rounded-none dark:border-0 dark:bg-transparent dark:p-0 dark:shadow-none dark:ring-0">
       <DashboardPageHeader
-        title="Dashboard"
-        description="Performance overview"
+        title={firstName ? `Welcome back, ${firstName}` : "Dashboard"}
+        description="Here is everything happening at your gym today."
         actions={<RefreshButton onRefresh={revalidateDashboard} />}
       />
 
@@ -287,6 +309,12 @@ export default async function DashboardPage() {
           <Link href="/dashboard/members/new">
             <Users className="h-4 w-4" />
             New member
+          </Link>
+        </Button>
+        <Button variant="outline" asChild className="bg-background shadow-sm">
+          <Link href="/dashboard/renewals">
+            <Calendar className="h-4 w-4" />
+            Renewals
           </Link>
         </Button>
       </div>
@@ -317,7 +345,22 @@ export default async function DashboardPage() {
           variant={stats.expiringThisWeek > 10 ? "warning" : "default"}
         />
       </div>
-      </div>
+
+      <details className="group rounded-2xl border border-border bg-card shadow-sm">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-[14px] font-semibold text-foreground [&::-webkit-details-marker]:hidden">
+          <span className="flex flex-wrap items-center gap-2">
+            <BarChart3 className="h-4 w-4 text-primary" aria-hidden="true" />
+            Advanced insights
+            <span className="text-[12px] font-normal text-muted-foreground">
+              cashflow, payment breakdowns and collection history
+            </span>
+          </span>
+          <ChevronDown
+            className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-300 group-open:rotate-180"
+            aria-hidden="true"
+          />
+        </summary>
+        <div className="space-y-6 border-t border-border p-4 md:p-5">
 
       <CashflowWidgets compact />
 
@@ -501,10 +544,13 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      <LeadsFollowUpPanel compact />
-      {/* Collection Dashboard */}
       <CollectionDashboard />
 
+      <LeadsFollowUpPanel compact />
+        </div>
+      </details>
+
+      <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
       {/* Today's Renewals */}
       <Card className="shadow-sm">
         <CardHeader className="pb-3 border-b">
@@ -644,6 +690,7 @@ export default async function DashboardPage() {
           </div>
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }

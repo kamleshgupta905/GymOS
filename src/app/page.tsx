@@ -224,7 +224,11 @@ export default function HomePage() {
     <PublicSiteChrome>
       {/* ---------------- Hero ---------------- */}
       <section className="relative">
-        <div className="mx-auto max-w-6xl px-4 pb-16 pt-14 sm:px-6 md:pt-24">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-32 top-8 hidden h-[30rem] w-[30rem] rounded-full bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.18),transparent_65%)] blur-3xl lg:block dark:bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.28),transparent_62%)]"
+        />
+        <div className="relative mx-auto max-w-6xl px-4 pb-16 pt-14 sm:px-6 md:pt-20">
           <div className="grid items-center gap-14 lg:grid-cols-12 lg:gap-10">
             <div className="lg:col-span-6">
               <div className="animate-fade inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-[12px] font-medium text-muted-foreground shadow-sm">
@@ -234,7 +238,7 @@ export default function HomePage() {
                 No card required
               </div>
 
-              <h1 className="animate-rise mt-6 text-balance text-[2.6rem] font-semibold leading-[1.05] tracking-[-0.03em] text-foreground sm:text-[3.2rem] lg:text-[3.6rem] [animation-delay:80ms]">
+              <h1 className="animate-rise mt-6 text-balance text-[2.75rem] font-semibold leading-[1.02] tracking-[-0.035em] text-foreground sm:text-[3.6rem] lg:text-[4.05rem] [animation-delay:80ms]">
                 Every branch, member and rupee.
                 <span className="headline-gradient mt-1 block">One calm workspace.</span>
               </h1>
@@ -275,8 +279,49 @@ export default function HomePage() {
             </div>
           </div>
 
+          {/* Hero photograph */}
+          <Reveal className="mt-16">
+            <figure className="frame group relative">
+              <div className="relative aspect-[16/11] overflow-hidden sm:aspect-[21/9]">
+                <Image
+                  src="/images/hero-gym.jpg"
+                  alt="A modern gym floor with dumbbell racks, warm oak flooring and soft daylight"
+                  fill
+                  sizes="(min-width: 1152px) 1152px, 100vw"
+                  priority
+                  className="object-cover object-center transition-transform duration-[1400ms] ease-out group-hover:scale-[1.04]"
+                />
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 bg-gradient-to-t from-[#04120c]/90 via-[#04120c]/35 to-transparent"
+                />
+                <figcaption className="absolute inset-x-0 bottom-0 flex flex-col gap-5 p-6 sm:flex-row sm:items-end sm:justify-between sm:p-8">
+                  <div className="max-w-md">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-emerald-300">
+                      Built on real gym floors
+                    </p>
+                    <p className="mt-2 text-pretty text-[15px] leading-relaxed text-white/85">
+                      From a single studio to five branches — the same calm console at the front
+                      desk, on the owner&rsquo;s phone and at the door.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {["QR check-in", "GST receipts", "UPI billing", "Multi-branch"].map((chip) => (
+                      <span
+                        key={chip}
+                        className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[11.5px] font-medium text-white backdrop-blur"
+                      >
+                        {chip}
+                      </span>
+                    ))}
+                  </div>
+                </figcaption>
+              </div>
+            </figure>
+          </Reveal>
+
           {/* Animated counters */}
-          <Reveal className="mt-20">
+          <Reveal className="mt-6">
             <dl className="tile grid grid-cols-2 gap-px overflow-hidden bg-border sm:grid-cols-4">
               {HERO_STATS.map((stat) => (
                 <div key={stat.label} className="bg-card px-6 py-7 text-center dark:bg-transparent">

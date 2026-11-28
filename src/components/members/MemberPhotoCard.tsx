@@ -62,7 +62,7 @@ export function MemberPhotoCard({ memberId, name, photo, onPhotoChange }: Member
 
   return (
     <div className="mb-6 flex flex-col gap-4 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center">
-      <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full border border-border bg-muted">
+      <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full border border-border bg-muted">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={displayPhoto} alt={`${name} photo`} className="h-full w-full object-cover" />
         <div className="group absolute inset-0 flex cursor-pointer items-center justify-center bg-black/0 transition-colors hover:bg-black/45">

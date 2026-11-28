@@ -50,13 +50,12 @@ export function PublicHeader({ isAuthenticated = false }: { isAuthenticated?: bo
           className="group flex items-center gap-2.5 font-semibold tracking-tight"
           aria-label={`${APP_NAME} home`}
         >
-          <BrandMark
-            size={36}
-            className="transition-transform duration-500 group-hover:scale-105"
-          />
+          <BrandMark size={40} className="transition-transform duration-500 group-hover:scale-105" />
           <span className="flex flex-col leading-none">
-            <span className="text-[15px] font-semibold text-foreground">{APP_NAME}</span>
-            <span className="mt-1 text-[10px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+            <span className="text-[16px] font-semibold tracking-tight text-foreground">
+              {APP_NAME}
+            </span>
+            <span className="mt-1 text-[9.5px] font-medium uppercase tracking-[0.15em] text-muted-foreground">
               {APP_TAGLINE}
             </span>
           </span>

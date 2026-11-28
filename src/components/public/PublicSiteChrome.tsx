@@ -52,8 +52,8 @@ export function PublicSiteChrome({
             <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-12">
               <div className="space-y-4 lg:col-span-6">
                 <Link href="/" className="inline-flex items-center gap-2.5">
-                  <BrandMark size={36} />
-                  <span className="text-[15px] font-semibold text-foreground">{APP_NAME}</span>
+                  <BrandMark size={40} />
+                  <span className="text-[16px] font-semibold text-foreground">{APP_NAME}</span>
                 </Link>
                 <p className="max-w-sm text-sm leading-relaxed text-muted-foreground">
                   Gym management for single clubs and multi-branch studios across India. Start with
