@@ -15,6 +15,7 @@ export default defineConfig({
     baseURL: process.env.BASE_URL || (process.env.CI ? 'https://localhost:3443' : 'http://localhost:3000'),
     trace: 'on-first-retry',
     ignoreHTTPSErrors: !!process.env.CI,
+    launchOptions: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : undefined,
     screenshot: 'only-on-failure',
   },
 
@@ -29,6 +30,7 @@ export default defineConfig({
     command: process.env.CI ? "node scripts/start-e2e-server.mjs" : "npm run dev",
     url: process.env.CI ? "https://localhost:3443" : "http://localhost:3000",
     reuseExistingServer: !process.env.CI,
+    ignoreHTTPSErrors: !!process.env.CI,
     timeout: 120_000,
     env: {
       ...process.env,

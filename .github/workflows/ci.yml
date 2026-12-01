@@ -285,4 +285,16 @@ jobs:
       - run: cfn-lint -t infra/aws/worker.cloudformation.json -r ap-southeast-2
       - run: python scripts/check-worker-infra.py
       - run: docker build -f worker/Dockerfile -t gymos-worker:ci .
+      - name: Verify worker container health against disposable PostgreSQL
+        run: |
+          docker run -d --name gymos-worker-ci --network host --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true -e DATABASE_URL="$DATABASE_URL" gymos-worker:ci
+          for attempt in {1..20}; do
+            if curl --fail --silent http://127.0.0.1:3100; then exit 0; fi
+            sleep 2
+          done
+          docker logs gymos-worker-ci
+          exit 1
+      - name: Stop test worker
+        if: always()
+        run: docker rm -f gymos-worker-ci || true
       - run: npm audit --omit=dev --audit-level=critical
