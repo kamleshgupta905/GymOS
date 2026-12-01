@@ -25,8 +25,9 @@ export function isProduction(): boolean {
 /** Local-only Inngest jobs that shell out (rm -rf .next, npm install). Never on Vercel prod. */
 export function isDevSelfHealEnabled(): boolean {
   return (
-    process.env.NODE_ENV === "development" ||
-    process.env.ENABLE_DEV_SELF_HEAL === "true"
+    process.env.NODE_ENV !== "production" &&
+    (process.env.NODE_ENV === "development" ||
+      process.env.ENABLE_DEV_SELF_HEAL === "true")
   );
 }
 
