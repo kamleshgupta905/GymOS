@@ -46,11 +46,11 @@ No entire platform-wide phase is claimed complete where its full acceptance crit
 
 ## Observed verification
 
-54 Jest suites / 389 tests; 27 PostgreSQL payment tests; 21 SQL worker/cron/branch assertions; 10 owner browser smoke tests and 1 complete member browser scenario passed. See TESTING.md for commands and limits. Prisma migrations applied to local PostgreSQL only. Native compiled worker health passed. Docker image verification is blocked by local VFS disk capacity and is configured in CI.
+54 Jest suites / 389 tests; 27 PostgreSQL payment tests; 21 SQL worker/cron/branch assertions; 10 owner browser smoke tests and 1 complete member browser scenario passed. See TESTING.md for commands and limits. Prisma migrations applied to local PostgreSQL only. Native compiled worker health passed. Local Docker verification hit a VFS disk limit; GitHub CI successfully built and health-checked the container. All six CI jobs passed for source c3af58e (run 46767403329).
 
 ## Deployment and access
 
-No AWS chargeable resources were created. No production database migration or customer record mutation was performed. No real WhatsApp message was sent. No Vercel preview/production deployment was created; no URLs are asserted.
+No AWS chargeable resources were created. No production database migration or customer record mutation was performed. No real WhatsApp message was sent. Vercel Git auto-deployment attempted a preview for c3af58e and returned BLOCKED (account/collaboration configuration). No working preview/production URL is asserted; see DEPLOYMENT.md.
 
 AWS project inspection showed Free plan ACTIVE and about USD 97.23 credits remaining, with displayed expiration 26 May 2027. Estimated minimal shared worker: USD 9–11/month before tax/overages; requires revalidation and approval before provisioning. Main Vercel/PostgreSQL and Meta charges are separate. Remain on the existing services and do not auto-upgrade plans.
 

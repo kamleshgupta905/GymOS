@@ -15,7 +15,7 @@ Date: 2 December 2026. Baseline `d037b6e`, implementation branch `feat/gymos-pro
 | Production Next.js build | Passed on Next.js 16.4.6 |
 | Compiled worker | esbuild passed; native health endpoint returned HTTP 200 |
 | AWS CloudFormation | cfn-lint 1.61.0 passed; five scoped Guard policies passed; AWS Core ValidateTemplate succeeded; no stack created |
-| Docker image | Not verified locally: managed Docker VFS exhausted workspace disk during layer creation. CI has a dedicated image-build job |
+| Docker image | Local VFS disk limit prevented the build; GitHub CI successfully built the image and verified container HTTP health against disposable PostgreSQL |
 | Dependencies | npm audit reduced 54 advisories (8 critical) to 23 (0 critical, 4 high, 18 moderate, 1 low). Remaining high advisories are Prisma CLI/config dependencies requiring a planned major upgrade |
 
 Existing Phase 2 and Phase C PostgreSQL integrity/security validators passed on the fresh migration replay. SaaS D4–D9 PostgreSQL 16 validator also passed (entitlements, manual payment uniqueness/verification, super admin authorization and lifecycle deduplication).
@@ -33,3 +33,7 @@ Run `npm ci`, `npx prisma generate`, `npm run test:ci -- --runInBand`, `npm run 
 Browser CI uses `scripts/start-e2e-server.mjs` to serve the production build behind ephemeral HTTPS on port 3443. It requires OpenSSL and Chromium. Local Cloud verification used installed `/usr/bin/chromium`; CI installs Playwright Chromium.
 
 Unverified: real Meta delivery, provider charge configuration, signed delivery webhooks, live browser push, physical Android/iOS installation, Arm64 container execution, production migrations, Vercel preview/staging, live cron and realistic load/soak testing. Passing local tests is not production certification.
+
+## Remote CI evidence
+
+All six jobs passed for application source commit `c3af58e`: [CI run 46767403329](https://github.com/kamleshgupta905/GymOS/actions/runs/46767403329). This includes Docker image build and runtime health, production browser tests, dependency checks, full migration/legacy-preservation/rollback gates and PostgreSQL validators. A later documentation-only update records these outcomes and the blocked Vercel preview.

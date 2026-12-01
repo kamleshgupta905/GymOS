@@ -16,4 +16,4 @@ On Amazon Linux 2023, install Docker and the required AWS CLI/Python tools throu
 
 Graceful shutdown drains the in-flight attempt. A crash after submission produces UNKNOWN after lease expiry and requires operator reconciliation. For rollback, stop the current container, deploy the previous immutable digest, retain all DB records, and verify health. Do not automatically requeue UNKNOWN messages.
 
-Local compiled worker health passed. Local Docker image verification was blocked by this Cloud computer's VFS disk capacity; CI includes the image build. AWS deployment and Arm64 runtime acceptance remain pending.
+Local compiled worker health passed. Local Docker image verification was blocked by this Cloud computer's VFS disk capacity; GitHub CI successfully built the image and verified container health on its Linux runner. AWS deployment and Arm64 runtime acceptance remain pending.
