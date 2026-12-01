@@ -1,3 +1,4 @@
+import { isPublicDemoEnabled } from "@/lib/security/feature-gates";
 import { randomUUID } from "node:crypto";
 import { revalidateTag } from "next/cache";
 import {
@@ -172,6 +173,8 @@ export async function ensureWorkspaceSampleDataIfEmpty(
   preferredUserId?: string | null,
   prismaClient: PrismaClient = defaultPrisma,
 ): Promise<boolean> {
+  // Sample writes are only allowed in an explicitly enabled non-production demo.
+  if (!isPublicDemoEnabled()) return false;
   if (
     !gymId ||
     typeof prismaClient.setting?.findUnique !== "function" ||
@@ -832,6 +835,7 @@ export async function clearWorkspaceSampleDataIfActive(
   gymId: string,
   options: ClearSampleOptions = {},
 ): Promise<boolean> {
+  if (!isPublicDemoEnabled()) return false;
   const db = options.prismaClient ?? defaultPrisma;
   if (
     !gymId ||

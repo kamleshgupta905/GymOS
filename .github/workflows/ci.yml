@@ -111,7 +111,7 @@ jobs:
           DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
           DIRECT_DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
           NEXTAUTH_SECRET: ci-placeholder-secret-for-build-only-min-32-chars!!
-          NEXTAUTH_URL: http://localhost:3000
+          NEXTAUTH_URL: https://localhost:3443
 
   prisma-migrate:
     name: Prisma migrate check
@@ -188,15 +188,16 @@ jobs:
     name: Playwright smoke
     runs-on: ubuntu-24.04
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymkhana_ci
-      DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymkhana_ci
+      GYMOS_DISPOSABLE_DB: "1"
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymos_test
+      DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymos_test
     services:
       postgres:
         image: postgres:16
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: gymkhana_ci
+          POSTGRES_DB: gymos_test
         ports:
           - 5432:5432
         options: >-
@@ -214,35 +215,74 @@ jobs:
       - name: Generate Prisma Client
         run: npx prisma generate
         env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymkhana_ci
-          DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymkhana_ci
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymos_test
+          DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymos_test
       - name: Apply migrations and seed E2E user
         run: |
           npx prisma migrate deploy
           npm run db:seed-demo-gym
           npm run db:seed-e2e-user
         env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymkhana_ci
-          DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymkhana_ci
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymos_test
+          DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymos_test
       - name: Install Playwright
         run: npx playwright install --with-deps chromium
       - name: Build
         run: npm run build
         env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymkhana_ci
-          DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymkhana_ci
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymos_test
+          DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymos_test
           NEXTAUTH_SECRET: ci-placeholder-secret-for-build-only-min-32-chars!!
-          NEXTAUTH_URL: http://localhost:3000
+          NEXTAUTH_URL: https://localhost:3443
           CRON_SECRET: ci-placeholder-cron-secret-min-32-chars!!
           QR_SECRET: ci-placeholder-qr-secret-min-32-chars!!!!!!
       - name: E2E smoke
         run: npm run test:e2e:smoke
         env:
           CI: "true"
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymkhana_ci
-          DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymkhana_ci
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymos_test
+          DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymos_test
           NEXTAUTH_SECRET: ci-placeholder-secret-for-build-only-min-32-chars!!
-          NEXTAUTH_URL: http://localhost:3000
+          NEXTAUTH_URL: https://localhost:3443
           CRON_SECRET: ci-placeholder-cron-secret-min-32-chars!!
           QR_SECRET: ci-placeholder-qr-secret-min-32-chars!!!!!!
           ALLOW_DEMO_ACCOUNT_AUTO_LINK: "false"
+  whatsapp-worker:
+    name: Durable messaging and worker build
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gymos_test
+        ports: [5432:5432]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymos_test
+      DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymos_test
+      GYMOS_DISPOSABLE_DB: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy
+      - run: npm run test:worker:pg
+      - run: npm run worker:build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install cfn-lint==1.61.0 guardpycfn==0.1.0
+      - run: cfn-lint -t infra/aws/worker.cloudformation.json -r ap-southeast-2
+      - run: python scripts/check-worker-infra.py
+      - run: docker build -f worker/Dockerfile -t gymos-worker:ci .
+      - run: npm audit --omit=dev --audit-level=critical

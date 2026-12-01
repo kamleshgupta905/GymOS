@@ -20,6 +20,11 @@ const EXEMPT_EXACT_ROUTES = new Set([
   "src/app/api/auth/password-reset/route.ts",
   "src/app/api/auth/signup/route.ts",
   "src/app/api/oauth/token/route.ts",
+  // Member auth, consent opt-out and inbox preferences stay available after SaaS expiry.
+  "src/app/api/member/session/route.ts",
+  "src/app/api/member/activate/route.ts",
+  "src/app/api/member/preferences/route.ts",
+  "src/app/api/member/notifications/route.ts",
   "src/app/api/member/otp/send/route.ts",
   "src/app/api/member/otp/verify/route.ts",
   "src/app/api/notifications/inbox/route.ts",

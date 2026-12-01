@@ -12,6 +12,8 @@ function normalizePhone(phone: string): string {
 }
 
 export async function sendMemberOtp(gymId: string, phone: string) {
+  if (process.env.NODE_ENV !== "development")
+    return { ok: false as const, error: "otp_delivery_unavailable" };
   const normalized = normalizePhone(phone);
   const member = await prisma.member.findFirst({
     where: { gymId, phone: { endsWith: normalized } },
@@ -40,9 +42,6 @@ export async function sendMemberOtp(gymId: string, phone: string) {
 
   // Only expose the code locally. A non-prod *staging* deploy must NOT leak it.
   const isLocalDev = process.env.NODE_ENV === "development";
-  if (isLocalDev) {
-    console.info(`[member-otp] gym=${gymId} phone=${normalized} code=${code}`);
-  }
 
   return {
     ok: true as const,

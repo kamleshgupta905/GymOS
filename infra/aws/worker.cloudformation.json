@@ -1,0 +1,355 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "GymOS shared worker foundation. Review costs before deployment. Install pinned worker image through Systems Manager.",
+  "Parameters": {
+    "VpcId": {
+      "Type": "AWS::EC2::VPC::Id"
+    },
+    "SubnetId": {
+      "Type": "AWS::EC2::Subnet::Id"
+    },
+    "WorkerSecretArn": {
+      "Type": "String",
+      "Description": "Existing Secrets Manager secret containing worker.env; dedicated scoped DB credential and encryption key"
+    },
+    "InstanceType": {
+      "Type": "String",
+      "Default": "t4g.nano",
+      "AllowedValues": [
+        "t4g.nano",
+        "t4g.micro"
+      ]
+    },
+    "AmiId": {
+      "Type": "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>",
+      "Default": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64"
+    },
+    "WorkerRepositoryArn": {
+      "Type": "String",
+      "Description": "Existing private ECR repository ARN for the pinned worker image"
+    }
+  },
+  "Conditions": {
+    "AssignedRegion": {
+      "Fn::Equals": [
+        {
+          "Ref": "AWS::Region"
+        },
+        "ap-southeast-2"
+      ]
+    }
+  },
+  "Resources": {
+    "WorkerSecurityGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Condition": "AssignedRegion",
+      "Properties": {
+        "GroupDescription": "GymOS worker: no ingress; HTTPS and PostgreSQL egress only",
+        "VpcId": {
+          "Ref": "VpcId"
+        },
+        "SecurityGroupEgress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 443,
+            "ToPort": 443,
+            "CidrIp": "0.0.0.0/0"
+          },
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 5432,
+            "ToPort": 5432,
+            "CidrIp": "0.0.0.0/0"
+          },
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 6543,
+            "ToPort": 6543,
+            "CidrIp": "0.0.0.0/0"
+          }
+        ]
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Outbound worker needs provider/DB access; no inbound API or SSH listener",
+          "must": [
+            "Keep ingress empty; operate through Systems Manager"
+          ]
+        }
+      }
+    },
+    "WorkerRole": {
+      "Type": "AWS::IAM::Role",
+      "Condition": "AssignedRegion",
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": {
+                "Service": "ec2.amazonaws.com"
+              },
+              "Action": "sts:AssumeRole"
+            }
+          ]
+        },
+        "ManagedPolicyArns": [
+          "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+        ],
+        "Policies": [
+          {
+            "PolicyName": "ReadGymOSWorkerSecret",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "secretsmanager:GetSecretValue"
+                  ],
+                  "Resource": {
+                    "Ref": "WorkerSecretArn"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "PolicyName": "PullWorkerImage",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "ecr:GetAuthorizationToken"
+                  ],
+                  "Resource": "*"
+                },
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "ecr:BatchGetImage",
+                    "ecr:GetDownloadUrlForLayer",
+                    "ecr:BatchCheckLayerAvailability"
+                  ],
+                  "Resource": {
+                    "Ref": "WorkerRepositoryArn"
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "PolicyName": "WriteWorkerLogs",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                {
+                  "Effect": "Allow",
+                  "Action": [
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents",
+                    "logs:DescribeLogStreams"
+                  ],
+                  "Resource": {
+                    "Fn::GetAtt": [
+                      "WorkerLogGroup",
+                      "Arn"
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Read only the chosen runtime secret and pull one approved image",
+          "must": [
+            "No human credentials; limit secret and image repository scope"
+          ]
+        }
+      }
+    },
+    "WorkerProfile": {
+      "Type": "AWS::IAM::InstanceProfile",
+      "Condition": "AssignedRegion",
+      "Properties": {
+        "Roles": [
+          {
+            "Ref": "WorkerRole"
+          }
+        ]
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Bind the worker service role to the instance",
+          "must": [
+            "Use service role credentials, never embedded access keys"
+          ]
+        }
+      }
+    },
+    "WorkerLaunchTemplate": {
+      "Type": "AWS::EC2::LaunchTemplate",
+      "Condition": "AssignedRegion",
+      "Properties": {
+        "LaunchTemplateData": {
+          "ImageId": {
+            "Ref": "AmiId"
+          },
+          "InstanceType": {
+            "Ref": "InstanceType"
+          },
+          "IamInstanceProfile": {
+            "Name": {
+              "Ref": "WorkerProfile"
+            }
+          },
+          "MetadataOptions": {
+            "HttpTokens": "required",
+            "HttpPutResponseHopLimit": 2
+          },
+          "CreditSpecification": {
+            "CpuCredits": "standard"
+          },
+          "Monitoring": {
+            "Enabled": false
+          },
+          "BlockDeviceMappings": [
+            {
+              "DeviceName": "/dev/xvda",
+              "Ebs": {
+                "Encrypted": true,
+                "VolumeSize": 8,
+                "VolumeType": "gp3",
+                "DeleteOnTermination": true
+              }
+            }
+          ],
+          "NetworkInterfaces": [
+            {
+              "DeviceIndex": 0,
+              "AssociatePublicIpAddress": true,
+              "SubnetId": {
+                "Ref": "SubnetId"
+              },
+              "Groups": [
+                {
+                  "Ref": "WorkerSecurityGroup"
+                }
+              ]
+            }
+          ],
+          "TagSpecifications": [
+            {
+              "ResourceType": "instance",
+              "Tags": [
+                {
+                  "Key": "Name",
+                  "Value": "gymos-shared-worker"
+                },
+                {
+                  "Key": "Application",
+                  "Value": "GymOS"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "One small shared worker avoids per-gym compute and NAT gateway expense",
+          "must": [
+            "Encrypted gp3 storage",
+            "Require IMDSv2",
+            "Standard CPU credits; do not enable unlimited billing silently"
+          ]
+        }
+      }
+    },
+    "WorkerInstance": {
+      "Type": "AWS::EC2::Instance",
+      "Condition": "AssignedRegion",
+      "Properties": {
+        "LaunchTemplate": {
+          "LaunchTemplateId": {
+            "Ref": "WorkerLaunchTemplate"
+          },
+          "Version": {
+            "Fn::GetAtt": [
+              "WorkerLaunchTemplate",
+              "LatestVersionNumber"
+            ]
+          }
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Persistent process for durable queue dispatch",
+          "must": [
+            "Validate Arm64 image and health before production",
+            "Preserve PostgreSQL queue records when replacing this instance"
+          ]
+        }
+      }
+    },
+    "WorkerLogGroup": {
+      "Type": "AWS::Logs::LogGroup",
+      "Condition": "AssignedRegion",
+      "Properties": {
+        "LogGroupName": {
+          "Fn::Sub": "/gymos/${AWS::StackName}/worker"
+        },
+        "RetentionInDays": 7
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Bounded operational failure logs for the shared worker",
+          "must": [
+            "Do not log message contents, member identifiers or tokens",
+            "Keep short retention to control cost"
+          ]
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "WorkerInstanceId": {
+      "Condition": "AssignedRegion",
+      "Value": {
+        "Ref": "WorkerInstance"
+      }
+    },
+    "WorkerLogGroupName": {
+      "Condition": "AssignedRegion",
+      "Value": {
+        "Ref": "WorkerLogGroup"
+      }
+    }
+  },
+  "Metadata": {
+    "AWSToolsMetrics": {
+      "AWSAgentToolkit": "aws-cloudformation@3"
+    },
+    "com.aws.cloudformation.Context": {
+      "arch": "Vercel app + existing PostgreSQL + one shared outbound-only worker",
+      "must": [
+        "No provisioning before explicit cost approval",
+        "Keep application and database infrastructure unchanged",
+        "Never embed runtime secrets"
+      ],
+      "ref": [
+        {
+          "at": "docs/AWS_WORKER_SETUP.md",
+          "has": "deployment and rollback constraints",
+          "scope": "worker"
+        }
+      ]
+    }
+  }
+}

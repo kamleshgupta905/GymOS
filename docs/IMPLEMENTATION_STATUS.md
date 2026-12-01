@@ -1,23 +1,57 @@
-# Implementation status
+# GymOS implementation status
 
-Baseline `d037b6e`; branch `feat/gymos-production-platform`.
+Baseline: `d037b6e`. Branch: `feat/gymos-production-platform`. Date: 2 December 2026.
 
-This checklist tracks the supplied master brief. A phase remains open until all its acceptance criteria are verified. Existing code is retained; presence is not equivalent to production validation.
+## Delivered and locally verified
 
-- [x] Repository identified, cloned and audited; recent security/cron fixes inspected.
-- [x] AWS CLI 2.43.1 installed with verified GPG signature; profile gymos region ap-southeast-2 configured in workspace-local configuration.
-- [ ] AWS browser authentication, STS verification and interactive Agent Toolkit installation (waiting for human sign-in).
-- [ ] Phase 1: branding and build stability.
-- [ ] Phase 2: authentication, tenant isolation and DB integrity.
-- [ ] Phase 3: full core gym workflows and accounting acceptance.
-- [ ] Phase 4: SaaS subscription / super admin live acceptance.
-- [ ] Phase 5: member PWA and push delivery acceptance.
-- [ ] Phase 6: real-time synchronization acceptance.
-- [ ] Phase 7: WhatsApp queue, consent, quotas, persistent AWS worker.
-- [ ] Phase 8: assistant, analytics and UI acceptance.
-- [ ] Phase 9: security, performance and staging end-to-end acceptance.
-- [ ] Phase 10: approved production deployment and handover.
+- [x] Repository audit and maintained implementation/check results.
+- [x] GymOS member/assistant/customer-facing residual branding; legal upstream attribution retained.
+- [x] Critical dependency updates (Next.js 16.4.6, Auth.js beta.32, patched compatible dependencies; official SheetJS 0.20.3 distribution). Critical npm advisories reduced from 8 to 0.
+- [x] Public-only service-worker fallback, legacy cache purge, removal of private API CacheStorage helpers.
+- [x] Independent member identity, hashed single-use activation/reset, secure revocable session and staff-issued recovery links.
+- [x] Member middleware classification and server-side identity/archive checks; owner APIs remain owner-authenticated.
+- [x] Explicit additional staff branches, same-account FK constraints and account-admin branch editor.
+- [x] GymOS Member manifest/worker/install guidance, mobile navigation, membership/QR, attendance and training summaries.
+- [x] Own payments, pending bill balance and scoped PDF receipt download.
+- [x] Member class booking/cancellation with transactional capacity checks on the member path.
+- [x] Member notification inbox, read status, push subscription opt-in/out, device cleanup and controlled delivery status.
+- [x] Free manual WhatsApp Click-to-Chat and optional explicitly approved official API configuration.
+- [x] Encrypted Meta credentials, consent records, member opt-out, approved-template queueing and consent-filtered campaign materialization.
+- [x] PostgreSQL durable message claims, gym/shared-sender quota, 30-second spacing, idempotency, leases and conservative UNKNOWN recovery.
+- [x] Persistent worker, health/heartbeat, idle polling backoff, graceful shutdown and isolated dependency manifest.
+- [x] AWS deployment foundation and SSM install/rollback instructions; no inbound worker/SSH port.
+- [x] AWS CLI installed, browser authentication/STS verified, 27 Toolkit skills and MCP profile/cache configuration installed; remote catalog verified.
+- [x] Cron check-and-create made atomic across serverless instances with PostgreSQL advisory locking.
+- [x] Production sample-data insertion and automatic sample cleanup disabled regardless of demo flags.
+- [x] CI worker/PostgreSQL checks, ephemeral HTTPS browser runner, deterministic route-audit generation and updated OpenAPI.
 
-## Deployment safeguards
+## Requirement phase assessment
 
-No paid resources approved. No production migrations, customer-data mutation, real messaging, billing activation or production deployment authorized by this implementation run. Code, local tests and a reviewable PR are authorized. Existing DB configuration must be retained and verified through deployment environment management.
+| Master phase | Assessment |
+| --- | --- |
+| 1: audit, branding, stability | Local implementation/checks complete for changes in this branch; dependency tooling advisories remain |
+| 2: auth / tenancy / integrity | Substantial hardening delivered; full legacy financial retention and adversarial live audit remain open |
+| 3: complete gym business workflows | Existing modules retained; payment regression suite passed; mixed payments/refunds, freeze/transfer, waitlists and full end-to-end business acceptance remain open |
+| 4: subscriptions / super admin | Existing implementation retained and unit-tested; local PostgreSQL validator result recorded below; live commercial configuration not approved |
+| 5: member PWA / push | Core member flow verified locally; real device installation/push and full progress/profile/exercise-detail workflows remain open |
+| 6: real-time | Existing mechanisms retained; member and communications polling fallback implemented; streaming acceptance remains open |
+| 7: WhatsApp / AWS | Queue/worker tested locally with mocks; live provider setup, delivery webhooks, Arm64 Docker execution and AWS deployment remain open |
+| 8: AI / analytics / premium UI | Existing assistant/analytics retained and branding corrected; advanced new analytics, Hindi business-tool acceptance and full UX review remain open |
+| 9: security / performance / staging | Local security and integration verification delivered; load testing, external audit and staging deployment remain open |
+| 10: production / handover | Documentation delivered; production promotion blocked on remaining acceptance and approved budget/configuration |
+
+Infrastructure checks also passed cfn-lint and five scoped CloudFormation Guard policies; these are not a full compliance certification.
+
+No entire platform-wide phase is claimed complete where its full acceptance criteria remain unverified.
+
+## Observed verification
+
+54 Jest suites / 389 tests; 27 PostgreSQL payment tests; 21 SQL worker/cron/branch assertions; 10 owner browser smoke tests and 1 complete member browser scenario passed. See TESTING.md for commands and limits. Prisma migrations applied to local PostgreSQL only. Native compiled worker health passed. Docker image verification is blocked by local VFS disk capacity and is configured in CI.
+
+## Deployment and access
+
+No AWS chargeable resources were created. No production database migration or customer record mutation was performed. No real WhatsApp message was sent. No Vercel preview/production deployment was created; no URLs are asserted.
+
+AWS project inspection showed Free plan ACTIVE and about USD 97.23 credits remaining, with displayed expiration 26 May 2027. Estimated minimal shared worker: USD 9–11/month before tax/overages; requires revalidation and approval before provisioning. Main Vercel/PostgreSQL and Meta charges are separate. Remain on the existing services and do not auto-upgrade plans.
+
+Blockers: approved hosting budget, existing deployment/database secret wiring, VAPID/Meta configuration through secure settings, production-like staging, Arm64 image acceptance, signed delivery webhook reconciliation, remaining workflows/retention review and unresolved Prisma tooling advisories. Experimental unofficial QR remains unavailable pending current compatibility/terms and explicit owner risk acknowledgment.

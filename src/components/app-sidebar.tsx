@@ -214,6 +214,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 items: [
                   { title: "Team & access", url: "/dashboard/settings?tab=users" },
                   { title: "Notifications", url: "/dashboard/settings?tab=notifications" },
+                  { title: "WhatsApp", url: "/dashboard/communications" },
+                  { title: "Staff branch access", url: "/dashboard/staff-access" },
                   { title: "Session", url: "/dashboard/settings?tab=session" },
                   { title: "Plans & pricing", url: "/dashboard/settings?tab=plans" },
                   { title: "Action logs", url: "/dashboard/settings?tab=logs" },

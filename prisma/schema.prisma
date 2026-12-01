@@ -89,6 +89,8 @@ model AccountMembership {
   Account   Account           @relation(fields: [accountId], references: [id], onDelete: Cascade)
   Gym       Gym?              @relation(fields: [gymId], references: [id], onDelete: Cascade)
 
+  BranchAssignments StaffBranchAssignment[]
+  @@unique([id, accountId])
   @@unique([userId, accountId])
   @@index([accountId])
   @@index([userId])
@@ -233,6 +235,8 @@ model Gym {
   FcmDeviceToken        FcmDeviceToken[]
   PaymentTransaction    PaymentTransaction[]
 
+  WhatsAppConnection WhatsAppConnection[]
+  StaffBranchAssignment StaffBranchAssignment[]
   @@unique([id, accountId])
   @@index([accountId])
   @@index([isDemo])
@@ -580,6 +584,11 @@ model Member {
   SupplementGstInvoice SupplementGstInvoice[]
   Gym                  Gym                    @relation(fields: [gymId], references: [id], onDelete: Restrict)
 
+  PushDevices MemberPushDevice[]
+  Notifications MemberNotification[]
+  Identity MemberIdentity?
+  MessagingConsent MemberMessagingConsent[]
+  OutboundWhatsApp OutboundWhatsAppMessage[]
   @@unique([gymId, phone])
   @@unique([gymId, externalCode])
   @@unique([id, gymId])
@@ -1807,6 +1816,8 @@ model WhatsAppCampaign {
   updatedAt      DateTime               @updatedAt
   Gym            Gym                    @relation(fields: [gymId], references: [id], onDelete: Cascade)
 
+  OutboundMessages OutboundWhatsAppMessage[]
+  @@unique([id, gymId])
   @@index([gymId, status])
 }
 
@@ -2348,4 +2359,147 @@ model PaymentTransaction {
   @@index([gymId, status, createdAt])
   @@index([memberId, createdAt])
   @@index([youpiPaymentId])
+}
+
+/// Per-member credentials, revocable independently of owner sessions.
+model MemberIdentity {
+  memberId     String   @id
+  gymId        String   @db.Uuid
+  passwordHash String?
+  tokenHash    String?  @unique
+  tokenExpires DateTime?
+  version      Int      @default(1)
+  updatedAt    DateTime @updatedAt
+  Member       Member   @relation(fields: [memberId, gymId], references: [id, gymId], onDelete: Restrict)
+  @@unique([memberId, gymId])
+}
+
+/// Additional branch grants; legacy AccountMembership.gymId remains authoritative.
+model StaffBranchAssignment {
+  membershipId String
+  gymId        String @db.Uuid
+  accountId    String @db.Uuid
+  Membership   AccountMembership @relation(fields: [membershipId, accountId], references: [id, accountId], onDelete: Cascade)
+  Gym          Gym @relation(fields: [gymId, accountId], references: [id, accountId], onDelete: Cascade)
+  @@id([membershipId, gymId])
+}
+
+model WhatsAppSender {
+  id             String   @id @default(cuid())
+  accountId      String   @db.Uuid
+  phoneNumberId  String   @unique
+  encryptedToken String   @db.Text
+  enabled        Boolean  @default(false)
+  lastAttemptAt  DateTime?
+  leaseUntil     DateTime?
+  leaseOwner     String?
+  Connections    WhatsAppConnection[]
+  @@unique([id, accountId])
+}
+
+model WhatsAppConnection {
+  gymId           String   @id @db.Uuid
+  accountId       String   @db.Uuid
+  senderId        String
+  timezone        String   @default("Asia/Kolkata")
+  enabled         Boolean  @default(false)
+  chargesApproved Boolean  @default(false)
+  updatedAt       DateTime @updatedAt
+  Gym             Gym      @relation(fields: [gymId, accountId], references: [id, accountId], onDelete: Restrict)
+  Sender          WhatsAppSender @relation(fields: [senderId, accountId], references: [id, accountId], onDelete: Restrict)
+  Messages        OutboundWhatsAppMessage[]
+}
+
+model MemberMessagingConsent {
+  gymId       String @db.Uuid
+  memberId    String
+  optedIn     Boolean @default(false)
+  source      String
+  recordedAt  DateTime @default(now())
+  Member      Member @relation(fields: [memberId, gymId], references: [id, gymId], onDelete: Restrict)
+  @@id([gymId, memberId])
+}
+
+enum OutboundWhatsAppStatus {
+  PENDING
+  SCHEDULED
+  PROCESSING
+  SUBMITTED
+  SENT
+  DELIVERED
+  FAILED
+  CANCELLED
+  EXPIRED
+  PAUSED
+  UNKNOWN
+}
+
+model OutboundWhatsAppMessage {
+  id                String @id @default(cuid())
+  gymId             String @db.Uuid
+  memberId          String
+  campaignId        String?
+  idempotencyKey    String
+  templateName      String
+  languageCode      String @default("en")
+  parameters        Json
+  status            OutboundWhatsAppStatus @default(PENDING)
+  scheduledAt       DateTime @default(now())
+  expiresAt         DateTime
+  leaseUntil        DateTime?
+  claimToken        String?
+  attemptedAt       DateTime?
+  providerMessageId String? @unique
+  errorCode         String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  Member            Member @relation(fields: [memberId, gymId], references: [id, gymId], onDelete: Restrict)
+  Connection        WhatsAppConnection @relation(fields: [gymId], references: [gymId], onDelete: Restrict)
+  Campaign          WhatsAppCampaign? @relation(fields: [campaignId, gymId], references: [id, gymId], onDelete: Restrict)
+  @@unique([gymId, idempotencyKey])
+  @@index([status, scheduledAt])
+  @@index([gymId, createdAt])
+}
+
+/// Reservations are never refunded: uncertain sends consume capacity conservatively.
+model WhatsAppDailyQuota {
+  scopeKey String
+  day      DateTime @db.Date
+  used     Int @default(0)
+  @@id([scopeKey, day])
+}
+
+model WorkerHeartbeat {
+  id         String @id
+  lastSeenAt DateTime @default(now())
+  version    String
+}
+
+model MemberPushDevice {
+  id        String @id @default(cuid())
+  gymId     String @db.Uuid
+  memberId  String
+  endpoint  String @unique @db.Text
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+  Member    Member @relation(fields: [memberId, gymId], references: [id, gymId], onDelete: Restrict)
+  @@index([gymId, memberId])
+}
+
+model MemberNotification {
+  id          String @id @default(cuid())
+  gymId       String @db.Uuid
+  memberId    String
+  dedupeKey   String
+  title       String
+  body        String @db.Text
+  readAt      DateTime?
+  pushStatus  String @default("PENDING")
+  attempts    Int @default(0)
+  createdAt   DateTime @default(now())
+  Member      Member @relation(fields: [memberId, gymId], references: [id, gymId], onDelete: Restrict)
+  @@unique([gymId, memberId, dedupeKey])
+  @@index([gymId, memberId, createdAt])
+  @@index([pushStatus, createdAt])
 }

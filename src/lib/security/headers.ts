@@ -58,7 +58,7 @@ export function applySecurityHeaders(response: NextResponse): NextResponse {
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   headers.set(
     "Permissions-Policy",
-    "camera=(), microphone=(), geolocation=(), payment=()"
+    "camera=(self), microphone=(), geolocation=(), payment=()"
   );
   headers.set("X-DNS-Prefetch-Control", "off");
 

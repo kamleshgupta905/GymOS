@@ -1,0 +1,7 @@
+let launch = Resources.*[ Type == 'AWS::EC2::LaunchTemplate' ]
+let groups = Resources.*[ Type == 'AWS::EC2::SecurityGroup' ]
+rule worker_launch_template_present { %launch !empty }
+rule worker_requires_imdsv2 { %launch.Properties.LaunchTemplateData.MetadataOptions.HttpTokens == 'required' }
+rule worker_encrypts_storage { %launch.Properties.LaunchTemplateData.BlockDeviceMappings[*].Ebs.Encrypted == true }
+rule worker_caps_cpu_credit_billing { %launch.Properties.LaunchTemplateData.CreditSpecification.CpuCredits == 'standard' }
+rule worker_has_no_public_listener { %groups.Properties.SecurityGroupIngress !exists }

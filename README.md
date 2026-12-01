@@ -69,3 +69,9 @@ Any Node host with PostgreSQL works (Vercel, Railway, self-hosted).
 ## License
 
 [Apache License 2.0](LICENSE)
+
+## Production implementation review
+
+See [implementation status](docs/IMPLEMENTATION_STATUS.md), [audit](docs/GYMOS_AUDIT.md), [member app setup](docs/MEMBER_APP_SETUP.md), [WhatsApp setup](docs/WHATSAPP_SETUP.md), and [AWS worker costs](docs/OPERATING_COSTS.md). The implementation branch adds a separate revocable member login/PWA, private receipts and inbox, durable consent-scoped WhatsApp queue, and a shared AWS worker deployment foundation. Production promotion remains gated on the documented open acceptance checks.
+
+Worker: `npm run worker:build`; PostgreSQL integration tests: `GYMOS_DISPOSABLE_DB=1 npm run test:worker:pg` against a disposable database named `gymos_test`. Do not run seeds or test migrations on customer infrastructure.

@@ -2,8 +2,8 @@
 
 Auto-generated route inventory (`npm run audit:api-routes`). Regenerate after API changes.
 
-**Generated:** 2026-11-28  
-**Routes:** 202 · **Migrated:** 172 · **Partial:** 27 · **Direct Prisma:** 3
+**Generated from:** tracked route source
+**Routes:** 213 · **Migrated:** 183 · **Partial:** 27 · **Direct Prisma:** 3
 
 Regenerate: `npm run audit:api-routes`
 
@@ -64,6 +64,8 @@ Regenerate: `npm run audit:api-routes`
 | `/api/commerce/products/[id]` | platform | no | yes | migrated |
 | `/api/commerce/products/[id]/marketplace-reference` | platform | no | yes | migrated |
 | `/api/communications/events` | platform | no | yes | migrated |
+| `/api/communications/notifications` | platform | no | yes | migrated |
+| `/api/communications/whatsapp` | platform | no | yes | migrated |
 | `/api/cron/daily-overdue-report` | platform-jobs | no | yes | migrated |
 | `/api/cron/db-backup` | platform-jobs | no | yes | migrated |
 | `/api/cron/overdue-cleanup` | platform-jobs | no | yes | migrated |
@@ -103,8 +105,15 @@ Regenerate: `npm run audit:api-routes`
 | `/api/marketplace` | platform | no | yes | migrated |
 | `/api/marketplace/[slug]` | platform | no | yes | migrated |
 | `/api/mcp` | platform | no | yes | migrated |
+| `/api/member/activate` | platform | no | yes | migrated |
+| `/api/member/classes` | platform | no | yes | migrated |
+| `/api/member/notifications` | platform | no | yes | migrated |
 | `/api/member/otp/send` | platform | no | yes | migrated |
 | `/api/member/otp/verify` | platform | no | yes | migrated |
+| `/api/member/preferences` | platform | no | yes | migrated |
+| `/api/member/profile` | platform | no | yes | migrated |
+| `/api/member/receipts/[id]` | platform | no | yes | migrated |
+| `/api/member/session` | platform | no | yes | migrated |
 | `/api/member/supplements` | platform | yes | yes | partial |
 | `/api/member/supplements/[productId]/reference` | platform | no | yes | migrated |
 | `/api/members` | members | no | yes | migrated |
@@ -114,6 +123,7 @@ Regenerate: `npm run audit:api-routes`
 | `/api/members/[id]/insights` | members | no | yes | migrated |
 | `/api/members/fix-date` | members | no | yes | migrated |
 | `/api/members/fix-expiry` | members | no | yes | migrated |
+| `/api/members/member-access` | members | no | yes | migrated |
 | `/api/members/photo` | members | no | yes | migrated |
 | `/api/members/photo/generate` | members | no | yes | migrated |
 | `/api/messaging/kanban` | platform | no | yes | migrated |
@@ -187,6 +197,7 @@ Regenerate: `npm run audit:api-routes`
 | `/api/settings/notifications` | admin | yes | yes | partial |
 | `/api/settings/session` | admin | yes | yes | partial |
 | `/api/settings/whatsapp-lifecycle-templates` | admin | no | yes | migrated |
+| `/api/staff/branches` | platform | no | yes | migrated |
 | `/api/storage/signed-url` | platform | no | yes | migrated |
 | `/api/trainers/commissions` | trainers | yes | yes | partial |
 | `/api/trainers/leaderboard` | trainers | no | yes | migrated |

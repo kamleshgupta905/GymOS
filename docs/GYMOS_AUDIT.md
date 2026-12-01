@@ -28,3 +28,9 @@ Recent commits already add constant-time cron auth, per-task cron exception isol
 ## Verification boundary
 
 Local disposable PostgreSQL tests and mocked provider tests are safe. Never seed or migrate the existing production database from this workspace. Live Supabase storage, Vercel cron, commercial billing, push delivery and AWS project identity must be verified separately. See IMPLEMENTATION_STATUS.md for observed test results and open requirements.
+
+## Implementation follow-up
+
+Two additional P0/P1 issues were found during live local verification and fixed: an empty production dashboard could auto-seed sample member/payment records, and cron admission used a non-atomic find-then-create check. Sample insertion/automatic cleanup now require an explicit non-production demo gate; concurrent cron admission now serializes with a PostgreSQL advisory lock. Regression tests cover both. New branch-grant changes also reject a branch-scoped admin attempting account-wide assignment.
+
+Fixed findings are evidenced in TESTING.md. Remaining legacy retention, physical-device, provider-delivery, load-testing and staging items remain open; do not interpret this report as a zero-findings production audit.

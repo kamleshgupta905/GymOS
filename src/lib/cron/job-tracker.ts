@@ -15,42 +15,52 @@ export const DEFAULT_STALE_JOB_LOCK_MS = 15 * 60 * 1000;
 export async function startJob(
   jobName: string,
   opts?: { staleAfterMs?: number },
-): Promise<{ ok: boolean; executionId?: string; error?: string; recoveredStaleCount?: number }> {
-  const staleAfterMs = opts?.staleAfterMs ?? DEFAULT_STALE_JOB_LOCK_MS;
-  const staleCutoff = new Date(Date.now() - staleAfterMs);
-  let recoveredStaleCount = 0;
+): Promise<{
+  ok: boolean;
+  executionId?: string;
+  error?: string;
+  recoveredStaleCount?: number;
+}> {
+  return prisma.$transaction(async (tx) => {
+    // Serialize check-and-create across all serverless instances, not just one process.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"cron:" + jobName}, 0))`;
+    const staleAfterMs = opts?.staleAfterMs ?? DEFAULT_STALE_JOB_LOCK_MS;
+    const staleCutoff = new Date(Date.now() - staleAfterMs);
+    let recoveredStaleCount = 0;
 
-  if (typeof prisma.jobExecution.updateMany === "function") {
-    const recovered = await prisma.jobExecution.updateMany({
-      where: {
-        jobName,
-        status: JobExecutionStatus.RUNNING,
-        startedAt: { lt: staleCutoff },
-      },
-      data: {
-        status: JobExecutionStatus.FAILED,
-        completedAt: new Date(),
-        error: "Marked FAILED automatically after exceeding stale RUNNING lock window",
-      },
+    if (typeof tx.jobExecution.updateMany === "function") {
+      const recovered = await tx.jobExecution.updateMany({
+        where: {
+          jobName,
+          status: JobExecutionStatus.RUNNING,
+          startedAt: { lt: staleCutoff },
+        },
+        data: {
+          status: JobExecutionStatus.FAILED,
+          completedAt: new Date(),
+          error:
+            "Marked FAILED automatically after exceeding stale RUNNING lock window",
+        },
+      });
+      recoveredStaleCount = recovered.count;
+    }
+
+    const running = await tx.jobExecution.findFirst({
+      where: { jobName, status: JobExecutionStatus.RUNNING },
     });
-    recoveredStaleCount = recovered.count;
-  }
-
-  const running = await prisma.jobExecution.findFirst({
-    where: { jobName, status: JobExecutionStatus.RUNNING },
+    if (running) {
+      return { ok: false, error: "Job already running", recoveredStaleCount };
+    }
+    const exec = await tx.jobExecution.create({
+      data: { jobName, status: JobExecutionStatus.RUNNING },
+    });
+    return { ok: true, executionId: exec.id, recoveredStaleCount };
   });
-  if (running) {
-    return { ok: false, error: "Job already running", recoveredStaleCount };
-  }
-  const exec = await prisma.jobExecution.create({
-    data: { jobName, status: JobExecutionStatus.RUNNING },
-  });
-  return { ok: true, executionId: exec.id, recoveredStaleCount };
 }
 
 export async function completeJob(
   executionId: string,
-  metadata?: Record<string, unknown>
+  metadata?: Record<string, unknown>,
 ): Promise<void> {
   await prisma.jobExecution.update({
     where: { id: executionId },
@@ -62,7 +72,10 @@ export async function completeJob(
   });
 }
 
-export async function failJob(executionId: string, error: string): Promise<void> {
+export async function failJob(
+  executionId: string,
+  error: string,
+): Promise<void> {
   await prisma.jobExecution.update({
     where: { id: executionId },
     data: {
@@ -75,7 +88,7 @@ export async function failJob(executionId: string, error: string): Promise<void>
 
 export async function withJobTracking<T>(
   jobName: string,
-  fn: () => Promise<T>
+  fn: () => Promise<T>,
 ): Promise<{ ok: boolean; result?: T; error?: string }> {
   const { ok, executionId } = await startJob(jobName);
   if (!ok || !executionId) {

@@ -12,8 +12,9 @@ export default defineConfig({
   reporter: process.env.CI ? 'github' : 'html',
   use: {
     // Prefer explicit BASE_URL (e.g. Vercel). Default matches webServer so local `npm run test:e2e` works.
-    baseURL: process.env.BASE_URL || 'http://localhost:3000',
+    baseURL: process.env.BASE_URL || (process.env.CI ? 'https://localhost:3443' : 'http://localhost:3000'),
     trace: 'on-first-retry',
+    ignoreHTTPSErrors: !!process.env.CI,
     screenshot: 'only-on-failure',
   },
 
@@ -25,8 +26,8 @@ export default defineConfig({
   ],
 
   webServer: process.env.BASE_URL ? undefined : {
-    command: process.env.CI ? "npm run start" : "npm run dev",
-    url: "http://localhost:3000",
+    command: process.env.CI ? "node scripts/start-e2e-server.mjs" : "npm run dev",
+    url: process.env.CI ? "https://localhost:3443" : "http://localhost:3000",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     env: {

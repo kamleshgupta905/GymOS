@@ -67,17 +67,19 @@ export class AttendanceAdapter implements IAttendanceService, IAttendanceQrServi
     const { gymId, memberId, at, method = "MANUAL" } = input;
 
     const member = await prisma.member.findFirst({
-      where: { id: memberId, gymId },
+      where: { id: memberId, gymId, deletedAt: null },
       select: {
         id: true,
         gymId: true,
         status: true,
+        nextRenewalDate: true,
       },
     });
 
     if (!member) {
       throw new Error("Member not found");
     }
+    if (member.nextRenewalDate && member.nextRenewalDate < todayIST()) throw new Error("Membership expired");
     if (member.status !== MemberStatus.ACTIVE) {
       throw new Error(
         `Member status is ${member.status}. Only ACTIVE members can check in.`
@@ -221,7 +223,7 @@ export class AttendanceAdapter implements IAttendanceService, IAttendanceQrServi
     memberId: string
   ): Promise<AttendanceQrPayloadDTO> {
     const member = await prisma.member.findFirst({
-      where: { id: memberId, gymId },
+      where: { id: memberId, gymId, deletedAt: null },
       select: {
         id: true,
         name: true,
@@ -266,19 +268,21 @@ export class AttendanceAdapter implements IAttendanceService, IAttendanceQrServi
     }
 
     const member = await prisma.member.findFirst({
-      where: { id: memberId, gymId },
+      where: { id: memberId, gymId, deletedAt: null },
       select: {
         id: true,
         gymId: true,
         name: true,
         phone: true,
         status: true,
+        nextRenewalDate: true,
       },
     });
 
     if (!member) {
       throw new Error("Member not found");
     }
+    if (member.nextRenewalDate && member.nextRenewalDate < todayIST()) throw new Error("Membership expired");
     if (member.status !== MemberStatus.ACTIVE) {
       throw new Error(
         `Member status is ${member.status}. Only ACTIVE members can check in.`

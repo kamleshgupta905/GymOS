@@ -16,3 +16,12 @@ self.addEventListener("fetch", (event) => {
   if (event.request.mode !== "navigate") return;
   event.respondWith(fetch(event.request).catch(() => caches.match("/offline.html")));
 });
+
+self.addEventListener("push", (event) => {
+  let data = {}; try { data = event.data.json(); } catch { /* generic fallback */ }
+  event.waitUntil(self.registration.showNotification("GymOS Member", { body: "You have a new gym update.", icon: "/icon-192x192.png", data: { url: "/member" } }));
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow("/member"));
+});

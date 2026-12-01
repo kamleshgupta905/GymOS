@@ -4,6 +4,7 @@
  * account-level (gymId: null), member-session, and production gate scenarios.
  */
 import { NextRequest } from "next/server";
+import { issueMemberToken } from "@/domains/member-auth/session";
 import type { Session } from "next-auth";
 import { getToken } from "next-auth/jwt";
 
@@ -133,6 +134,10 @@ jest.mock("@/lib/middleware/rate-limit", () => ({
 
 jest.mock("@/lib/prisma", () => {
   const mockPrisma: Record<string, unknown> = {
+    memberIdentity: { findFirst: jest.fn(async ({ where }: { where: { memberId: string; gymId: string; version: number } }) => {
+      const member = state.members.get(where.memberId);
+      return member && member.gymId === where.gymId && !member.deletedAt && where.version === 1 ? { memberId: where.memberId, gymId: member.gymId } : null;
+    }) },
     account: {
       findUnique: jest.fn(async ({ where }: { where: { id: string } }) =>
         state.accounts.get(where.id) ?? null,
@@ -385,6 +390,7 @@ import { DELETE as deletePaymentRoute } from "@/app/api/payments/[id]/route";
 import { GET as getAttendanceRoute, POST as postAttendanceRoute } from "@/app/api/attendance/route";
 import { GET as getCashflowRoute } from "@/app/api/analytics/cashflow/route";
 import { GET as getCommissionsRoute, POST as postCommissionsRoute } from "@/app/api/trainers/commissions/route";
+import { GET as getWhatsAppRoute, POST as postWhatsAppRoute } from "@/app/api/communications/whatsapp/route";
 import { GET as getMemberSupplementsRoute } from "@/app/api/member/supplements/route";
 import { updateUserBodySchema, updateUserForAccount } from "@/domains/platform/users/handlers/user-crud";
 
@@ -596,6 +602,14 @@ describe("Phase C Multi-Tenant Security Verification", () => {
     expect(state.payments.has("pay-b1")).toBe(true);
   });
 
+  it("isolates WhatsApp connection reads and mutations across tenants", async () => {
+    state.session = { user: { id: "owner-a", role: "ADMIN", mustChangePassword: false }, expires: "" };
+    const read = await getWhatsAppRoute(makeReq(`http://localhost:3000/api/communications/whatsapp?gymId=${GYM_B1}`));
+    expect(read.status).toBe(403);
+    const write = await postWhatsAppRoute(makeReq(`http://localhost:3000/api/communications/whatsapp?gymId=${GYM_B1}`, { method: "POST", body: { action: "control", command: "disconnect" } }));
+    expect(write.status).toBe(403);
+  });
+
   it("4. Tenant A cannot view or record Tenant B attendance", async () => {
     state.session = { user: { id: "owner-a", role: "ADMIN", mustChangePassword: false }, expires: "" };
     const viewB = await getAttendanceRoute(
@@ -677,15 +691,17 @@ describe("Phase C Multi-Tenant Security Verification", () => {
 
     // Cross-gym supplement query is 403 if session is valid and cookie sent
     mockCookieMap.clear();
-    mockCookieMap.set("member_session", tokenA);
+    process.env.MEMBER_SESSION_SECRET = "test-member-secret-at-least-32-characters";
+    const memberCookie = issueMemberToken("mem-a1", GYM_A1, 1);
+    mockCookieMap.set("gymos_member", memberCookie);
     const res = await getMemberSupplementsRoute(
-      makeReq(`http://localhost:3000/api/member/supplements?gymId=${GYM_B1}`),
+      new NextRequest(`http://localhost:3000/api/member/supplements?gymId=${GYM_B1}`, { headers: { cookie: `gymos_member=${memberCookie}` } }),
     );
     expect(res.status).toBe(403);
 
     // Same-gym request filters invoices strictly to Member A only (never Member B)
     const ownRes = await getMemberSupplementsRoute(
-      makeReq(`http://localhost:3000/api/member/supplements?gymId=${GYM_A1}`),
+      new NextRequest(`http://localhost:3000/api/member/supplements?gymId=${GYM_A1}`, { headers: { cookie: `gymos_member=${memberCookie}` } }),
     );
     expect(ownRes.status).toBe(200);
     expect(mockListSupplementGstInvoices).toHaveBeenCalledWith(GYM_A1, {
