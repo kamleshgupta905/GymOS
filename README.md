@@ -1,8 +1,8 @@
-# Fitness360
+# GymOS
 
 Open-source gym management platform — **Next.js 16**, **Prisma**, **PostgreSQL**.
 
-**Repository:** [github.com/gymkhana-fitness-360/gymkhana](https://github.com/gymkhana-fitness-360/gymkhana) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Release process](docs/RELEASES.md) · [GitHub Releases](https://github.com/gymkhana-fitness-360/gymkhana/releases)
+**Repository:** [GymOS](https://github.com/kamleshgupta905/GymOS) · [Upstream Fitness360](https://github.com/gymkhana-fitness-360/gymkhana) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
 ## Features
 
@@ -22,23 +22,18 @@ See [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/gymkha
 ## Quick start
 
 ```bash
-npx @fitness360/cli
-cd fitness360
-npm run dev
-```
-
-Already cloned:
-
-```bash
-npx @fitness360/cli init --here
+git clone https://github.com/kamleshgupta905/GymOS.git
+cd GymOS
+npm ci
+npm run fitness360:init
 npm run dev
 ```
 
 Manual:
 
 ```bash
-git clone git@github.com:gymkhana-fitness-360/gymkhana.git
-cd gymkhana
+git clone https://github.com/kamleshgupta905/GymOS.git
+cd GymOS
 cp .env.example .env
 docker compose up -d postgres
 npm ci && npx prisma generate && npx prisma migrate deploy
@@ -49,11 +44,12 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ## Environment
 
-Copy `.env.example` → `.env`. Required: `DATABASE_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`. Optional: `CRON_SECRET` for `/api/cron/unified`. Database notes: [prisma/ENV.md](prisma/ENV.md).
+Copy `.env.example` → `.env`. Required: `DATABASE_URL`, `DIRECT_DATABASE_URL` (same as `DATABASE_URL` when no separate direct connection is needed), `NEXTAUTH_URL`, `NEXTAUTH_SECRET`. Optional: `CRON_SECRET` for `/api/cron/unified`. Database notes: [prisma/ENV.md](prisma/ENV.md).
 
 ## Deploy
 
 ```bash
+npm run db:migrate:deploy
 npm run vercel-build
 ```
 
