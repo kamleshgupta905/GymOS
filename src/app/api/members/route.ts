@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cachedJson } from "@/lib/api-cache";
+import { noStoreJson } from "@/lib/api-cache";
 import { listMembersHandler } from "@/domains/members/handlers/list-members";
 import { admitMemberHandler } from "@/domains/members/handlers/admit-member";
 import { getMemberQueries } from "@/domains/members/adapters";
@@ -32,9 +32,9 @@ export async function GET(request: NextRequest) {
     }
     const result = await response.json();
     if (!("pagination" in result)) {
-      return cachedJson(result);
+      return noStoreJson(result);
     }
-    return cachedJson({
+    return noStoreJson({
       members: result.members.map(toApiListMember),
       pagination: result.pagination,
     });
