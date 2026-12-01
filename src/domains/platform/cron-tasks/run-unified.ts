@@ -73,7 +73,18 @@ export async function runUnifiedCronMaintenance(
         break;
       }
 
-      const result = await entry.run();
+      let result: CronJobResult;
+      const taskStart = Date.now();
+      try {
+        result = await entry.run();
+      } catch (error) {
+        result = {
+          task: entry.name,
+          success: false,
+          error: error instanceof Error ? error.message : String(error),
+          duration: Date.now() - taskStart,
+        };
+      }
       results.push(result);
       if (result.success) {
         logger.info(`Task ${result.task} completed`, result.data);
