@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { cachedJson } from "@/lib/api-cache";
+import { noStoreJson } from "@/lib/api-cache";
 import { listPaymentsHandler } from "@/domains/payments/handlers/list-payments";
 import { createPaymentHandler } from "@/domains/payments/handlers/create-payment";
 import { mapCreatePaymentRouteError } from "@/domains/payments/handlers/route-errors";
@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
     if (authCtx instanceof NextResponse) return authCtx;
     const response = await listPaymentsHandler(request, getPaymentQueries());
     if (!response.ok) return response;
-    return cachedJson(await response.json());
+    return noStoreJson(await response.json());
   } catch (error) {
     logger.error("Error fetching payments:", error as Error);
     return ApiErrors.internal("Failed to fetch payments");
