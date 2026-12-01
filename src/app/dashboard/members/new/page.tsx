@@ -590,7 +590,7 @@ function NewMemberForm() {
                     }
                     className="w-4 h-4 rounded border-input text-emerald-500 accent-emerald-500 focus:ring-emerald-500"
                   />
-                  <span className="text-sm text-foreground font-medium">Student / Fitness360 Plan (2 people)</span>
+                  <span className="text-sm text-foreground font-medium">Student / GymOS Plan (2 people)</span>
                 </label>
               </div>
             </div>

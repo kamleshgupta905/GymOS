@@ -261,7 +261,7 @@ export class AttendanceAdapter implements IAttendanceService, IAttendanceQrServi
     const qrTimestamp = new Date(timestamp);
     const diffMinutes =
       (Date.now() - qrTimestamp.getTime()) / (1000 * 60);
-    if (diffMinutes > 5) {
+    if (!Number.isFinite(diffMinutes) || diffMinutes < -0.5 || diffMinutes > 5) {
       throw new Error("QR code expired");
     }
 

@@ -34,6 +34,8 @@ export function verifyMemberSession(
     return null;
   }
 
+  const expiresAt = Number(expStr);
+  if (!Number.isSafeInteger(expiresAt) || expiresAt <= Date.now()) return null;
   const payload = `${memberId}:${gymId}:${expStr}`;
   const expected = createHmac("sha256", secret).update(payload).digest("hex");
   if (sig.length !== expected.length) return null;

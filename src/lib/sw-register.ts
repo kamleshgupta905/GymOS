@@ -139,35 +139,7 @@ export const registerBackgroundSync = async (tag: string) => {
 /**
  * Cache API data manually
  */
-export const cacheAPIData = async (url: string, data: any) => {
-  if ('caches' in window) {
-    try {
-      const cache = await caches.open('fitness360-api-cache');
-      const response = new Response(JSON.stringify(data), {
-        headers: { 'Content-Type': 'application/json' },
-      });
-      await cache.put(url, response);
-      logger.info('Cached API data', { url });
-    } catch (error) {
-      logger.error('Cache failed:', error as Error);
-    }
-  }
+export const cacheAPIData = async (_url: string, _data: unknown) => {
+  // Private API data must never be persisted in shared browser CacheStorage.
 };
-
-/**
- * Get cached API data
- */
-export const getCachedAPIData = async (url: string) => {
-  if ('caches' in window) {
-    try {
-      const cache = await caches.open('fitness360-api-cache');
-      const response = await cache.match(url);
-      if (response) {
-        return await response.json();
-      }
-    } catch (error) {
-      logger.error('Cache retrieval failed:', error as Error);
-    }
-  }
-  return null;
-};
+export const getCachedAPIData = async (_url: string) => null;
