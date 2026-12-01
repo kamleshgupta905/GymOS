@@ -14,11 +14,12 @@
     },
     "InstanceType": {
       "Type": "String",
-      "Default": "t4g.nano",
+      "Default": "t4g.micro",
       "AllowedValues": [
-        "t4g.nano",
-        "t4g.micro"
-      ]
+        "t4g.micro",
+        "t4g.small"
+      ],
+      "Description": "Standalone fallback only; first review safe reuse of existing capacity. Both choices are Free Tier eligible; credits are not permanent free hosting."
     },
     "AmiId": {
       "Type": "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>",
