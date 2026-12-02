@@ -44,7 +44,7 @@ export async function enqueueWhatsApp(
     });
     if (!connection?.enabled || !connection.chargesApproved)
       throw new Error(
-        "Configure and explicitly approve official API messaging first",
+        "Connect WhatsApp and approve messaging for this gym first",
       );
     const sender = await tx.whatsAppSender.findUniqueOrThrow({
       where: { id: connection.senderId },

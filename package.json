@@ -64,7 +64,7 @@
     "audit:d4-write-gates": "node scripts/audit-d4-write-gates.mjs",
     "openapi:generate": "node scripts/generate-openapi.mjs",
     "openapi:check": "node scripts/check-openapi-fresh.mjs",
-    "test:e2e:smoke": "playwright test e2e/login.spec.ts e2e/dashboard.spec.ts e2e/renewals-chase.spec.ts e2e/member-pwa.spec.ts",
+    "test:e2e:smoke": "playwright test e2e/login.spec.ts e2e/dashboard.spec.ts e2e/renewals-chase.spec.ts e2e/member-pwa.spec.ts e2e/whatsapp-connection.spec.ts",
     "validate:business-rules": "tsx scripts/check-crud-business-rules.ts",
     "deploy": "./scripts/check-file-updates.sh && vercel --prod",
     "deploy:force": "./scripts/check-file-updates.sh --force && vercel --prod",
