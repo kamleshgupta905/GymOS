@@ -44,8 +44,12 @@ try {
   const applied = new Set(rows.filter(row => row.finished_at && !row.rolled_back_at).map(row => row.migration_name));
   if ([...applied].some(name => !local.includes(name))) throw new Error("Database migration history contains an unknown migration; refusing release.");
   const pending = local.filter(name => !applied.has(name));
+  console.log(`Pending migration names: ${pending.join(", ") || "none"}`);
   if (pending.some(name => !approved.has(name))) throw new Error("Unreviewed earlier migrations are pending; refusing release.");
   console.log(`Reviewed migrations pending: ${pending.join(", ") || "none"}`);
+  if (process.argv.includes("--check")) {
+    console.log("Read-only production migration preflight passed.");
+  } else {
   const before = await foreignKeys();
   runPrisma(["migrate", "deploy"]);
   runPrisma(["migrate", "status"]);
@@ -57,6 +61,7 @@ try {
     if (!record?.name) throw new Error(`Required table ${table} is missing; production publication stopped.`);
   }
   console.log(`Production database ready; ${before.length} existing foreign keys preserved.`);
+  }
 } catch (error) {
   // Do not print client errors, connection URLs or credentials.
   console.error(error instanceof Error && !error.message.includes("prisma.")
