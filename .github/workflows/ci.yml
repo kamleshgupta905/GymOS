@@ -279,6 +279,11 @@ jobs:
       - run: npx prisma generate
       - run: npx prisma migrate deploy
       - run: npm run test:worker:pg
+      - name: Verify production release guard on disposable database
+        run: node scripts/release-database.mjs
+        env:
+          VERCEL_ENV: production
+          GYMOS_APPLY_REVIEWED_MIGRATIONS: "1"
       - run: npm run worker:build
       - uses: actions/setup-python@v5
         with:
