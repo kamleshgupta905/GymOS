@@ -58,9 +58,9 @@ export const metadata: Metadata = {
     title: APP_NAME,
   },
   icons: {
-    icon: "/icon-192x192.png",
-    shortcut: "/favicon.ico",
-    apple: "/icon-192x192.png",
+    icon: "/brand/gymos-favicon-v2.ico",
+    shortcut: "/brand/gymos-favicon-v2.ico",
+    apple: "/brand/gymos-icon-192-v2.png",
   },
 };
 
