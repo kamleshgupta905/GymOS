@@ -1,3 +1,5 @@
+> Current implementation evidence: [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) and [TESTING.md](TESTING.md). The checklist below predates this implementation branch; production promotion remains blocked on the current report’s open acceptance items.
+
 # GymOS Production Readiness & Cutover Checklist
 
 > **Current Posture:** **NOT PRODUCTION READY / STAGING NOT DEPLOYED.** Local Next.js build and mocked Jest suites pass, but Vercel Hobby is strictly non-commercial and Supabase Free is disposable staging only (`500 MB` DB, `1 GB` storage, `5 GB` egress, 7-day idle pause, zero automated backups). Commercial launch requires explicit user approval across infrastructure upgrades, security sign-off, and billing activation.

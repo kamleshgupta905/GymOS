@@ -131,3 +131,7 @@ gh-org-avatar-upload.mjs
 
 # local HTML prototypes (workspace root — never commit)
 ../mockups/
+
+# Compiled persistent worker output
+/dist/
+/worker/node_modules/

@@ -90,11 +90,11 @@ export async function getAccountMemberRole(
 ): Promise<AccountMemberRole | null> {
   const membership = await prisma.accountMembership.findUnique({
     where: { userId_accountId: { userId, accountId } },
-    select: { role: true, gymId: true, isActive: true },
+    select: { role: true, gymId: true, isActive: true, BranchAssignments: { select: { gymId: true } } },
   });
   if (membership) {
     if (!membership.isActive) return null;
-    if (membership.gymId !== null && gymId && membership.gymId !== gymId) {
+    if (membership.gymId !== null && gymId && membership.gymId !== gymId && !(membership.BranchAssignments || []).some(b => b.gymId === gymId)) {
       return null;
     }
     return membership.role;

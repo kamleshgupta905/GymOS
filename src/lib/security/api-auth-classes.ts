@@ -8,6 +8,8 @@ export const ApiAuthClass = {
   PUBLIC: "PUBLIC",
   /** NextAuth JWT required */
   SESSION: "SESSION",
+  /** Separate member cookie and database identity validated by each handler. */
+  MEMBER: "MEMBER",
   /** No session at edge; `Authorization: Bearer CRON_SECRET` verified in route */
   CRON_BEARER: "CRON_BEARER",
   /** No session at edge; signature verified in route (e.g. Razorpay) */
@@ -44,6 +46,7 @@ const PUBLIC_API_PREFIXES = [
 ] as const;
 
 export function classifyRoute(pathname: string): ApiAuthClassValue {
+  if (pathname === "/member" || pathname.startsWith("/member/") || pathname === "/api/member" || pathname.startsWith("/api/member/")) return ApiAuthClass.MEMBER;
   if (pathname.startsWith("/api/cron")) {
     return ApiAuthClass.CRON_BEARER;
   }
@@ -83,6 +86,7 @@ export function classifyRoute(pathname: string): ApiAuthClassValue {
 /** Routes that skip NextAuth JWT check at the middleware edge */
 export function bypassesSessionMiddleware(authClass: ApiAuthClassValue): boolean {
   return (
+    authClass === ApiAuthClass.MEMBER ||
     authClass === ApiAuthClass.PUBLIC ||
     authClass === ApiAuthClass.CRON_BEARER ||
     authClass === ApiAuthClass.WEBHOOK_SIGNED ||

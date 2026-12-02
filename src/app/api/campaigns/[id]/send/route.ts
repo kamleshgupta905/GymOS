@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { requireAuthorizedGymContext } from "@/lib/rbac/route-guard";
 import { ApiErrors } from "@/lib/api-handler";
 import { withRateLimit } from "@/lib/middleware/rate-limit";
-import { requireApiGymId } from "@/lib/api/gym-context";
+
 import { queueCampaignSend } from "@/domains/campaigns/service";
 
 export async function POST(
@@ -11,10 +11,9 @@ export async function POST(
 ) {
   const rl = withRateLimit(request, "moderate");
   if (rl) return rl;
-  const session = await auth();
-  if (!session?.user?.id) return ApiErrors.unauthorized();
-  const gymId = await requireApiGymId(session, request);
-  if (gymId instanceof NextResponse) return gymId;
+  const context = await requireAuthorizedGymContext(request, { permission: "canSendBulkReminders" });
+  if (context instanceof NextResponse) return context;
+  const gymId = context.gymId;
 
   const { id } = await params;
   try {

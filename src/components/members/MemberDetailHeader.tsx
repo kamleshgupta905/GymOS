@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { MemberAccessButton } from "@/components/member/member-access-button";
 import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { MemberDetailData } from "./member-detail-types";
@@ -16,6 +17,7 @@ export function MemberDetailHeader({ member }: { member: MemberDetailData }) {
       <div>
         <h1 className="text-2xl font-semibold">{member.name}</h1>
         <p className="text-sm text-muted-foreground">{member.phone}</p>
+        <MemberAccessButton memberId={member.id} />
       </div>
     </div>
   );

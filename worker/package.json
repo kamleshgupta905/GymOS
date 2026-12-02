@@ -1,0 +1,16 @@
+{
+  "name": "gymos-whatsapp-worker",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "esbuild worker/index.ts --bundle --platform=node --packages=external --format=esm --outfile=dist/worker.mjs"
+  },
+  "dependencies": {
+    "@prisma/client": "6.19.3",
+    "web-push": "4.0.0"
+  },
+  "devDependencies": {
+    "prisma": "6.19.3",
+    "esbuild": "0.28.2"
+  }
+}

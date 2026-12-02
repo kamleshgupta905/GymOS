@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { prisma } from "@/lib/prisma";
 
 jest.mock("@/lib/auth", () => ({
   auth: jest.fn(async () => null),
@@ -21,6 +22,8 @@ const mockState = {
 
 jest.mock("@/lib/prisma", () => ({
   prisma: {
+    $executeRaw: jest.fn(async () => 0),
+    $transaction: jest.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback(prisma)),
     jobExecution: {
       updateMany: jest.fn(
         async ({

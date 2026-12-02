@@ -1,25 +1,19 @@
-import { cookies } from "next/headers";
+import { NextRequest, NextResponse } from "next/server";
+import { requireMember } from "@/domains/member-auth/session";
 import { ApiErrors, successResponse } from "@/lib/api-response";
-import { verifyMemberSession } from "@/lib/member-session";
+
 import { getProductMarketplaceReference } from "@/domains/commerce/marketplace-reference";
 
 /** Member opens reference only when viewing a product (no background scraping). */
 export async function GET(
-  _request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ productId: string }> },
 ) {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("member_session")?.value;
-  if (!token) return ApiErrors.unauthorized();
-
-  const session = verifyMemberSession(token);
-  if (!session) return ApiErrors.unauthorized();
+  const session = await requireMember(request);
+  if (session instanceof NextResponse) return session;
 
   const { productId } = await params;
-  const ref = await getProductMarketplaceReference(
-    session.gymId,
-    productId,
-  );
+  const ref = await getProductMarketplaceReference(session.gymId, productId);
   if (!ref) return ApiErrors.notFound("Product");
 
   if (!ref.referenceUrl) {

@@ -7,6 +7,18 @@ import {
 import type { PrismaClient } from "@prisma/client";
 
 describe("workspace sample data lifecycle", () => {
+  beforeEach(() => { jest.replaceProperty(process, "env", { ...process.env, ENABLE_PUBLIC_DEMO: "true" }); });
+  afterEach(() => jest.restoreAllMocks());
+  it("never seeds production even when a demo flag is enabled", async () => {
+    jest.replaceProperty(process, "env", { ...process.env, NODE_ENV: "production", ENABLE_PUBLIC_DEMO: "true", ALLOW_DEMO_ACCOUNT_AUTO_LINK: "true" });
+    const db = { setting: { findUnique: jest.fn() }, $transaction: jest.fn() } as unknown as PrismaClient;
+    expect(await ensureWorkspaceSampleDataIfEmpty("gym", "user", db)).toBe(false);
+    expect(db.setting.findUnique).not.toHaveBeenCalled();
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(await clearWorkspaceSampleDataIfActive("gym", { prismaClient: db })).toBe(false);
+    expect(db.setting.findUnique).not.toHaveBeenCalled();
+  });
+
   it("parses and normalizes manifests defensively", () => {
     expect(parseSampleManifest(null)).toBeNull();
     expect(parseSampleManifest("not-json")).toBeNull();

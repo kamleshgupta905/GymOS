@@ -1,8 +1,9 @@
 import { NextRequest } from "next/server";
-import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
+import { requireMember } from "@/domains/member-auth/session";
 import { prisma } from "@/lib/prisma";
 import { ApiErrors, successResponse } from "@/lib/api-response";
-import { verifyMemberSession } from "@/lib/member-session";
+
 import { listProducts } from "@/domains/commerce/products";
 import { listSupplementGstInvoices } from "@/domains/commerce/gst-invoice";
 
@@ -11,15 +12,10 @@ import { listSupplementGstInvoices } from "@/domains/commerce/gst-invoice";
  * Marketplace reference URLs are staff-entered; no price comparison copy.
  */
 export async function GET(request: NextRequest) {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("member_session")?.value;
-  if (!token) return ApiErrors.unauthorized();
+  const session = await requireMember(request);
+  if (session instanceof NextResponse) return session;
 
-  const session = verifyMemberSession(token);
-  if (!session) return ApiErrors.unauthorized();
-
-  const gymId =
-    request.nextUrl.searchParams.get("gymId") ?? session.gymId;
+  const gymId = request.nextUrl.searchParams.get("gymId") ?? session.gymId;
   if (gymId !== session.gymId) {
     return ApiErrors.forbidden();
   }

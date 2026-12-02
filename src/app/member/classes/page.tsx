@@ -1,54 +1,86 @@
 "use client";
-
 import { useEffect, useState } from "react";
-import { useLocale } from "@/components/i18n/locale-provider";
-import { formatDate } from "@/lib/utils";
-import { Loader2 } from "lucide-react";
-
-interface GymClassRow {
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+type ClassRow = {
   id: string;
   name: string;
   startsAt: string;
-  endsAt: string;
-  bookingsCount: number;
   capacity: number;
-}
-
+  bookingsCount: number;
+  booked: boolean;
+};
 export default function MemberClassesPage() {
-  const { translate } = useLocale();
-  const [classes, setClasses] = useState<GymClassRow[]>([]);
+  const [classes, setClasses] = useState<ClassRow[]>([]);
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
-
+  const [busy, setBusy] = useState("");
+  async function load() {
+    try {
+      const response = await fetch("/api/member/classes", {
+        cache: "no-store",
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not load classes");
+      setClasses(data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Connection failed");
+    } finally {
+      setLoading(false);
+    }
+  }
   useEffect(() => {
-    (async () => {
-      try {
-        const res = await fetch("/api/classes");
-        const json = await res.json();
-        if (json.success) setClasses(json.data.classes);
-      } finally {
-        setLoading(false);
-      }
-    })();
+    void load();
   }, []);
-
+  async function book(c: ClassRow) {
+    setBusy(c.id);
+    setError("");
+    try {
+      const response = await fetch("/api/member/classes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ classId: c.id, cancel: c.booked }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Booking failed");
+      await load();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Booking failed");
+    } finally {
+      setBusy("");
+    }
+  }
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-semibold">{translate("member.classes.title")}</h1>
+    <div className="space-y-4 pt-6">
+      <Link href="/member" className="text-sm underline">
+        Your membership
+      </Link>
+      <h1 className="text-2xl font-semibold">Upcoming classes</h1>
+      {error && <p role="alert">{error}</p>}
       {loading ? (
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-      ) : classes.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No upcoming classes. Ask staff to publish a schedule.</p>
+        <p role="status">Loading…</p>
+      ) : !classes.length ? (
+        <p>No upcoming classes. Ask your gym for the next schedule.</p>
       ) : (
-        <ul className="space-y-3">
-          {classes.map((c) => (
-            <li key={c.id} className="rounded-lg border border-border p-3">
-              <p className="font-medium">{c.name}</p>
-              <p className="text-sm text-muted-foreground">
-                {formatDate(new Date(c.startsAt))} · {c.bookingsCount}/{c.capacity} spots
-              </p>
-            </li>
-          ))}
-        </ul>
+        classes.map((c) => (
+          <article key={c.id} className="space-y-3 rounded-xl border p-4">
+            <h2 className="font-semibold">{c.name}</h2>
+            <p>{new Date(c.startsAt).toLocaleString()}</p>
+            <p>
+              {c.bookingsCount} / {c.capacity} spots
+            </p>
+            <Button
+              onClick={() => void book(c)}
+              disabled={!!busy || (!c.booked && c.bookingsCount >= c.capacity)}
+            >
+              {busy === c.id
+                ? "Saving…"
+                : c.booked
+                  ? "Cancel booking"
+                  : "Book class"}
+            </Button>
+          </article>
+        ))
       )}
     </div>
   );

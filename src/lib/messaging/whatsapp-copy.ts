@@ -18,4 +18,4 @@ export const WHATSAPP_MARKETING_LINE =
   "Member reminders via WhatsApp Business API";
 
 export const WHATSAPP_TESTIMONIAL_LINE =
-  "Fitness360 reduced our payment delays by 40% with timely WhatsApp Business reminders. Best investment for our gym!";
+  "GymOS reduced our payment delays by 40% with timely WhatsApp Business reminders. Best investment for our gym!";

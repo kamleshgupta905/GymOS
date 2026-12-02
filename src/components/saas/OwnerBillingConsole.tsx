@@ -97,7 +97,7 @@ export function OwnerBillingConsole({
     );
   }, [
     highestPremiumPlan,
-    initialOverview.pendingSubscription?.planSlug,
+    initialOverview.pendingSubscription,
     initialPlans,
     initialSelectedPlanSlug,
     initialTrialPassUsed,

@@ -57,14 +57,14 @@ export async function listGymsForUser(userId: string, request?: NextRequest) {
   if (accountId) {
     const membership = await prisma.accountMembership.findFirst({
       where: { userId, accountId },
-      select: { gymId: true, isActive: true },
+      select: { gymId: true, isActive: true, BranchAssignments: { select: { gymId: true } } },
     });
 
     if (membership) {
       if (!membership.isActive) return [];
       if (membership.gymId) {
         return prisma.gym.findMany({
-          where: { accountId, id: membership.gymId },
+          where: { accountId, id: membership.BranchAssignments?.length ? { in: [membership.gymId, ...membership.BranchAssignments.map(b => b.gymId)] } : membership.gymId },
           orderBy: { name: "asc" },
           select: { id: true, name: true, address: true },
         });
@@ -128,10 +128,10 @@ export async function userCanAccessGym(userId: string, gymId: string): Promise<b
 
   const membership = await prisma.accountMembership.findFirst({
     where: { userId, accountId: gym.accountId },
-    select: { gymId: true, isActive: true },
+    select: { gymId: true, isActive: true, BranchAssignments: { select: { gymId: true } } },
   });
   if (membership) {
-    return membership.isActive && (membership.gymId === null || membership.gymId === gymId);
+    return membership.isActive && (membership.gymId === null || membership.gymId === gymId || (membership.BranchAssignments || []).some(b => b.gymId === gymId));
   }
 
   const user = await prisma.user.findUnique({
