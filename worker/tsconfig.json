@@ -1,6 +1,6 @@
 {
   "extends": "../tsconfig.json",
-  "include": ["./**/*.ts"],
+  "include": ["./**/*.ts", "../scripts/validate-whatsapp-worker.ts"],
   "exclude": ["node_modules"],
   "compilerOptions": { "incremental": false }
 }
