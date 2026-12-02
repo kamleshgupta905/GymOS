@@ -41,7 +41,7 @@ Group=gymos
 WorkingDirectory=$worker_release
 Environment=NODE_ENV=production
 Environment=NODE_OPTIONS=--max-old-space-size=384
-EnvironmentFile=/run/gymos/worker.env
+EnvironmentFile=-/run/gymos/worker.env
 ExecStartPre=+/usr/local/sbin/gymos-load-env $worker_config
 ExecStart=/usr/local/bin/node dist/worker.mjs
 Restart=always
@@ -51,7 +51,7 @@ MemoryMax=640M
 NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
-ReadWritePaths=/run/gymos
+ReadWritePaths=-/run/gymos
 ProtectHome=true
 ProtectKernelTunables=true
 ProtectControlGroups=true
