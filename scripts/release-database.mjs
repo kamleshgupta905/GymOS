@@ -17,6 +17,7 @@ if (!url) throw new Error("DIRECT_DATABASE_URL is required for the migration rel
 process.env.DIRECT_DATABASE_URL = url;
 process.env.DATABASE_URL = normalized(process.env.DATABASE_URL);
 const approved = new Set([
+  "20261128000100_youpi_member_payment_transactions",
   "20261202000100_member_worker_foundation",
   "20261202000200_member_notifications",
 ]);
