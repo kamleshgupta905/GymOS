@@ -66,6 +66,7 @@ async function shutdown() {
   while (running) await new Promise((resolve) => setTimeout(resolve, 100));
   await provider.shutdown();
   await prisma.$disconnect();
+  process.exit(0);
 }
 process.on("SIGTERM", () => void shutdown());
 process.on("SIGINT", () => void shutdown());
