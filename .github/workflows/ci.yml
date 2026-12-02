@@ -226,6 +226,8 @@ jobs:
           DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymkhana_ci
       - name: Install Playwright
         run: npx playwright install --with-deps chromium
+      - name: Verify legacy service-worker cache recovery
+        run: node scripts/test-cache-recovery.cjs
       - name: Build
         run: npm run build
         env:
