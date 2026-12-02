@@ -1,87 +1,27 @@
-/**
- * Generates placeholder app icons (solid brand-color squares) with no external
- * dependencies, so the PWA manifest and <link rel="icon"> resolve.
- *
- * Replace public/icon-*.png and public/favicon.ico with real brand artwork
- * before a production launch. Run: `npm run generate-icons`.
- */
-const fs = require("fs");
-const path = require("path");
-const zlib = require("zlib");
-
-// Fitness360 brand color (deep teal-green).
-const BRAND = { r: 0x0f, g: 0x6e, b: 0x56 };
-
-const CRC_TABLE = (() => {
-  const t = new Int32Array(256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    t[n] = c;
+/** Generate browser/PWA icons from the same GymOS artwork as the site header. */
+const fs = require('node:fs');
+const path = require('node:path');
+const sharp = require('sharp');
+const root = path.join(__dirname, '..');
+const source = path.join(root, 'public/brand/gymos-mark.png');
+async function png(size) {
+  const inset = Math.round(size * 0.1);
+  return sharp(source).resize(size - inset * 2, size - inset * 2, {fit:'contain'})
+    .flatten({background:'#ffffff'}).extend({top:inset,bottom:inset,left:inset,right:inset,background:'#ffffff'})
+    .png().toBuffer();
+}
+(async () => {
+  for (const size of [192,512]) {
+    const bytes = await png(size);
+    fs.writeFileSync(path.join(root, `public/icon-${size}x${size}.png`), bytes);
+    fs.writeFileSync(path.join(root, `public/brand/gymos-icon-${size}-v2.png`), bytes);
+    if(size===512) fs.writeFileSync(path.join(root, 'src/app/icon.png'), bytes);
   }
-  return t;
-})();
-
-function crc32(buf) {
-  let c = ~0;
-  for (let i = 0; i < buf.length; i++) c = CRC_TABLE[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
-  return ~c >>> 0;
-}
-
-function chunk(type, data) {
-  const len = Buffer.alloc(4);
-  len.writeUInt32BE(data.length, 0);
-  const typeBuf = Buffer.from(type, "ascii");
-  const body = Buffer.concat([typeBuf, data]);
-  const crc = Buffer.alloc(4);
-  crc.writeUInt32BE(crc32(body), 0);
-  return Buffer.concat([len, body, crc]);
-}
-
-function solidPng(size, { r, g, b }) {
-  const sig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0);
-  ihdr.writeUInt32BE(size, 4);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 6; // color type RGBA
-  ihdr[10] = 0;
-  ihdr[11] = 0;
-  ihdr[12] = 0;
-
-  const rowLen = size * 4;
-  const raw = Buffer.alloc((rowLen + 1) * size);
-  for (let y = 0; y < size; y++) {
-    const off = y * (rowLen + 1);
-    raw[off] = 0; // filter: none
-    for (let x = 0; x < size; x++) {
-      const p = off + 1 + x * 4;
-      raw[p] = r;
-      raw[p + 1] = g;
-      raw[p + 2] = b;
-      raw[p + 3] = 255;
-    }
-  }
-  const idat = zlib.deflateSync(raw, { level: 9 });
-
-  return Buffer.concat([
-    sig,
-    chunk("IHDR", ihdr),
-    chunk("IDAT", idat),
-    chunk("IEND", Buffer.alloc(0)),
-  ]);
-}
-
-const publicDir = path.join(__dirname, "..", "public");
-const outputs = [
-  ["icon-192x192.png", 192],
-  ["icon-512x512.png", 512],
-  ["favicon.ico", 48],
-];
-
-for (const [name, size] of outputs) {
-  const png = solidPng(size, BRAND);
-  fs.writeFileSync(path.join(publicDir, name), png);
-  console.log(`wrote public/${name} (${size}x${size}, ${png.length} bytes)`);
-}
+  const sizes=[16,32,48];const images=await Promise.all(sizes.map(png));
+  const header=Buffer.alloc(6+sizes.length*16);header.writeUInt16LE(1,2);header.writeUInt16LE(sizes.length,4);
+  let offset=header.length;
+  sizes.forEach((size,i)=>{const p=6+i*16;header[p]=size;header[p+1]=size;header.writeUInt16LE(1,p+4);header.writeUInt16LE(32,p+6);header.writeUInt32LE(images[i].length,p+8);header.writeUInt32LE(offset,p+12);offset+=images[i].length;});
+  const ico=Buffer.concat([header,...images]);
+  for(const file of ['public/favicon.ico','src/app/favicon.ico','public/brand/gymos-favicon-v2.ico'])fs.writeFileSync(path.join(root,file),ico);
+  console.log('Generated GymOS branded browser and PWA icons.');
+})().catch(error=>{console.error(error.message);process.exitCode=1;});
