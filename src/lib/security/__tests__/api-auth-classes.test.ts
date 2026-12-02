@@ -5,6 +5,14 @@ import {
 } from "@/lib/security/api-auth-classes";
 
 describe("api-auth-classes", () => {
+  it("serves only the exact public PWA resources without a login redirect", () => {
+    for (const path of ["/sw.js", "/member-sw.js", "/offline.html"]) {
+      expect(classifyRoute(path)).toBe(ApiAuthClass.PUBLIC);
+    }
+    expect(classifyRoute("/sw.js/private")).toBe(ApiAuthClass.SESSION);
+    expect(classifyRoute("/api/members")).toBe(ApiAuthClass.SESSION);
+    expect(classifyRoute("/api/payments")).toBe(ApiAuthClass.SESSION);
+  });
   it("classifies cron routes as CRON_BEARER", () => {
     expect(classifyRoute("/api/cron/unified")).toBe(ApiAuthClass.CRON_BEARER);
     expect(classifyRoute("/api/cron/overdue-cleanup")).toBe(ApiAuthClass.CRON_BEARER);
