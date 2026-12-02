@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { ArrowRight, Menu, X } from "lucide-react";
-import { APP_NAME, APP_TAGLINE } from "@/lib/site-config";
+import { APP_NAME } from "@/lib/site-config";
 import { BrandMark } from "@/components/brand-mark";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { cn } from "@/lib/utils";
@@ -56,7 +56,7 @@ export function PublicHeader({ isAuthenticated = false }: { isAuthenticated?: bo
               {APP_NAME}
             </span>
             <span className="mt-1 text-[9.5px] font-medium uppercase tracking-[0.15em] text-muted-foreground">
-              {APP_TAGLINE}
+              Gym management
             </span>
           </span>
         </Link>

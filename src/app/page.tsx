@@ -159,7 +159,7 @@ function ConsolePreview() {
               {[38, 52, 34, 68, 48, 82, 60, 92, 72, 100, 66, 84].map((height, index) => (
                 <div
                   key={index}
-                  className="animate-bar flex-1 rounded-t-[3px] bg-gradient-to-t from-emerald-500/15 to-emerald-500/80 dark:from-emerald-500/25 dark:to-emerald-400/90"
+                  className="flex-1 rounded-t-[3px] bg-gradient-to-t from-emerald-500/15 to-emerald-500/80 dark:from-emerald-500/25 dark:to-emerald-400/90"
                   style={{ height: `${height}%`, animationDelay: `${index * 60}ms` }}
                 />
               ))}
@@ -224,31 +224,26 @@ export default function HomePage() {
     <PublicSiteChrome>
       {/* ---------------- Hero ---------------- */}
       <section className="relative">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-32 top-8 hidden h-[30rem] w-[30rem] rounded-full bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.18),transparent_65%)] blur-3xl lg:block dark:bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.28),transparent_62%)]"
-        />
         <div className="relative mx-auto max-w-6xl px-4 pb-16 pt-14 sm:px-6 md:pt-20">
           <div className="grid items-center gap-14 lg:grid-cols-12 lg:gap-10">
             <div className="lg:col-span-6">
-              <div className="animate-fade inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-[12px] font-medium text-muted-foreground shadow-sm">
+              <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-[12px] font-medium text-muted-foreground shadow-sm">
                 <Clock className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
                 48-hour free trial
                 <span className="h-3 w-px bg-border" aria-hidden="true" />
                 No card required
               </div>
 
-              <h1 className="animate-rise mt-6 text-balance text-[2.75rem] font-semibold leading-[1.02] tracking-[-0.035em] text-foreground sm:text-[3.6rem] lg:text-[4.05rem] [animation-delay:80ms]">
-                Every branch, member and rupee.
-                <span className="headline-gradient mt-1 block">One calm workspace.</span>
+              <h1 className="mt-6 text-balance text-[2.75rem] font-semibold leading-[1.02] tracking-[-0.035em] text-foreground sm:text-[3.6rem] lg:text-[4.05rem] ">
+                Manage your gym.
+                <span className="mt-1 block">Members, payments and attendance.</span>
               </h1>
 
-              <p className="animate-rise mt-6 max-w-xl text-pretty text-[15px] leading-relaxed text-muted-foreground sm:text-[17px] [animation-delay:160ms]">
-                GymOS replaces the register, the spreadsheet and the WhatsApp reminders with one
-                beautifully simple console — built for Indian gyms and multi-location studios.
+              <p className="mt-6 max-w-xl text-pretty text-[15px] leading-relaxed text-muted-foreground sm:text-[17px] ">
+                Keep member records, track fees and renewals, and record attendance in one place.
               </p>
 
-              <div className="animate-rise mt-9 flex flex-wrap items-center gap-3 [animation-delay:240ms]">
+              <div className="mt-9 flex flex-wrap items-center gap-3 ">
                 <Link
                   href="/signup"
                   className="group shine-on-hover inline-flex items-center gap-2 rounded-full bg-foreground px-6 py-3.5 text-[14px] font-semibold text-background shadow-lg shadow-foreground/10 transition-all duration-300 hover:-translate-y-0.5"
@@ -264,7 +259,7 @@ export default function HomePage() {
                 </Link>
               </div>
 
-              <div className="animate-rise mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-[12.5px] text-muted-foreground [animation-delay:320ms]">
+              <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-[12.5px] text-muted-foreground ">
                 {["No credit card", "Live in under a minute", "Data stays readable"].map((item) => (
                   <span key={item} className="inline-flex items-center gap-1.5">
                     <Check className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
@@ -274,7 +269,7 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="animate-rise lg:col-span-6 [animation-delay:200ms]">
+            <div className="lg:col-span-6 ">
               <ConsolePreview />
             </div>
           </div>
@@ -399,53 +394,16 @@ export default function HomePage() {
           </div>
         </Reveal>
 
-        <div className="mt-10 grid gap-4 lg:grid-cols-12">
-          <Reveal className="lg:col-span-7">
-            <figure className="frame group h-full">
-              <div className="relative aspect-[16/10] overflow-hidden">
-                <Image
-                  src="/images/gym-floor.jpg"
-                  alt="A modern gym floor with weight racks and natural light"
-                  width={1392}
-                  height={752}
-                  sizes="(min-width: 1024px) 58vw, 100vw"
-                  className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-                  priority
-                />
-              </div>
+        <div className="mt-8 grid gap-4 sm:grid-cols-3">
+          {[
+            { src: "/images/gym-floor.jpg", alt: "Gym floor and equipment" },
+            { src: "/images/gym-front-desk.jpg", alt: "Gym reception" },
+            { src: "/images/gym-training.jpg", alt: "Strength training" },
+          ].map((image) => (
+            <figure key={image.src} className="relative aspect-[4/3] overflow-hidden rounded-xl border border-border">
+              <Image src={image.src} alt={image.alt} fill sizes="(min-width: 640px) 33vw, 100vw" className="object-cover" />
             </figure>
-          </Reveal>
-
-          <div className="grid gap-4 lg:col-span-5">
-            <Reveal delay={90}>
-              <figure className="frame group">
-                <div className="relative aspect-[4/3] overflow-hidden">
-                  <Image
-                    src="/images/gym-front-desk.jpg"
-                    alt="A calm gym reception desk with a check-in tablet"
-                    width={1184}
-                    height={880}
-                    sizes="(min-width: 1024px) 40vw, 100vw"
-                    className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-                  />
-                </div>
-              </figure>
-            </Reveal>
-            <Reveal delay={160}>
-              <figure className="frame group">
-                <div className="relative aspect-[4/3] overflow-hidden">
-                  <Image
-                    src="/images/gym-training.jpg"
-                    alt="A trainer coaching a member on a cable machine"
-                    width={880}
-                    height={1184}
-                    sizes="(min-width: 1024px) 40vw, 100vw"
-                    className="h-full w-full object-cover object-[center_30%] transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-                  />
-                </div>
-              </figure>
-            </Reveal>
-          </div>
+          ))}
         </div>
 
         <div className="mt-4 grid gap-4 sm:grid-cols-3">

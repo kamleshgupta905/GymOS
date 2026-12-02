@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 
+export const E2E_NAME = process.env.E2E_NAME ?? "E2E Administrator";
 export const E2E_CONTACT = process.env.E2E_CONTACT ?? "9831947879";
 export const E2E_PASSWORD = process.env.E2E_PASSWORD ?? "Gympass@123!";
 

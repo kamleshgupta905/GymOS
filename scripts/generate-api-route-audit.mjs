@@ -77,7 +77,7 @@ const lines = [
   "",
   "Auto-generated route inventory (`npm run audit:api-routes`). Regenerate after API changes.",
   "",
-  `**Generated:** ${new Date().toISOString().slice(0, 10)}  `,
+  "**Generated from:** tracked route source",
   `**Routes:** ${rows.length} · **Migrated:** ${migrated} · **Partial:** ${partial} · **Direct Prisma:** ${direct}`,
   "",
   "Regenerate: `npm run audit:api-routes`",

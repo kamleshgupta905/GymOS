@@ -67,7 +67,7 @@ export function classifyRoute(pathname: string): ApiAuthClassValue {
     }
   }
 
-  if (pathname === "/") {
+  if (["/", "/sw.js", "/member-sw.js", "/offline.html"].includes(pathname)) {
     return ApiAuthClass.PUBLIC;
   }
 
