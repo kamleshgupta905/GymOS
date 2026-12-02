@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": false,
   "license": "Apache-2.0",
-  "description": "GymOS \u2014 gym management (Next.js + Prisma)",
+  "description": "GymOS — gym management (Next.js + Prisma)",
   "repository": {
     "type": "git",
     "url": "https://github.com/kamleshgupta905/GymOS.git"
@@ -139,6 +139,7 @@
     "embla-carousel": "^8.6.0",
     "html2canvas": "^1.4.1",
     "jspdf": "^4.2.0",
+    "jsqr": "^1.4.0",
     "lucide-react": "^0.563.0",
     "next": "^16.4.6",
     "next-auth": "^5.0.0-beta.32",
