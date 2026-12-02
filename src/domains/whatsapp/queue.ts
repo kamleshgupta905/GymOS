@@ -155,7 +155,7 @@ export async function claimNext(
         // A sender lock serializes all gyms sharing that sending account.
         const senders = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT s.id FROM "WhatsAppSender" s WHERE s.enabled = true
-        AND (s.provider = 'META' OR (s."connectionStatus" = 'CONNECTED' AND s."sessionLeaseUntil" > NOW()))
+        AND (s.provider = 'META' OR (s."connectionStatus" = 'CONNECTED' AND s."sessionLeaseUntil" > NOW() AND s."sessionOwner" = ${workerId}))
         AND (s."leaseUntil" IS NULL OR s."leaseUntil" < NOW())
         AND (s."lastAttemptAt" IS NULL OR s."lastAttemptAt" <= NOW() - INTERVAL '30 seconds')
         AND NOT EXISTS (SELECT 1 FROM "WhatsAppDailyQuota" q WHERE q."scopeKey" = 'sender:' || s.id AND q.day = (NOW() AT TIME ZONE 'Asia/Kolkata')::date AND q.used >= 45)
@@ -237,7 +237,7 @@ export async function processOne(
       JOIN "WhatsAppSender" s ON s.id = c."senderId" AND s.enabled
       JOIN "MemberMessagingConsent" o ON o."memberId" = m."memberId" AND o."gymId" = m."gymId" AND o."optedIn"
       JOIN "Gym" g ON g.id = m."gymId" JOIN "Account" a ON a.id = g."accountId"
-      WHERE (${accountMaySend}) AND (s.provider = 'META' OR (s."connectionStatus" = 'CONNECTED' AND s."sessionLeaseUntil" > NOW()))
+      WHERE (${accountMaySend}) AND (s.provider = 'META' OR (s."connectionStatus" = 'CONNECTED' AND s."sessionLeaseUntil" > NOW() AND s."sessionOwner" = ${workerId}))
         AND m."expiresAt" > NOW() AND m.id = ${job.id} AND m."claimToken" = ${job.claimToken} AND m.status = 'PROCESSING'
         AND m."leaseUntil" > NOW() AND s."leaseOwner" = ${job.claimToken} AND s."leaseUntil" > NOW()`;
     if (!live.length) throw new Error("STALE_OR_REVOKED_DISPATCH");
@@ -278,7 +278,7 @@ export async function processOne(
             },
     });
     await tx.whatsAppSender.updateMany({
-      where: { id: job.senderId, leaseOwner: job.claimToken },
+      where: { id: job.senderId, leaseOwner: job.claimToken, OR: [{ provider: "META" }, { sessionOwner: workerId }] },
       data: {
         leaseUntil: null,
         leaseOwner: null,

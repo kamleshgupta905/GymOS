@@ -285,6 +285,8 @@ async function main() {
     where: { accountId: accountIds[1] },
     data: { currentPeriodEnd: new Date(Date.now() + 86400000) },
   });
+  await db.whatsAppSender.update({ where: { id: senderB }, data: { sessionOwner: "qr-provider-test" } });
+  check(await claimNext("different-socket-owner", db) === null, "another process cannot claim a linked-device sender owned by a live worker");
   let linkedPayload = "";
   await processOne(
     "qr-provider-test",
