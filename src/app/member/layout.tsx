@@ -35,6 +35,11 @@ export default function MemberLayout({
         </header>
         <main className="mx-auto max-w-lg px-4 py-6">
           <MemberPwa />
+          {process.env.VERCEL_ENV === "preview" && (
+            <Link href="/member/trial" className="my-4 block rounded-lg border border-primary/30 bg-primary/5 px-4 py-3 text-sm font-medium text-primary">
+              Try the sample demo — no login needed
+            </Link>
+          )}
           {children}
         </main>
       </div>

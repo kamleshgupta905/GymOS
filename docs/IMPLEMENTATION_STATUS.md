@@ -4,6 +4,8 @@ Baseline: `d037b6e`. Branch: `feat/gymos-production-platform`. Date: 2 December 
 
 ## Delivered and locally verified
 
+- [x] Preview-only `/member/trial` interactive sample-data demo with no credentials or member API calls. Class booking/cancellation and inbox state are browser-memory simulations, reset on refresh; no checkout, delivery, database or real member login is tested by this demo. Production requests return not-found. Local browser smoke covers entry, sample booking/cancellation, inbox, payment disclaimer, reset and mobile width.
+
 - [x] Repository audit and maintained implementation/check results.
 - [x] GymOS member/assistant/customer-facing residual branding; legal upstream attribution retained.
 - [x] Critical dependency updates (Next.js 16.4.6, Auth.js beta.32, patched compatible dependencies; official SheetJS 0.20.3 distribution). Critical npm advisories reduced from 8 to 0.
