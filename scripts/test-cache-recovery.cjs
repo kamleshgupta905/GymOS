@@ -20,7 +20,7 @@ const server = http.createServer((q, r) => {
   if (q.url.startsWith("/dashboard")) hits++;
   r.setHeader("Content-Type", "text/html");
   r.end(
-    `<html><head><title>v${version}</title></head><body>version ${version}<script>navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload())</script></body></html>`,
+    `<html><head><title>v${version}</title></head><body>version ${version}<script>navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'})</script></body></html>`,
   );
 });
 (async () => {

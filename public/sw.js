@@ -15,9 +15,9 @@ self.addEventListener("activate", (event) => {
       }
     }
     await self.clients.claim();
-    // Notify clients after migration. Never await navigation during activation.
+    // Start migration navigation without awaiting it: a navigation may wait for activation.
     if (legacy) for (const client of await self.clients.matchAll({ type: "window" })) {
-      if (new URL(client.url).origin === self.location.origin) client.postMessage({ type: "GYMOS_CACHE_MIGRATED" });
+      if (new URL(client.url).origin === self.location.origin) void client.navigate(client.url).catch(() => undefined);
     }
   })());
 });
