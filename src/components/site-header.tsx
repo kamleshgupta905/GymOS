@@ -5,9 +5,8 @@ import { useSession, signOut } from "next-auth/react"
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Button } from "@/components/ui/button"
-import { LogOut, Moon, Sun } from "lucide-react"
+import { LogOut } from "lucide-react"
 import { GlobalUndoButton } from "@/components/global-undo-button"
-import { useTheme } from "@/contexts/theme-context"
 import { GymSelector, type GymOption } from "@/components/gym-selector"
 
 export function SiteHeader({
@@ -18,7 +17,6 @@ export function SiteHeader({
   initialGymId?: string | null
 }) {
   const { data: session } = useSession()
-  const { theme, toggleTheme } = useTheme()
 
   return (
     <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-2 border-b border-border/80 bg-background/85 backdrop-blur-md">
@@ -44,22 +42,6 @@ export function SiteHeader({
         <div className="ml-auto flex items-center gap-2">
           <GlobalUndoButton />
           <GymSelector initialGyms={initialGyms} initialGymId={initialGymId} />
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={toggleTheme}
-            className="gap-1.5"
-            title={`Switch to ${theme === "light" ? "dark" : "light"} mode`}
-          >
-            {theme === "light" ? (
-              <Moon className="h-4 w-4 text-primary" />
-            ) : (
-              <Sun className="h-4 w-4 text-amber-400" />
-            )}
-            <span className="hidden sm:inline">
-              {theme === "light" ? "Dark" : "Light"}
-            </span>
-          </Button>
           <Button
             variant="outline"
             size="sm"

@@ -11,32 +11,14 @@ export const registerServiceWorker = async () => {
     try {
       const registration = await navigator.serviceWorker.register('/sw.js', {
         scope: '/',
+        updateViaCache: 'none',
       });
 
       logger.info('Service Worker registered', { scope: registration.scope });
 
-      // Check for updates
-      registration.addEventListener('updatefound', () => {
-        const newWorker = registration.installing;
-        if (newWorker) {
-          newWorker.addEventListener('statechange', () => {
-            if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-              // New service worker available
-              logger.info('New content available, please refresh');
-              
-              // Show update notification
-              if (window.confirm('New version available! Reload to update?')) {
-                window.location.reload();
-              }
-            }
-          });
-        }
-      });
-
-      // Handle controller change
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        window.location.reload();
-      });
+      // The worker claims open pages after clearing obsolete caches.
+      // Do not prompt for repeated refreshes or reload on every controller change.
+      void registration.update().catch(() => undefined);
 
       return registration;
     } catch (error) {

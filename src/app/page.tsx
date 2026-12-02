@@ -399,53 +399,16 @@ export default function HomePage() {
           </div>
         </Reveal>
 
-        <div className="mt-10 grid gap-4 lg:grid-cols-12">
-          <Reveal className="lg:col-span-7">
-            <figure className="frame group h-full">
-              <div className="relative aspect-[16/10] overflow-hidden">
-                <Image
-                  src="/images/gym-floor.jpg"
-                  alt="A modern gym floor with weight racks and natural light"
-                  width={1392}
-                  height={752}
-                  sizes="(min-width: 1024px) 58vw, 100vw"
-                  className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-                  priority
-                />
-              </div>
+        <div className="mt-8 grid gap-4 sm:grid-cols-3">
+          {[
+            { src: "/images/gym-floor.jpg", alt: "Gym floor and equipment" },
+            { src: "/images/gym-front-desk.jpg", alt: "Gym reception" },
+            { src: "/images/gym-training.jpg", alt: "Strength training" },
+          ].map((image) => (
+            <figure key={image.src} className="relative aspect-[4/3] overflow-hidden rounded-xl border border-border">
+              <Image src={image.src} alt={image.alt} fill sizes="(min-width: 640px) 33vw, 100vw" className="object-cover" />
             </figure>
-          </Reveal>
-
-          <div className="grid gap-4 lg:col-span-5">
-            <Reveal delay={90}>
-              <figure className="frame group">
-                <div className="relative aspect-[4/3] overflow-hidden">
-                  <Image
-                    src="/images/gym-front-desk.jpg"
-                    alt="A calm gym reception desk with a check-in tablet"
-                    width={1184}
-                    height={880}
-                    sizes="(min-width: 1024px) 40vw, 100vw"
-                    className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-                  />
-                </div>
-              </figure>
-            </Reveal>
-            <Reveal delay={160}>
-              <figure className="frame group">
-                <div className="relative aspect-[4/3] overflow-hidden">
-                  <Image
-                    src="/images/gym-training.jpg"
-                    alt="A trainer coaching a member on a cable machine"
-                    width={880}
-                    height={1184}
-                    sizes="(min-width: 1024px) 40vw, 100vw"
-                    className="h-full w-full object-cover object-[center_30%] transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-                  />
-                </div>
-              </figure>
-            </Reveal>
-          </div>
+          ))}
         </div>
 
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
