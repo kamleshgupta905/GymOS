@@ -1,16 +1,12 @@
 {
   "AWSTemplateFormatVersion": "2010-09-09",
-  "Description": "GymOS shared worker foundation. Review costs before deployment. Install pinned worker image through Systems Manager.",
+  "Description": "GymOS shared linked-device worker: outbound-only EC2, encrypted database sessions and private immutable source releases.",
   "Parameters": {
     "VpcId": {
       "Type": "AWS::EC2::VPC::Id"
     },
     "SubnetId": {
       "Type": "AWS::EC2::Subnet::Id"
-    },
-    "WorkerSecretArn": {
-      "Type": "String",
-      "Description": "Existing Secrets Manager secret containing worker.env; dedicated scoped DB credential and encryption key"
     },
     "InstanceType": {
       "Type": "String",
@@ -25,9 +21,10 @@
       "Type": "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>",
       "Default": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64"
     },
-    "WorkerRepositoryArn": {
+    "WorkerConfigParameterArn": {
       "Type": "String",
-      "Description": "Existing private ECR repository ARN for the pinned worker image"
+      "AllowedPattern": "arn:aws:ssm:ap-southeast-2:[0-9]{12}:parameter/gymos/production/messaging",
+      "Description": "Existing encrypted standard SSM parameter; contains scoped worker database URL and session encryption key"
     }
   },
   "Conditions": {
@@ -100,65 +97,22 @@
         ],
         "Policies": [
           {
-            "PolicyName": "ReadGymOSWorkerSecret",
+            "PolicyName": "ReadWorkerRuntime",
             "PolicyDocument": {
               "Version": "2012-10-17",
               "Statement": [
                 {
                   "Effect": "Allow",
-                  "Action": [
-                    "secretsmanager:GetSecretValue"
-                  ],
+                  "Action": "ssm:GetParameter",
                   "Resource": {
-                    "Ref": "WorkerSecretArn"
+                    "Ref": "WorkerConfigParameterArn"
                   }
-                }
-              ]
-            }
-          },
-          {
-            "PolicyName": "PullWorkerImage",
-            "PolicyDocument": {
-              "Version": "2012-10-17",
-              "Statement": [
-                {
-                  "Effect": "Allow",
-                  "Action": [
-                    "ecr:GetAuthorizationToken"
-                  ],
-                  "Resource": "*"
                 },
                 {
                   "Effect": "Allow",
-                  "Action": [
-                    "ecr:BatchGetImage",
-                    "ecr:GetDownloadUrlForLayer",
-                    "ecr:BatchCheckLayerAvailability"
-                  ],
+                  "Action": "s3:GetObject",
                   "Resource": {
-                    "Ref": "WorkerRepositoryArn"
-                  }
-                }
-              ]
-            }
-          },
-          {
-            "PolicyName": "WriteWorkerLogs",
-            "PolicyDocument": {
-              "Version": "2012-10-17",
-              "Statement": [
-                {
-                  "Effect": "Allow",
-                  "Action": [
-                    "logs:CreateLogStream",
-                    "logs:PutLogEvents",
-                    "logs:DescribeLogStreams"
-                  ],
-                  "Resource": {
-                    "Fn::GetAtt": [
-                      "WorkerLogGroup",
-                      "Arn"
-                    ]
+                    "Fn::Sub": "${WorkerArtifacts.Arn}/releases/*"
                   }
                 }
               ]
@@ -168,9 +122,11 @@
       },
       "Metadata": {
         "com.aws.cloudformation.Context": {
-          "why": "Read only the chosen runtime secret and pull one approved image",
+          "why": "Read one encrypted runtime parameter and private approved source artifacts; management via SSM",
           "must": [
-            "No human credentials; limit secret and image repository scope"
+            "No human credentials",
+            "No application database administrator credential",
+            "Keep artifact access scoped to releases prefix"
           ]
         }
       }
@@ -259,7 +215,11 @@
                 }
               ]
             }
-          ]
+          ],
+          "DisableApiTermination": true,
+          "UserData": {
+            "Fn::Base64": "#!/bin/bash\nset -euo pipefail\ndnf install -y tar gzip xz iptables\ncurl --fail --silent --show-error --location https://nodejs.org/dist/v24.23.0/node-v24.23.0-linux-arm64.tar.xz -o /tmp/gymos-node.tar.xz\nprintf '%s  %s\\n' '2887a787e600588c0bac69748f8544b5627aff1e6957634225e6f59940297d7b' /tmp/gymos-node.tar.xz | sha256sum -c -\ntar -xJf /tmp/gymos-node.tar.xz -C /usr/local --strip-components=1\nrm -f /tmp/gymos-node.tar.xz\nmkdir -p /etc/systemd/journald.conf.d\nprintf '[Journal]\\nSystemMaxUse=50M\\nMaxRetentionSec=7day\\n' > /etc/systemd/journald.conf.d/gymos.conf\nsystemctl restart systemd-journald\nsystemctl enable --now amazon-ssm-agent\n"
+          }
         }
       },
       "Metadata": {
@@ -293,27 +253,102 @@
         "com.aws.cloudformation.Context": {
           "why": "Persistent process for durable queue dispatch",
           "must": [
-            "Validate Arm64 image and health before production",
-            "Preserve PostgreSQL queue records when replacing this instance"
+            "Verify Arm64 native dependency loading and worker health before exposing QR pairing",
+            "Retain PostgreSQL queue and encrypted keys on instance replacement",
+            "Keep termination protection enabled during service"
           ]
         }
       }
     },
-    "WorkerLogGroup": {
-      "Type": "AWS::Logs::LogGroup",
+    "WorkerArtifacts": {
+      "Type": "AWS::S3::Bucket",
       "Condition": "AssignedRegion",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
       "Properties": {
-        "LogGroupName": {
-          "Fn::Sub": "/gymos/${AWS::StackName}/worker"
+        "PublicAccessBlockConfiguration": {
+          "BlockPublicAcls": true,
+          "BlockPublicPolicy": true,
+          "IgnorePublicAcls": true,
+          "RestrictPublicBuckets": true
         },
-        "RetentionInDays": 7
+        "BucketEncryption": {
+          "ServerSideEncryptionConfiguration": [
+            {
+              "ServerSideEncryptionByDefault": {
+                "SSEAlgorithm": "AES256"
+              }
+            }
+          ]
+        },
+        "VersioningConfiguration": {
+          "Status": "Enabled"
+        },
+        "LifecycleConfiguration": {
+          "Rules": [
+            {
+              "Id": "BoundOldVersions",
+              "Status": "Enabled",
+              "NoncurrentVersionExpiration": {
+                "NoncurrentDays": 14
+              },
+              "AbortIncompleteMultipartUpload": {
+                "DaysAfterInitiation": 1
+              }
+            }
+          ]
+        }
       },
       "Metadata": {
         "com.aws.cloudformation.Context": {
-          "why": "Bounded operational failure logs for the shared worker",
+          "why": "Private immutable deployment bundles avoid a container registry and cross-architecture builds",
           "must": [
-            "Do not log message contents, member identifiers or tokens",
-            "Keep short retention to control cost"
+            "Block public access",
+            "Never store runtime secrets or session keys",
+            "Retain current and rollback releases"
+          ]
+        }
+      }
+    },
+    "ArtifactTransportPolicy": {
+      "Type": "AWS::S3::BucketPolicy",
+      "Condition": "AssignedRegion",
+      "Properties": {
+        "Bucket": {
+          "Ref": "WorkerArtifacts"
+        },
+        "PolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Deny",
+              "Principal": "*",
+              "Action": "s3:*",
+              "Resource": [
+                {
+                  "Fn::GetAtt": [
+                    "WorkerArtifacts",
+                    "Arn"
+                  ]
+                },
+                {
+                  "Fn::Sub": "${WorkerArtifacts.Arn}/*"
+                }
+              ],
+              "Condition": {
+                "Bool": {
+                  "aws:SecureTransport": "false"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Refuse unencrypted transport for deployment artifacts",
+          "must": [
+            "Keep explicit transport deny"
           ]
         }
       }
@@ -326,10 +361,10 @@
         "Ref": "WorkerInstance"
       }
     },
-    "WorkerLogGroupName": {
+    "WorkerArtifactBucket": {
       "Condition": "AssignedRegion",
       "Value": {
-        "Ref": "WorkerLogGroup"
+        "Ref": "WorkerArtifacts"
       }
     }
   },
@@ -340,9 +375,10 @@
     "com.aws.cloudformation.Context": {
       "arch": "Vercel app + existing PostgreSQL + one shared outbound-only worker",
       "must": [
-        "No provisioning before explicit cost approval",
-        "Keep application and database infrastructure unchanged",
-        "Never embed runtime secrets"
+        "Assigned Region only",
+        "One shared worker; no per-customer servers",
+        "Never embed runtime secrets",
+        "Minimal baseline: no NAT gateway, load balancer or detailed monitoring"
       ],
       "ref": [
         {

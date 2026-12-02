@@ -3,7 +3,7 @@
   "version": "0.2.0",
   "private": false,
   "license": "Apache-2.0",
-  "description": "GymOS — gym management (Next.js + Prisma)",
+  "description": "GymOS \u2014 gym management (Next.js + Prisma)",
   "repository": {
     "type": "git",
     "url": "https://github.com/kamleshgupta905/GymOS.git"
@@ -64,7 +64,7 @@
     "audit:d4-write-gates": "node scripts/audit-d4-write-gates.mjs",
     "openapi:generate": "node scripts/generate-openapi.mjs",
     "openapi:check": "node scripts/check-openapi-fresh.mjs",
-    "test:e2e:smoke": "playwright test e2e/login.spec.ts e2e/dashboard.spec.ts e2e/renewals-chase.spec.ts e2e/member-pwa.spec.ts",
+    "test:e2e:smoke": "playwright test e2e/login.spec.ts e2e/dashboard.spec.ts e2e/renewals-chase.spec.ts e2e/member-pwa.spec.ts e2e/whatsapp-connection.spec.ts",
     "validate:business-rules": "tsx scripts/check-crud-business-rules.ts",
     "deploy": "./scripts/check-file-updates.sh && vercel --prod",
     "deploy:force": "./scripts/check-file-updates.sh --force && vercel --prod",
@@ -101,7 +101,7 @@
     "release:notes": "node scripts/release/extract-changelog.mjs",
     "worker:build": "esbuild worker/index.ts --bundle --platform=node --packages=external --format=esm --outfile=dist/worker.mjs",
     "worker:start": "node dist/worker.mjs",
-    "test:worker:pg": "tsx scripts/validate-whatsapp-worker.ts"
+    "test:worker:pg": "node scripts/run-worker-tests.mjs"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",

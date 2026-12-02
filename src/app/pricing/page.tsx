@@ -12,23 +12,6 @@ export const dynamic = "force-dynamic";
 
 const FALLBACK_COMMERCIAL_PLANS: CommercialPlanDTO[] = [
   {
-    id: "trial-pass-48h",
-    slug: "trial-pass-48h",
-    name: "48-Hour Trial Pass",
-    description: "Pay ₹1 via YouPI-PG UPI for 48 hours of full Pro Multi-Branch access.",
-    priceInr: 1,
-    billingCycleDays: 2,
-    maxMembers: null,
-    maxLocations: 5,
-    features: [
-      "Full Pro features (48 hours)",
-      "Up to 5 gym locations",
-      "Unlimited active members",
-      "Instant YouPI-PG UPI activation",
-    ],
-    sortOrder: 0,
-  },
-  {
     id: "starter-monthly",
     slug: "starter-monthly",
     name: "Starter",

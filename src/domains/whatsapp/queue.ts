@@ -1,3 +1,4 @@
+import { paidAccountMaySend, hasPaidWhatsApp } from "./entitlement";
 import { randomUUID } from "crypto";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -9,7 +10,8 @@ export async function enqueueWhatsApp(
   input: {
     gymId: string;
     memberId: string;
-    templateId: string;
+    templateId?: string;
+    message?: string;
     idempotencyKey: string;
     parameters: string[];
     scheduledAt?: Date;
@@ -19,6 +21,14 @@ export async function enqueueWhatsApp(
   db: PrismaClient = prisma,
 ) {
   return db.$transaction(async (tx) => {
+    const gym = await tx.gym.findUnique({
+      where: { id: input.gymId },
+      select: { accountId: true },
+    });
+    if (!gym || !(await hasPaidWhatsApp(gym.accountId, tx)))
+      throw new Error(
+        "An active paid subscription is required for WhatsApp automation",
+      );
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${input.gymId + ":" + input.idempotencyKey}, 0))`;
     const prior = await tx.outboundWhatsAppMessage.findUnique({
       where: {
@@ -34,7 +44,15 @@ export async function enqueueWhatsApp(
     });
     if (!connection?.enabled || !connection.chargesApproved)
       throw new Error(
-        "Configure and explicitly approve official API messaging first",
+        "Connect WhatsApp and approve messaging for this gym first",
+      );
+    const sender = await tx.whatsAppSender.findUniqueOrThrow({
+      where: { id: connection.senderId },
+    });
+    const linkedDevice = sender.provider === "LINKED_DEVICE";
+    if (linkedDevice && sender.connectionStatus !== "CONNECTED")
+      throw new Error(
+        "Scan the WhatsApp QR and wait for Connected before sending",
       );
     const member = await tx.member.findFirst({
       where: { id: input.memberId, gymId: input.gymId, deletedAt: null },
@@ -46,11 +64,24 @@ export async function enqueueWhatsApp(
     });
     if (!member || !consent?.optedIn)
       throw new Error("Member consent is required");
-    const template = await tx.whatsAppTemplate.findFirst({
-      where: { id: input.templateId, gymId: input.gymId, isApproved: true },
-    });
-    if (!template?.metaTemplateName)
+    const template = input.templateId
+      ? await tx.whatsAppTemplate.findFirst({
+          where: { id: input.templateId, gymId: input.gymId, isApproved: true },
+        })
+      : null;
+    if (!linkedDevice && !template?.metaTemplateName)
       throw new Error("An approved Meta template is required");
+    let messageBody: string | undefined;
+    if (linkedDevice) {
+      messageBody =
+        input.message?.trim() ||
+        template?.body.replace(
+          /\{\{(\d+)\}\}/g,
+          (_, n: string) => input.parameters[Number(n) - 1] ?? "",
+        );
+      if (!messageBody || messageBody.length > 4000)
+        throw new Error("Enter a message of 1 to 4000 characters");
+    }
     if (input.expiresAt <= (input.scheduledAt || new Date()))
       throw new Error("Message expiration must follow scheduled time");
     if (
@@ -73,7 +104,10 @@ export async function enqueueWhatsApp(
         memberId: input.memberId,
         campaignId: input.campaignId,
         idempotencyKey: input.idempotencyKey,
-        templateName: template.metaTemplateName,
+        templateName: linkedDevice
+          ? "linked-device-message"
+          : template!.metaTemplateName!,
+        messageBody,
         parameters: input.parameters,
         scheduledAt: input.scheduledAt,
         expiresAt: input.expiresAt,
@@ -93,6 +127,8 @@ type Claimed = {
   languageCode: string;
   parameters: Prisma.JsonValue;
   claimToken: string;
+  provider: string;
+  messageBody: string | null;
 };
 async function reserve(
   tx: Prisma.TransactionClient,
@@ -107,14 +143,7 @@ async function reserve(
       WHERE "WhatsAppDailyQuota".used < 45 RETURNING used`;
   return rows.length === 1;
 }
-const accountMaySend = Prisma.sql`
-  a.status <> 'SUSPENDED' AND a."isDemo" = false AND (
-    (a.status = 'TRIAL' AND a."trialExpiresAt" > NOW()) OR
-    EXISTS (SELECT 1 FROM "SaasSubscription" sub WHERE sub."accountId" = a.id AND sub.status = 'ACTIVE'
-      AND (sub."currentPeriodStart" IS NULL OR sub."currentPeriodStart" <= NOW())
-      AND (sub."currentPeriodEnd" IS NULL OR sub."currentPeriodEnd" > NOW())) OR
-    (a.status = 'ACTIVE' AND a."trialExpiresAt" IS NULL AND NOT EXISTS (SELECT 1 FROM "SaasSubscription" sub WHERE sub."accountId" = a.id))
-  )`;
+const accountMaySend = paidAccountMaySend;
 export async function claimNext(
   workerId: string,
   db: PrismaClient = prisma,
@@ -126,6 +155,7 @@ export async function claimNext(
         // A sender lock serializes all gyms sharing that sending account.
         const senders = await tx.$queryRaw<Array<{ id: string }>>`
         SELECT s.id FROM "WhatsAppSender" s WHERE s.enabled = true
+        AND (s.provider = 'META' OR (s."connectionStatus" = 'CONNECTED' AND s."sessionLeaseUntil" > NOW() AND s."sessionOwner" = ${workerId}))
         AND (s."leaseUntil" IS NULL OR s."leaseUntil" < NOW())
         AND (s."lastAttemptAt" IS NULL OR s."lastAttemptAt" <= NOW() - INTERVAL '30 seconds')
         AND NOT EXISTS (SELECT 1 FROM "WhatsAppDailyQuota" q WHERE q."scopeKey" = 'sender:' || s.id AND q.day = (NOW() AT TIME ZONE 'Asia/Kolkata')::date AND q.used >= 45)
@@ -142,7 +172,7 @@ export async function claimNext(
         if (!senders[0]) return null;
         const senderId = senders[0].id;
         const rows = await tx.$queryRaw<Array<Claimed & { timezone: string }>>`
-        SELECT m.id, m."gymId", m."memberId", m."templateName", m."languageCode", m.parameters,
+        SELECT m.id, m."gymId", m."memberId", m."templateName", m."languageCode", m.parameters, m."messageBody", s.provider,
           c."senderId", c.timezone, p.phone, s."phoneNumberId", s."encryptedToken"
         FROM "OutboundWhatsAppMessage" m JOIN "WhatsAppConnection" c ON c."gymId" = m."gymId"
         JOIN "WhatsAppSender" s ON s.id = c."senderId"
@@ -206,12 +236,18 @@ export async function processOne(
       JOIN "WhatsAppConnection" c ON c."gymId" = m."gymId" AND c.enabled AND c."chargesApproved"
       JOIN "WhatsAppSender" s ON s.id = c."senderId" AND s.enabled
       JOIN "MemberMessagingConsent" o ON o."memberId" = m."memberId" AND o."gymId" = m."gymId" AND o."optedIn"
-      WHERE m.id = ${job.id} AND m."claimToken" = ${job.claimToken} AND m.status = 'PROCESSING'
+      JOIN "Gym" g ON g.id = m."gymId" JOIN "Account" a ON a.id = g."accountId"
+      WHERE (${accountMaySend}) AND (s.provider = 'META' OR (s."connectionStatus" = 'CONNECTED' AND s."sessionLeaseUntil" > NOW() AND s."sessionOwner" = ${workerId}))
+        AND m."expiresAt" > NOW() AND m.id = ${job.id} AND m."claimToken" = ${job.claimToken} AND m.status = 'PROCESSING'
         AND m."leaseUntil" > NOW() AND s."leaseOwner" = ${job.claimToken} AND s."leaseUntil" > NOW()`;
     if (!live.length) throw new Error("STALE_OR_REVOKED_DISPATCH");
-    const token = decryptToken(job.encryptedToken);
+    const token =
+      job.provider === "META" ? decryptToken(job.encryptedToken) : "";
     result = await provider.send({
       to,
+      senderId: job.senderId,
+      provider: job.provider,
+      messageBody: job.messageBody,
       phoneNumberId: job.phoneNumberId,
       token,
       templateName: job.templateName,
@@ -242,7 +278,7 @@ export async function processOne(
             },
     });
     await tx.whatsAppSender.updateMany({
-      where: { id: job.senderId, leaseOwner: job.claimToken },
+      where: { id: job.senderId, leaseOwner: job.claimToken, OR: [{ provider: "META" }, { sessionOwner: workerId }] },
       data: {
         leaseUntil: null,
         leaseOwner: null,

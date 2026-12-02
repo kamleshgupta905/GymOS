@@ -1,7 +1,7 @@
 export const LEGAL_LAST_UPDATED = "26 November 2026";
 export const TERMS_VERSION = "2026-11-26";
 export const PRIVACY_VERSION = "2026-11-26";
-export const LEGAL_CONTACT_EMAIL = "support@gymos.in";
+export const LEGAL_CONTACT_EMAIL = "kamleshg9569@gmail.com";
 
 export type LegalSection = {
   id: string;

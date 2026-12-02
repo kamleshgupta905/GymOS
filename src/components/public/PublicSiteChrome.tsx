@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { APP_NAME } from "@/lib/site-config";
+import { APP_NAME, SUPPORT_WHATSAPP_URL } from "@/lib/site-config";
 import { LEGAL_CONTACT_EMAIL } from "@/lib/legal/content";
 import { Mail } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
@@ -35,12 +35,6 @@ export function PublicSiteChrome({
 }: PublicSiteChromeProps) {
   return (
     <div className="relative flex min-h-screen flex-col overflow-x-clip bg-background text-foreground antialiased selection:bg-emerald-400/25 selection:text-emerald-900 dark:selection:text-emerald-50">
-      {/* Ambient backdrop — soft in light, deep aurora in dark */}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-        <div className="animate-aurora absolute -top-48 left-1/2 h-[36rem] w-[36rem] -translate-x-1/2 rounded-full bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.16),transparent_65%)] blur-2xl dark:bg-[radial-gradient(circle_at_center,rgba(16,185,129,0.3),transparent_62%)]" />
-        <div className="animate-aurora absolute -top-24 right-[-10rem] h-[24rem] w-[24rem] rounded-full bg-[radial-gradient(circle_at_center,rgba(56,189,248,0.12),transparent_68%)] blur-2xl [animation-delay:-6s] dark:bg-[radial-gradient(circle_at_center,rgba(56,189,248,0.2),transparent_65%)]" />
-        <div className="grid-veil absolute inset-x-0 top-0 h-[34rem] opacity-40 dark:opacity-70" />
-      </div>
 
       <div className="relative z-10 flex min-h-screen flex-col">
         <PublicHeader isAuthenticated={isAuthenticated} />
@@ -59,6 +53,7 @@ export function PublicSiteChrome({
                   Gym management for single clubs and multi-branch studios across India. Start with
                   a 48-hour trial — no card required.
                 </p>
+                <a href={SUPPORT_WHATSAPP_URL} target="_blank" rel="noreferrer" className="block text-sm underline">WhatsApp support: +91 93155 15700</a>
                 <a
                   href={`mailto:${LEGAL_CONTACT_EMAIL}`}
                   className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"

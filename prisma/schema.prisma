@@ -2393,6 +2393,19 @@ model WhatsAppSender {
   lastAttemptAt  DateTime?
   leaseUntil     DateTime?
   leaseOwner     String?
+  provider       String   @default("META")
+  connectionStatus String @default("DISCONNECTED")
+  linkedPhone    String?  @unique
+  encryptedSession String? @db.Text
+  encryptedQr    String? @db.Text
+  qrExpiresAt    DateTime?
+  sessionGeneration Int @default(0)
+  sessionOwner   String?
+  sessionLeaseUntil DateTime?
+  lastError      String?
+  riskAcceptedAt DateTime?
+  riskAcceptedBy String?
+  AuthKeys       WhatsAppAuthKey[]
   Connections    WhatsAppConnection[]
   @@unique([id, accountId])
 }
@@ -2441,6 +2454,7 @@ model OutboundWhatsAppMessage {
   campaignId        String?
   idempotencyKey    String
   templateName      String
+  messageBody       String? @db.Text
   languageCode      String @default("en")
   parameters        Json
   status            OutboundWhatsAppStatus @default(PENDING)
@@ -2502,4 +2516,13 @@ model MemberNotification {
   @@unique([gymId, memberId, dedupeKey])
   @@index([gymId, memberId, createdAt])
   @@index([pushStatus, createdAt])
+}
+
+model WhatsAppAuthKey {
+  senderId String
+  category String
+  keyId String
+  encryptedValue String @db.Text
+  Sender WhatsAppSender @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  @@id([senderId, category, keyId])
 }

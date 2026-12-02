@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SUPPORT_WHATSAPP_URL } from "@/lib/site-config";
 import { auth } from "@/lib/auth";
 import { PublicSiteChrome } from "@/components/public/PublicSiteChrome";
 import { Reveal } from "@/components/marketing/reveal";
@@ -23,6 +24,11 @@ export default async function ContactPage() {
           </p>
         </div>
 
+        <div className="mt-6 rounded-xl border p-5">
+          <p className="font-semibold">GymOS Support</p>
+          <a className="mt-2 inline-block text-primary underline" href={SUPPORT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer">WhatsApp: +91 93155 15700</a>
+          <p className="mt-2"><a className="text-primary underline" href={`mailto:${LEGAL_CONTACT_EMAIL}`}>{LEGAL_CONTACT_EMAIL}</a></p>
+        </div>
         <div className="mt-12 grid gap-4 md:grid-cols-2">
           <Reveal>
             <div className="group tile tile-hover h-full p-6">

@@ -8,8 +8,7 @@
     "scripts/validate-phase4-d1-pg.ts",
     "scripts/validate-phase4-d3-pg.ts",
     "scripts/validate-phase4-d4-d9-pg.ts",
-    "scripts/validate-youpi-pg-sandbox-pg.ts",
-    "scripts/validate-whatsapp-worker.ts"
+    "scripts/validate-youpi-pg-sandbox-pg.ts"
   ],
   "exclude": [
     "node_modules",

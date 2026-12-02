@@ -278,12 +278,19 @@ jobs:
       - run: npm ci
       - run: npx prisma generate
       - run: npx prisma migrate deploy
+      - run: npm ci --prefix worker
       - run: npm run test:worker:pg
       - name: Verify production release guard on disposable database
         run: node scripts/release-database.mjs
         env:
           VERCEL_ENV: production
           GYMOS_APPLY_REVIEWED_MIGRATIONS: "1"
+          GYMOS_WORKER_DB_PASSWORD: ci_worker_role_password_for_disposable_postgresql_123456789
+      - name: Verify dedicated worker database privileges
+        run: node scripts/validate-worker-role.mjs
+        env:
+          DATABASE_URL: postgresql://gymos_messaging_worker:ci_worker_role_password_for_disposable_postgresql_123456789@localhost:5432/gymos_test
+      - run: npx tsc --noEmit -p worker/tsconfig.json
       - run: npm run worker:build
       - uses: actions/setup-python@v5
         with:

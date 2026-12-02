@@ -11,13 +11,13 @@ export const PREMIUM_UPGRADE_PLAN_SLUG = "pro-monthly" as const;
 export const TRIAL_PASS_48H_PLAN = {
   slug: TRIAL_PASS_48H_SLUG,
   name: "48-Hour Trial Pass",
-  description: "Pay ₹1 via YouPI-PG UPI for 48 hours of full Pro Multi-Branch access",
+  description: "Retired trial pass; retained for historical billing records",
   priceInr: 1,
   billingCycleDays: 2,
   maxMembers: null,
   maxLocations: 5,
   sortOrder: 0,
-  isActive: true,
+  isActive: false,
   features: [
     "Full Pro features (48 hours)",
     "Up to 5 gym branches",
@@ -36,7 +36,7 @@ export const DEFAULT_SAAS_PLANS = [
     maxMembers: 150,
     maxLocations: 1,
     sortOrder: 1,
-    features: ["Members & Plans", "QR Attendance", "Bills & Receipts", "In-App & Android Push"],
+    features: ["Members & Plans", "QR Attendance", "Bills & Receipts", "In-App & Android Push", "WhatsApp QR connection"],
   },
   {
     slug: "growth-monthly",
@@ -122,7 +122,7 @@ export async function seed48HourPassPlan(prisma: PrismaClient) {
       maxLocations: TRIAL_PASS_48H_PLAN.maxLocations,
       sortOrder: TRIAL_PASS_48H_PLAN.sortOrder,
       features: [...TRIAL_PASS_48H_PLAN.features],
-      isActive: true,
+      isActive: false,
     },
     update: {
       name: TRIAL_PASS_48H_PLAN.name,
@@ -133,7 +133,7 @@ export async function seed48HourPassPlan(prisma: PrismaClient) {
       maxLocations: TRIAL_PASS_48H_PLAN.maxLocations,
       sortOrder: TRIAL_PASS_48H_PLAN.sortOrder,
       features: [...TRIAL_PASS_48H_PLAN.features],
-      isActive: true,
+      isActive: false,
     },
   });
 }

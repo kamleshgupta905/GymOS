@@ -69,13 +69,13 @@ export function OwnerBillingConsole({
     if (
       initialSelectedPlanSlug &&
       initialPlans.some((p) => p.slug === initialSelectedPlanSlug) &&
-      !(initialTrialPassUsed && initialSelectedPlanSlug === "trial-pass-48h")
+      initialSelectedPlanSlug !== "trial-pass-48h"
     ) {
       return initialSelectedPlanSlug;
     }
     if (
       initialOverview.pendingSubscription?.planSlug &&
-      !(initialTrialPassUsed && initialOverview.pendingSubscription.planSlug === "trial-pass-48h")
+      initialOverview.pendingSubscription.planSlug !== "trial-pass-48h"
     ) {
       return initialOverview.pendingSubscription.planSlug;
     }
@@ -90,7 +90,6 @@ export function OwnerBillingConsole({
       );
     }
     return (
-      initialPlans.find((p) => p.slug === "trial-pass-48h")?.slug ??
       initialPlans[1]?.slug ??
       initialPlans[0]?.slug ??
       ""
@@ -171,10 +170,10 @@ export function OwnerBillingConsole({
   }, [hasUsed48HourPass, highestPremiumPlan?.slug, initialPlans, selectedPlanSlug]);
 
   async function handleSelectAndOrder(planSlug: string) {
-    if (hasUsed48HourPass && planSlug === "trial-pass-48h") {
+    if (planSlug === "trial-pass-48h") {
       setStatusMessage({
         type: "error",
-        text: "The ₹1 48-Hour Trial Pass can only be used once per workspace. Please choose Starter, Growth, or Pro.",
+        text: "The ₹1 trial has been discontinued. Choose Starter, Growth, or Pro.",
       });
       return;
     }
@@ -418,6 +417,7 @@ export function OwnerBillingConsole({
 
   return (
     <div className="space-y-6">
+      <p className="text-sm"><a className="text-primary underline" href="https://wa.me/919315515700" target="_blank" rel="noopener noreferrer">WhatsApp support: +91 93155 15700</a> · <a className="text-primary underline" href="mailto:kamleshg9569@gmail.com">kamleshg9569@gmail.com</a></p>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-border/80 bg-card/80 p-5 shadow-sm">
         <div className="space-y-1.5">
           <h1 className="text-2xl font-bold tracking-tight">SaaS Plan & Billing</h1>
@@ -455,6 +455,10 @@ export function OwnerBillingConsole({
           </div>
         </div>
       </div>
+
+      {overview.entitlement.canMutateWorkspace && overview.currentSubscription?.status === "ACTIVE" && overview.currentSubscription && overview.currentSubscription.priceInr > 1 && (
+        <p className="rounded-lg border p-4 text-sm">Your paid plan is active. <a href="/dashboard/communications" className="font-medium underline">Connect WhatsApp</a> to start sending member messages.</p>
+      )}
 
       {statusMessage && (
         <div
@@ -506,7 +510,7 @@ export function OwnerBillingConsole({
       )}
 
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {initialPlans.map((plan) => {
+        {initialPlans.filter(plan => plan.slug !== "trial-pass-48h" && plan.priceInr > 1).map((plan) => {
           const isCurrent =
             overview.currentSubscription?.planSlug === plan.slug &&
             overview.currentSubscription.status === "ACTIVE";
@@ -672,7 +676,7 @@ export function OwnerBillingConsole({
           canManageBilling={canManageBilling}
           disabledPlanReason={
             hasUsed48HourPass && selectedPlanSlug === "trial-pass-48h"
-              ? "The ₹1 48-Hour Trial Pass is limited to one use per workspace."
+              ? "The ₹1 trial has been discontinued."
               : null
           }
           onOrderVerified={() => void refreshOverview()}

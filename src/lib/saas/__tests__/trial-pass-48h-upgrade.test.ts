@@ -40,7 +40,7 @@ describe("48-hour ₹1 trial pass & post-expiry Pro ₹3,499 WhatsApp prompt", (
     global.fetch = originalFetch;
   });
 
-  it("seeds trial-pass-48h at ₹1 (2 days) alongside pro-monthly ₹3,499 without altering internal trial-pro-48h", async () => {
+  it("retains inactive trial-pass-48h history alongside pro-monthly ₹3,499 without altering internal trial-pro-48h", async () => {
     const upsertedPlans = new Map<string, Record<string, unknown>>();
     const mockPrisma = {
       saasPlan: {
@@ -73,7 +73,7 @@ describe("48-hour ₹1 trial pass & post-expiry Pro ₹3,499 WhatsApp prompt", (
     expect(proPlan?.priceInr).toBe(3499);
     expect(INTERNAL_TRIAL_PLAN.priceInr).toBe(0);
     expect(INTERNAL_TRIAL_PLAN.isActive).toBe(false);
-    expect(upsertedPlans.get(TRIAL_PASS_48H_SLUG)?.isActive).toBe(true);
+    expect(upsertedPlans.get(TRIAL_PASS_48H_SLUG)?.isActive).toBe(false);
     expect(upsertedPlans.get(INTERNAL_TRIAL_PLAN.slug)?.isActive).toBe(false);
   });
 
@@ -146,7 +146,7 @@ describe("48-hour ₹1 trial pass & post-expiry Pro ₹3,499 WhatsApp prompt", (
     expect(sentMessages[0].message).toContain("plan=pro-monthly");
   });
 
-  it("enforces one-time eligibility for ₹1 trial-pass-48h after payment/activation while keeping paid plans open", async () => {
+  it("rejects retired ₹1 trial-pass-48h for new and existing customers while keeping paid plans open", async () => {
     const unusedDb = {
       saasSubscription: { findFirst: jest.fn(async () => null) },
       saasPaymentOrder: { findFirst: jest.fn(async () => null) },
@@ -162,7 +162,7 @@ describe("48-hour ₹1 trial pass & post-expiry Pro ₹3,499 WhatsApp prompt", (
         planSlug: TRIAL_PASS_48H_SLUG,
         prismaClient: unusedDb,
       }),
-    ).resolves.toBeUndefined();
+    ).rejects.toMatchObject({ code: "PLAN_RETIRED" });
 
     const paidViaOrderDb = {
       saasSubscription: { findFirst: jest.fn(async () => null) },
