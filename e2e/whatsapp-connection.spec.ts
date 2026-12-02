@@ -121,6 +121,9 @@ test.describe("Paid WhatsApp connection", () => {
       `/api/communications/whatsapp?gymId=${randomUUID()}`,
     );
     expect(foreign.status()).toBe(403);
+    await db.saasSubscription.updateMany({ where: { accountId }, data: { currentPeriodEnd: new Date(Date.now() - 1000) } });
+    const expiredQueue = await context.request.post("/api/communications/whatsapp", { data: { action: "queue", memberId: "unused", message: "Test", parameters: [], idempotencyKey: fixture, expiresAt: new Date(Date.now() + 60000).toISOString() } });
+    expect(expiredQueue.status()).toBe(402);
     await page.getByRole("button", { name: "Disconnect", exact: true }).click();
     await expect(page.getByRole("status")).toContainText("disconnected");
     expect(

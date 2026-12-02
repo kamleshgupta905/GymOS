@@ -205,6 +205,9 @@ export async function POST(request: NextRequest) {
     );
   const context = await requireAuthorizedGymContext(request, {
     adminOnly: true,
+    // Disconnect, opt-out and cancellation remain available after subscription expiry.
+    // Enabling a connection, resuming and queueing are explicitly paid-gated below.
+    skipEntitlementCheck: true,
   });
   if (context instanceof NextResponse) return context;
   const parsed = await parseJsonBody(request, schema);
