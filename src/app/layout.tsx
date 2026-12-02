@@ -85,10 +85,10 @@ export default async function RootLayout({
   return (
     <html lang="en" className={inter.variable} suppressHydrationWarning>
       <head>
-        {/* Restore a saved dark preference before first paint (light is default). */}
+        {/* Keep the app light even when an older version saved dark mode. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("theme");var d=t==="dark";document.documentElement.classList.toggle("dark",d);document.documentElement.style.colorScheme=d?"dark":"light";}catch(e){}})();`,
+            __html: `document.documentElement.classList.remove("dark");document.documentElement.style.colorScheme="light";try{localStorage.removeItem("theme")}catch(e){};window.addEventListener("error",function(e){var t=e.target;if(!t||!((t.tagName==="LINK"&&t.rel==="stylesheet")||t.tagName==="SCRIPT"))return;var u=t.src||t.href||"";if(u.indexOf("/_next/")===-1)return;try{var n=Date.now();if(n-Number(sessionStorage.getItem("gymos-asset-recovery")||0)<300000)return;sessionStorage.setItem("gymos-asset-recovery",String(n));var url=new URL(location.href);url.searchParams.set("_assets",String(n));location.replace(url.href)}catch(x){}},true);`,
           }}
         />
       </head>

@@ -6,11 +6,20 @@ self.addEventListener("install", (event) => {
   self.skipWaiting();
 });
 self.addEventListener("activate", (event) => {
-  event.waitUntil(caches.keys().then((keys) => Promise.all(
-    keys.filter((key) => /^(fitness360-|gymos-)/.test(key) && key !== CACHE)
-      .map((key) => caches.delete(key)),
-  )));
-  self.clients.claim();
+  event.waitUntil((async () => {
+    let legacy = false;
+    for (const key of await caches.keys()) {
+      if (/^(fitness360-|gymos-)/.test(key) && key !== CACHE) {
+        legacy = true;
+        await caches.delete(key);
+      }
+    }
+    await self.clients.claim();
+    // One migration navigation releases stale dashboard HTML held by the old worker.
+    if (legacy) for (const client of await self.clients.matchAll({ type: "window" })) {
+      if (new URL(client.url).origin === self.location.origin) await client.navigate(client.url);
+    }
+  })());
 });
 self.addEventListener("fetch", (event) => {
   if (event.request.mode !== "navigate") return;
