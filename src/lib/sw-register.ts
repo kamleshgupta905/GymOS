@@ -16,6 +16,19 @@ export const registerServiceWorker = async () => {
 
       logger.info('Service Worker registered', { scope: registration.scope });
 
+      const hadController = Boolean(navigator.serviceWorker.controller);
+      let reloaded = false;
+      const reloadOnce = () => {
+        if (reloaded) return;
+        reloaded = true;
+        window.location.reload();
+      };
+      navigator.serviceWorker.addEventListener('message', (event) => {
+        if (event.data?.type === 'GYMOS_CACHE_MIGRATED') reloadOnce();
+      });
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadController) reloadOnce();
+      });
       // The worker claims open pages after clearing obsolete caches.
       // Do not prompt for repeated refreshes or reload on every controller change.
       void registration.update().catch(() => undefined);
