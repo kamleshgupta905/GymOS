@@ -20,6 +20,7 @@ process.env.DATABASE_URL = normalized(process.env.DATABASE_URL);
 const approved = new Set([
   "20261202000300_retire_one_rupee_trial",
   "20261202000400_whatsapp_linked_device",
+  "20261202000500_private_application_tables",
   "20261128000100_youpi_member_payment_transactions",
   "20261202000100_member_worker_foundation",
   "20261202000200_member_notifications",

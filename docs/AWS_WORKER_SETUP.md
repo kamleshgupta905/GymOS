@@ -27,3 +27,7 @@ Session credentials and Signal keys use AES-256-GCM. Keys are stored individuall
 The dispatcher reserves a conservative maximum of 45 attempts per gym and shared sender per IST day, with at least 30 seconds between attempts. Limits are not a guarantee against WhatsApp restrictions. No contact or chat-history import is performed. Old global/browser-session paths remain disabled; use Dashboard → WhatsApp for the linked-device flow.
 
 Local checks cover queue concurrency, tenant boundaries, paid/trial/₹1/expired entitlements, restart persistence, key encryption and stale session fencing. Worker health and UI availability do not prove a message was delivered. See `OPERATING_COSTS.md` for ongoing costs. CloudTrail Event history covers management operations, but no additional long-term trail or paid alerting was added; operational logs are bounded local journal entries and the database heartbeat.
+
+## Database API boundary
+
+Production verification found Supabase default grants on private application tables. The private-table migration revokes table and column privileges from PUBLIC, anon and authenticated for the 88 Prisma models and migration history, and removes those future table defaults for the migration owner. All application reads/writes use server-side Prisma with tenant guards; Supabase storage/auth schemas and the trusted service role are unaffected. The messaging worker retains its explicit scoped grants. Never restore public grants to work around an application authorization error.
