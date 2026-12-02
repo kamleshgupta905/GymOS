@@ -10,8 +10,12 @@ if (process.env.VERCEL_ENV !== "production") {
 if (process.env.GYMOS_APPLY_REVIEWED_MIGRATIONS !== "1") {
   throw new Error("Production release requires GYMOS_APPLY_REVIEWED_MIGRATIONS=1 in production settings.");
 }
-const url = process.env.DIRECT_DATABASE_URL;
+// Match the application's existing URL normalization for pasted Vercel values.
+function normalized(value) { return value?.trim().replace(/\\n$/g, "").replace(/\n$/g, ""); }
+const url = normalized(process.env.DIRECT_DATABASE_URL);
 if (!url) throw new Error("DIRECT_DATABASE_URL is required for the migration release.");
+process.env.DIRECT_DATABASE_URL = url;
+process.env.DATABASE_URL = normalized(process.env.DATABASE_URL);
 const approved = new Set([
   "20261202000100_member_worker_foundation",
   "20261202000200_member_notifications",
