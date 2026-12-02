@@ -3,6 +3,9 @@ export type ProviderResult =
   | { status: "FAILED" | "UNKNOWN"; errorCode: string; pause: boolean };
 export interface WhatsAppProvider {
   send(input: {
+    senderId?: string;
+    provider?: string;
+    messageBody?: string | null;
     phoneNumberId: string;
     token: string;
     to: string;

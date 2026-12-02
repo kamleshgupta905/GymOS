@@ -5,3 +5,6 @@ dist
 .env*
 work
 attachments
+
+**/node_modules
+worker/dist

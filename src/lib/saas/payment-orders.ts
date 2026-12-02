@@ -292,7 +292,7 @@ export async function createSandboxSaasOrder(params: {
         !plan ||
         !plan.isActive ||
         plan.slug === TRIAL_PRO_48H_SLUG ||
-        Number(plan.priceInr) <= 0
+        Number(plan.priceInr) <= 1
       ) {
         throw new SaasPaymentOrderError(
           "INVALID_PLAN",
@@ -1332,7 +1332,7 @@ export async function createLiveYoupiSaasOrder(params: {
         !plan ||
         !plan.isActive ||
         plan.slug === TRIAL_PRO_48H_SLUG ||
-        Number(plan.priceInr) <= 0
+        Number(plan.priceInr) <= 1
       ) {
         throw new SaasPaymentOrderError(
           "INVALID_PLAN",

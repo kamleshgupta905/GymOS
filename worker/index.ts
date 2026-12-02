@@ -3,15 +3,19 @@ import { randomUUID } from "crypto";
 import { createServer } from "http";
 import { prisma } from "../src/lib/prisma";
 import { deliverMemberPush } from "../src/domains/member-auth/push";
-import { MetaCloudProvider } from "../src/domains/whatsapp/provider";
+import { LinkedDevicePool } from "./linked-device";
 import { processOne, recoverQueue } from "../src/domains/whatsapp/queue";
 const workerId = `whatsapp-${randomUUID()}`;
 let stopping = false;
 let running = false;
 let lastSuccess = 0;
+const startedAt = Date.now();
+const watchdog = setInterval(() => {
+  if (Date.now() - (lastSuccess || startedAt) > 180000) process.exit(1);
+}, 30000);
 let lastMaintenance = 0;
 let timer: ReturnType<typeof setTimeout>;
-const provider = new MetaCloudProvider();
+const provider = new LinkedDevicePool(workerId);
 const server = createServer((_req, res) => {
   res.writeHead(Date.now() - lastSuccess < 180000 ? 200 : 503);
   res.end("gymos-worker");
@@ -24,30 +28,43 @@ async function tick() {
   try {
     if (Date.now() - lastMaintenance >= 30000) {
       await recoverQueue();
-      await prisma.workerHeartbeat.upsert({
-        where: { id: workerId },
-        create: { id: workerId, version: "1" },
-        update: { lastSeenAt: new Date() },
-      });
       lastMaintenance = Date.now();
     }
+    await provider.reconcile();
     active = await processOne(workerId, provider);
     await deliverMemberPush();
+    await prisma.workerHeartbeat.upsert({
+      where: { id: workerId },
+      create: { id: workerId, version: "2-linked-device" },
+      update: { lastSeenAt: new Date() },
+    });
     lastSuccess = Date.now();
-  } catch {
-    console.error(JSON.stringify({ event: "worker_tick_failed", workerId }));
+  } catch (error) {
+    const code = (error as { code?: string })?.code;
+    console.error(
+      JSON.stringify({
+        event: "worker_tick_failed",
+        workerId,
+        code:
+          typeof code === "string" && /^[A-Z0-9_]{1,40}$/.test(code)
+            ? code
+            : "WORKER_ERROR",
+      }),
+    );
   } finally {
     running = false;
     // Idle backoff limits PostgreSQL polling cost; actual interval/quota remain DB-enforced.
-    if (!stopping) timer = setTimeout(() => void tick(), active ? 2000 : 15000);
+    if (!stopping) timer = setTimeout(() => void tick(), active ? 1000 : 2000);
   }
 }
 void tick();
 async function shutdown() {
   stopping = true;
   clearTimeout(timer);
+  clearInterval(watchdog);
   server.close();
   while (running) await new Promise((resolve) => setTimeout(resolve, 100));
+  await provider.shutdown();
   await prisma.$disconnect();
 }
 process.on("SIGTERM", () => void shutdown());

@@ -1,4 +1,5 @@
 /** Run after a successful app build and before Vercel publishes production. */
+import { provisionWorkerDatabase } from "./provision-worker-database.mjs";
 import { readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { PrismaClient } from "@prisma/client";
@@ -17,6 +18,8 @@ if (!url) throw new Error("DIRECT_DATABASE_URL is required for the migration rel
 process.env.DIRECT_DATABASE_URL = url;
 process.env.DATABASE_URL = normalized(process.env.DATABASE_URL);
 const approved = new Set([
+  "20261202000300_retire_one_rupee_trial",
+  "20261202000400_whatsapp_linked_device",
   "20261128000100_youpi_member_payment_transactions",
   "20261202000100_member_worker_foundation",
   "20261202000200_member_notifications",
@@ -57,10 +60,11 @@ try {
   const after = await foreignKeys();
   const definitions = new Set(after.map(row => JSON.stringify(row)));
   if (before.some(row => !definitions.has(JSON.stringify(row)))) throw new Error("An existing foreign key changed; production publication stopped. Retain additive tables and investigate.");
-  for (const table of ["MemberIdentity", "MemberNotification", "OutboundWhatsAppMessage"]) {
+  for (const table of ["MemberIdentity", "MemberNotification", "OutboundWhatsAppMessage", "WhatsAppAuthKey"]) {
     const [record] = await db.$queryRawUnsafe("SELECT to_regclass($1)::text AS name", `"${table}"`);
     if (!record?.name) throw new Error(`Required table ${table} is missing; production publication stopped.`);
   }
+  await provisionWorkerDatabase(url);
   console.log(`Production database ready; ${before.length} existing foreign keys preserved.`);
   }
 } catch (error) {

@@ -69,3 +69,7 @@ export function marketingPath(path: string): string {
   const p = path.startsWith("/") ? path : `/${path}`;
   return `${MARKETING_SITE_URL}${p}`;
 }
+
+export const SUPPORT_EMAIL = "kamleshg9569@gmail.com";
+export const SUPPORT_WHATSAPP_NUMBER = "919315515700";
+export const SUPPORT_WHATSAPP_URL = `https://wa.me/${SUPPORT_WHATSAPP_NUMBER}`;

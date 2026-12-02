@@ -10,6 +10,8 @@ import {
 } from "../src/domains/whatsapp/queue";
 import { listGymsForUser, userCanAccessGym } from "../src/lib/gym-scope";
 import { startJob } from "../src/lib/cron/job-tracker";
+import { hasPaidWhatsApp } from "../src/domains/whatsapp/entitlement";
+import { linkedAuth } from "../worker/linked-auth";
 import { encryptToken } from "../src/domains/whatsapp/crypto";
 const db = new PrismaClient();
 if (
@@ -19,6 +21,7 @@ if (
   throw new Error("Requires explicit disposable gymos_test database");
 process.env.WHATSAPP_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString("base64");
 const suffix = randomUUID();
+const planId = `worker-plan-${suffix}`;
 const accountIds: string[] = [];
 const gymIds: string[] = [];
 const senderIds: string[] = [];
@@ -61,9 +64,30 @@ async function main() {
   });
   await db.member.deleteMany({ where: { gymId: { in: oldGyms } } });
   await db.account.deleteMany({ where: { id: { in: old.map((a) => a.id) } } });
-  const tenantConstraints = ["AccountMembership_gymId_accountId_fkey", "Attendance_memberId_gymId_fkey", "Bill_memberId_gymId_fkey", "DietPlanAssignment_memberId_gymId_fkey", "FcmDeviceToken_gymId_accountId_fkey", "Membership_memberId_gymId_fkey", "Membership_planId_gymId_fkey", "PasswordResetToken_gymId_accountId_fkey", "Payment_memberId_gymId_fkey", "Payment_planId_gymId_fkey", "StaffNotification_gymId_accountId_fkey", "SupportTicket_gymId_accountId_fkey", "TrainerClient_memberId_gymId_fkey", "TrainerCommission_memberId_gymId_fkey", "Workout_memberId_gymId_fkey"];
-  const constraints = await db.$queryRaw<Array<{ name: string }>>`SELECT conname::text AS name FROM pg_constraint WHERE conname::text = ANY(${tenantConstraints}::text[])`;
-  check(new Set(constraints.map(c => c.name)).size === tenantConstraints.length, "all 15 legacy composite tenant foreign keys are preserved");
+  const tenantConstraints = [
+    "AccountMembership_gymId_accountId_fkey",
+    "Attendance_memberId_gymId_fkey",
+    "Bill_memberId_gymId_fkey",
+    "DietPlanAssignment_memberId_gymId_fkey",
+    "FcmDeviceToken_gymId_accountId_fkey",
+    "Membership_memberId_gymId_fkey",
+    "Membership_planId_gymId_fkey",
+    "PasswordResetToken_gymId_accountId_fkey",
+    "Payment_memberId_gymId_fkey",
+    "Payment_planId_gymId_fkey",
+    "StaffNotification_gymId_accountId_fkey",
+    "SupportTicket_gymId_accountId_fkey",
+    "TrainerClient_memberId_gymId_fkey",
+    "TrainerCommission_memberId_gymId_fkey",
+    "Workout_memberId_gymId_fkey",
+  ];
+  const constraints = await db.$queryRaw<
+    Array<{ name: string }>
+  >`SELECT conname::text AS name FROM pg_constraint WHERE conname::text = ANY(${tenantConstraints}::text[])`;
+  check(
+    new Set(constraints.map((c) => c.name)).size === tenantConstraints.length,
+    "all 15 legacy composite tenant foreign keys are preserved",
+  );
   const jobName = `worker-test-${suffix}`;
   const jobs = await Promise.all(
     Array.from({ length: 15 }, () => startJob(jobName)),
@@ -73,11 +97,52 @@ async function main() {
     "cron admission lock prevents overlapping serverless jobs",
   );
   await db.jobExecution.deleteMany({ where: { jobName } });
+  await db.saasPlan.create({
+    data: {
+      id: planId,
+      slug: planId,
+      name: "Worker test paid plan",
+      priceInr: 999,
+    },
+  });
   for (let i = 0; i < 2; i++) {
     const account = await db.account.create({
       data: { name: `worker-test-${suffix}-${i}`, status: "ACTIVE" },
     });
     accountIds.push(account.id);
+    check(
+      !(await hasPaidWhatsApp(account.id, db)),
+      "legacy active account without payment cannot automate WhatsApp",
+    );
+    const sub = await db.saasSubscription.create({
+      data: {
+        accountId: account.id,
+        planId,
+        status: "TRIAL",
+        currentPeriodStart: new Date(Date.now() - 60000),
+        currentPeriodEnd: new Date(Date.now() + 86400000),
+      },
+    });
+    check(
+      !(await hasPaidWhatsApp(account.id, db)),
+      "trial subscription cannot automate WhatsApp",
+    );
+    await db.saasSubscription.update({
+      where: { id: sub.id },
+      data: { status: "ACTIVE", currentPeriodEnd: new Date(Date.now() - 1000) },
+    });
+    check(
+      !(await hasPaidWhatsApp(account.id, db)),
+      "expired paid subscription cannot automate WhatsApp",
+    );
+    await db.saasSubscription.update({
+      where: { id: sub.id },
+      data: { currentPeriodEnd: new Date(Date.now() + 86400000) },
+    });
+    check(
+      await hasPaidWhatsApp(account.id, db),
+      "current paid subscription can automate WhatsApp",
+    );
     const gym = await db.gym.create({
       data: { accountId: account.id, name: "Integration test" },
     });
@@ -130,6 +195,122 @@ async function main() {
   }
   const [gymA, gymB] = gymIds;
   const [senderA, senderB] = senderIds;
+  await db.saasPlan.update({ where: { id: planId }, data: { priceInr: 1 } });
+  check(
+    !(await hasPaidWhatsApp(accountIds[0], db)),
+    "one-rupee subscription cannot unlock WhatsApp even with ACTIVE status",
+  );
+  await assert.rejects(() =>
+    enqueueWhatsApp(
+      {
+        gymId: gymA,
+        memberId: `member-${suffix}-0`,
+        templateId: `template-${suffix}-0`,
+        parameters: [],
+        idempotencyKey: "retired-one-rupee",
+        expiresAt: new Date(Date.now() + 60000),
+      },
+      db,
+    ),
+  );
+  assertions++;
+  await db.saasPlan.update({ where: { id: planId }, data: { priceInr: 999 } });
+  await db.whatsAppSender.update({
+    where: { id: senderB },
+    data: {
+      provider: "LINKED_DEVICE",
+      sessionOwner: suffix,
+      sessionLeaseUntil: new Date(Date.now() + 60000),
+      connectionStatus: "CONNECTED",
+    },
+  });
+  const auth = await linkedAuth(senderB, suffix, 0);
+  const keyData = Buffer.from("private-test-key-material");
+  await auth.state.keys.set({
+    "pre-key": { "1": { public: keyData, private: keyData } },
+  });
+  const stored = await db.whatsAppAuthKey.findFirstOrThrow({
+    where: { senderId: senderB },
+  });
+  check(
+    !stored.encryptedValue.includes("private-test") &&
+      !stored.encryptedValue.includes(keyData.toString("base64")),
+    "session keys are encrypted at rest",
+  );
+  const restarted = await linkedAuth(senderB, suffix, 0);
+  const recovered = await restarted.state.keys.get("pre-key", ["1"]);
+  check(
+    Buffer.from(recovered["1"].private).equals(keyData),
+    "session keys survive worker restart",
+  );
+  await db.whatsAppSender.update({
+    where: { id: senderB },
+    data: { sessionGeneration: { increment: 1 } },
+  });
+  await assert.rejects(() => auth.saveCreds());
+  await assert.rejects(async () =>
+    auth.state.keys.set({
+      "pre-key": { "2": { public: keyData, private: keyData } },
+    }),
+  );
+  assertions += 2;
+  const qrMessage = await enqueueWhatsApp(
+    {
+      gymId: gymB,
+      memberId: `member-${suffix}-1`,
+      message: "Membership reminder",
+      parameters: [],
+      idempotencyKey: "qr-message-body",
+      expiresAt: new Date(Date.now() + 60000),
+    },
+    db,
+  );
+  check(
+    qrMessage.messageBody === "Membership reminder",
+    "linked-device queue stores the reviewed message snapshot",
+  );
+  await db.saasSubscription.updateMany({
+    where: { accountId: accountIds[1] },
+    data: { currentPeriodEnd: new Date(Date.now() - 1000) },
+  });
+  await db.whatsAppSender.update({
+    where: { id: senderA },
+    data: { enabled: false },
+  });
+  check(
+    (await claimNext("expired-qr-plan", db)) === null,
+    "payment expiry after enqueue prevents QR dispatch",
+  );
+  await db.saasSubscription.updateMany({
+    where: { accountId: accountIds[1] },
+    data: { currentPeriodEnd: new Date(Date.now() + 86400000) },
+  });
+  let linkedPayload = "";
+  await processOne(
+    "qr-provider-test",
+    {
+      send: async (input) => {
+        linkedPayload = `${input.provider}:${input.messageBody}`;
+        return { status: "SUBMITTED", messageId: `qr-test-${suffix}` };
+      },
+    },
+    db,
+  );
+  check(
+    linkedPayload === "LINKED_DEVICE:Membership reminder",
+    "worker routes persisted QR text to the linked-device provider",
+  );
+  await db.whatsAppSender.update({
+    where: { id: senderB },
+    data: { provider: "META", lastAttemptAt: null, leaseUntil: null },
+  });
+  await db.whatsAppSender.update({
+    where: { id: senderA },
+    data: { enabled: true },
+  });
+  await db.whatsAppDailyQuota.deleteMany({
+    where: { scopeKey: { in: [`gym:${gymB}`, `sender:${senderB}`] } },
+  });
   // Pause second sender so claims are deterministic during Gym A assertions.
   await db.whatsAppSender.update({
     where: { id: senderB },
@@ -459,6 +640,7 @@ async function cleanup() {
   await db.member.deleteMany({ where: { gymId: { in: gymIds } } });
   await db.account.deleteMany({ where: { id: { in: accountIds } } });
   await db.user.deleteMany({ where: { id: `worker-staff-${suffix}` } });
+  await db.saasPlan.deleteMany({ where: { id: planId } });
   await db.$disconnect();
 }
 main()

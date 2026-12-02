@@ -174,17 +174,11 @@ export async function assertOneTime48HourPassEligible(params: {
   prismaClient?: PrismaClient;
 }): Promise<void> {
   if (params.planSlug !== TRIAL_PASS_48H_SLUG) return;
-  const used = await hasUsedOneTime48HourPass({
-    accountId: params.accountId,
-    prismaClient: params.prismaClient,
-  });
-  if (used) {
-    throw new SaasSubscriptionError(
-      "TRIAL_PASS_ALREADY_USED",
-      "The ₹1 48-Hour Trial Pass can only be used once per workspace. Please choose Starter, Growth, or Pro.",
-      409,
-    );
-  }
+  throw new SaasSubscriptionError(
+    "PLAN_RETIRED",
+    "The ₹1 trial pass has been discontinued. Please choose a paid plan.",
+    400,
+  );
 }
 
 function parsePlanFeatures(raw: unknown): string[] {
@@ -199,8 +193,8 @@ export async function getPublicCommercialPlans(
   const plans = await prismaClient.saasPlan.findMany({
     where: {
       isActive: true,
-      slug: { not: TRIAL_PRO_48H_SLUG },
-      priceInr: { gt: 0 },
+      slug: { notIn: [TRIAL_PRO_48H_SLUG, TRIAL_PASS_48H_SLUG] },
+      priceInr: { gt: 1 },
     },
     orderBy: [{ sortOrder: "asc" }, { priceInr: "asc" }],
   });
@@ -655,7 +649,7 @@ export async function selectCommercialPlanOrder(params: {
       !plan ||
       !plan.isActive ||
       plan.slug === TRIAL_PRO_48H_SLUG ||
-      Number(plan.priceInr) <= 0
+      Number(plan.priceInr) <= 1
     ) {
       throw new SaasSubscriptionError(
         "INVALID_PLAN",

@@ -135,3 +135,5 @@ gh-org-avatar-upload.mjs
 # Compiled persistent worker output
 /dist/
 /worker/node_modules/
+
+/worker/dist/

@@ -363,7 +363,7 @@ export async function submitSaasUpiPayment(params: {
           OR: [{ id: params.planIdentifier }, { slug: params.planIdentifier }],
         },
       });
-      if (!plan || !plan.isActive || plan.slug === "trial-pro-48h" || Number(plan.priceInr) <= 0) {
+      if (!plan || !plan.isActive || plan.slug === "trial-pro-48h" || Number(plan.priceInr) <= 1) {
         throw new SaasSubscriptionError(
           "INVALID_PLAN",
           "Selected commercial plan is unavailable",

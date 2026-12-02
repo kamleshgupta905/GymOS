@@ -1,40 +1,51 @@
 "use client";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { SUPPORT_EMAIL, SUPPORT_WHATSAPP_URL } from "@/lib/site-config";
 type State = {
   connection: {
     enabled: boolean;
-    Sender: { enabled: boolean; phoneNumberId: string };
+    Sender: {
+      enabled: boolean;
+      provider: string;
+      phoneNumberId: string | null;
+      connectionStatus: string;
+      sessionOnline: boolean;
+      lastError: string | null;
+    };
   } | null;
+  paidPlanAvailable: boolean;
+  workerOnline: boolean;
+  qrImage: string | null;
   used: number;
   remaining: number;
-  workerLastSeenAt: string | null;
+  members: { id: string; name: string; phone: string }[];
+  consents: { memberId: string; optedIn: boolean }[];
   messages: {
     id: string;
     memberId: string;
     status: string;
-    templateName: string;
     errorCode: string | null;
-  }[];
-  templates: {
-    id: string;
-    name: string;
-    isApproved: boolean;
-    metaTemplateName: string | null;
   }[];
 };
 export default function CommunicationsPage() {
   const [data, setData] = useState<State | null>(null);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [search, setSearch] = useState("");
+  const [memberId, setMemberId] = useState("");
   const [manual, setManual] = useState("");
   const [key, setKey] = useState("");
-  async function load() {
+  const load = useCallback(async () => {
     try {
-      const r = await fetch("/api/communications/whatsapp", {
-        cache: "no-store",
-      });
+      const r = await fetch(
+        `/api/communications/whatsapp?search=${encodeURIComponent(search)}`,
+        { cache: "no-store" },
+      );
       const j = await r.json();
       if (!r.ok)
         throw new Error(
@@ -44,16 +55,22 @@ export default function CommunicationsPage() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Connection failed");
     }
-  }
+  }, [search]);
   useEffect(() => {
     setKey(crypto.randomUUID());
-    void load();
-    const t = setInterval(() => void load(), 15000);
-    return () => clearInterval(t);
   }, []);
-  async function action(payload: object) {
+  useEffect(() => {
+    const initial = setTimeout(() => void load(), 250);
+    const interval = setInterval(() => void load(), 3000);
+    return () => {
+      clearTimeout(initial);
+      clearInterval(interval);
+    };
+  }, [load]);
+  async function action(payload: object, success: string) {
     setBusy(true);
     setError("");
+    setNotice("");
     try {
       const r = await fetch("/api/communications/whatsapp", {
         method: "POST",
@@ -66,6 +83,7 @@ export default function CommunicationsPage() {
           typeof j.error === "string" ? j.error : "Request failed",
         );
       if (j.url) setManual(j.url);
+      setNotice(success);
       await load();
       return true;
     } catch (e) {
@@ -75,20 +93,23 @@ export default function CommunicationsPage() {
       setBusy(false);
     }
   }
-  function fields(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    return new FormData(event.currentTarget);
+  function fields(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    return new FormData(e.currentTarget);
   }
+  const sender = data?.connection?.Sender;
+  const connected =
+    !!data?.workerOnline &&
+    sender?.enabled &&
+    sender.sessionOnline &&
+    sender.connectionStatus === "CONNECTED";
+  const consent = data?.consents.find((c) => c.memberId === memberId)?.optedIn;
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-4 md:p-8">
+    <div className="mx-auto max-w-3xl space-y-6 p-4 md:p-8">
       <header>
-        <p className="text-sm uppercase tracking-widest text-muted-foreground">
-          GymOS communications
-        </p>
-        <h1 className="mt-2 text-3xl font-semibold">WhatsApp</h1>
-        <p className="mt-3 text-muted-foreground">
-          Free manual Click-to-Chat and optional official Business API
-          automation. API messaging can incur Meta charges.
+        <h1 className="text-2xl font-semibold">WhatsApp messages</h1>
+        <p className="mt-2 text-muted-foreground">
+          Connect your gym number, select a member and send a message.
         </p>
       </header>
       {error && (
@@ -96,352 +117,329 @@ export default function CommunicationsPage() {
           {error}
         </p>
       )}
-      {data && (
-        <>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <section className="rounded-xl border p-5">
-              <h2>Connection</h2>
-              <p className="mt-2 text-xl font-semibold">
-                {data.connection?.enabled && data.connection.Sender.enabled
-                  ? "Enabled"
-                  : "Paused / unconfigured"}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                {data.connection?.Sender.phoneNumberId}
-              </p>
-            </section>
-            <section className="rounded-xl border p-5">
-              <h2>Daily automated usage</h2>
-              <p className="mt-2 text-3xl font-semibold">{data.used} / 45</p>
-              <p>{data.remaining} available across gym and shared-sender limits · resets midnight IST</p>
-            </section>
-            <section className="rounded-xl border p-5">
-              <h2>Worker</h2>
-              <p className="mt-2">
-                {data.workerLastSeenAt
-                  ? `Last heartbeat ${new Date(data.workerLastSeenAt).toLocaleString()}`
-                  : "Not connected"}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                30-second minimum sending interval
-              </p>
-            </section>
+      {notice && (
+        <p role="status" className="rounded-lg border bg-muted/30 p-4">
+          {notice}
+        </p>
+      )}
+      {data && !data.paidPlanAvailable && (
+        <section className="rounded-lg border p-5">
+          <h2 className="font-semibold">A paid plan is required</h2>
+          <p className="my-2">
+            WhatsApp connection and automatic messages are available with an
+            active paid subscription. Trial accounts cannot connect.
+          </p>
+          <Link href="/dashboard/billing" className="underline">
+            Choose a plan
+          </Link>
+        </section>
+      )}
+      <section className="space-y-4 rounded-lg border p-5">
+        <h2 className="text-lg font-semibold">1. Connect WhatsApp</h2>
+        <p>
+          <span className="font-medium">Status: </span>
+          {connected
+            ? `Connected · +${sender?.phoneNumberId}`
+            : !data?.workerOnline
+              ? "Worker offline — connection is unavailable"
+              : sender?.connectionStatus?.replaceAll("_", " ") ||
+                "Not connected"}
+        </p>
+        {sender?.lastError && (
+          <p className="text-sm">
+            {sender.lastError === "RELINK_REQUIRED"
+              ? "WhatsApp signed this device out. Connect again to scan a fresh QR."
+              : "Connection needs attention. Reconnect or contact support."}
+          </p>
+        )}
+        <p className="text-sm text-muted-foreground">
+          This uses an unofficial WhatsApp linked device. WhatsApp may restrict
+          or ban the number. Use it only for messages members have agreed to
+          receive.
+        </p>
+        {!connected && (
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              const f = fields(e);
+              void action(
+                { action: "connect-qr", acceptRisk: f.get("risk") === "on" },
+                "Connection requested. The QR will appear here when ready.",
+              );
+            }}
+          >
+            <label className="flex items-start gap-2 text-sm">
+              <input name="risk" type="checkbox" required className="mt-1" />I
+              own this number and accept the restriction or ban risk.
+            </label>
+            <Button
+              disabled={busy || !data?.paidPlanAvailable || !data?.workerOnline}
+            >
+              Connect / refresh QR
+            </Button>
+          </form>
+        )}
+        {data?.qrImage && (
+          <div className="space-y-2">
+            <Image
+              src={data.qrImage}
+              alt="Scan this QR with WhatsApp Linked devices"
+              width={280}
+              height={280}
+              unoptimized
+            />
+            <p className="text-sm">
+              On your phone: WhatsApp → Linked devices → Link a device. Keep
+              this page open; the QR refreshes automatically.
+            </p>
           </div>
-          <div className="flex flex-wrap gap-3">
+        )}
+        {sender && (
+          <div className="flex flex-wrap gap-2">
             {["pause", "resume", "disconnect"].map((command) => (
               <Button
-                variant="outline"
                 key={command}
-                disabled={busy || !data.connection}
-                onClick={() => void action({ action: "control", command })}
+                variant="outline"
+                disabled={
+                  busy || (command === "resume" && !data?.paidPlanAvailable)
+                }
+                onClick={() =>
+                  void action(
+                    { action: "control", command },
+                    command === "disconnect"
+                      ? "This branch is disconnected. The linked device is removed when no other branch uses it."
+                      : `Messages ${command === "pause" ? "paused" : "resumed"}.`,
+                  )
+                }
               >
-                {command}
+                {command === "pause"
+                  ? "Pause sending"
+                  : command === "resume"
+                    ? "Resume sending"
+                    : "Disconnect"}
               </Button>
             ))}
           </div>
-        </>
-      )}
-      <section className="rounded-xl border p-5">
-        <h2 className="text-xl font-semibold">Manual messaging · free</h2>
-        <p className="mb-4 text-sm text-muted-foreground">
-          Opens WhatsApp for you to review and send. No automated send is
-          performed.
+        )}
+        <p className="text-sm text-muted-foreground">
+          {data?.used || 0} / 45 automated attempts today ·{" "}
+          {data?.remaining || 0} remaining. Minimum 30 seconds between messages;
+          branches sharing a number share its limit.
         </p>
-        <form
-          className="grid gap-3"
-          onSubmit={(e) => {
-            const f = fields(e);
-            void action({
-              action: "manual",
-              memberId: f.get("memberId"),
-              message: f.get("message"),
-            });
-          }}
+      </section>
+      <section className="space-y-4 rounded-lg border p-5">
+        <h2 className="text-lg font-semibold">2. Choose a member</h2>
+        <Input
+          aria-label="Find member"
+          placeholder="Search name or phone"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <select
+          aria-label="Member"
+          className="w-full rounded-md border bg-white p-3"
+          value={memberId}
+          onChange={(e) => setMemberId(e.target.value)}
         >
-          <Input
-            name="memberId"
-            placeholder="Member ID"
-            aria-label="Member ID"
-            required
-          />
-          <textarea
-            name="message"
-            aria-label="Message"
-            placeholder="Message"
-            required
-            maxLength={4000}
-            className="min-h-24 rounded-md border p-3"
-          />
-          <Button disabled={busy}>Prepare Click-to-Chat</Button>
-        </form>
-        {manual && (
-          <a
-            href={manual}
-            rel="noreferrer"
-            target="_blank"
-            className="mt-4 block underline"
+          <option value="">Select member</option>
+          {data?.members.map((m) => (
+            <option key={m.id} value={m.id}>
+              {m.name} · {m.phone}
+            </option>
+          ))}
+        </select>
+        {memberId && (
+          <form
+            className="space-y-3"
+            onSubmit={(e) => {
+              const f = fields(e);
+              void action(
+                {
+                  action: "consent",
+                  memberId,
+                  optedIn: f.get("consent") === "on",
+                  source: f.get("source"),
+                },
+                "Member messaging preference saved.",
+              );
+            }}
           >
-            Review in WhatsApp
-          </a>
+            <p className="text-sm">
+              Current preference:{" "}
+              {consent ? "Opted in" : "No consent recorded / opted out"}
+            </p>
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="consent"
+                key={`${memberId}:${consent}`}
+                defaultChecked={consent}
+              />
+              Member agreed to receive WhatsApp messages. Uncheck to
+              unsubscribe.
+            </label>
+            <Input
+              name="source"
+              aria-label="Consent record"
+              placeholder="When and how the member agreed"
+              minLength={5}
+              maxLength={200}
+              required
+            />
+            <Button variant="outline" disabled={busy}>
+              Save preference
+            </Button>
+          </form>
         )}
       </section>
-      <details className="rounded-xl border p-5">
-        <summary className="cursor-pointer text-xl font-semibold">
-          Configure official API
-        </summary>
-        <p className="my-3 text-sm">
-          Use your Meta phone number ID and access token. The token is encrypted
-          on the server and is never returned. No test message is sent.
-          Experimental linked-device QR is unavailable until compatibility and
-          terms are reviewed.
-        </p>
+      <section className="space-y-4 rounded-lg border p-5">
+        <h2 className="text-lg font-semibold">3. Write and send</h2>
         <form
-          className="grid gap-3"
-          onSubmit={(e) => {
-            const f = fields(e);
-            void action({
-              action: "configure",
-              phoneNumberId: f.get("phoneNumberId"),
-              accessToken: f.get("accessToken"),
-              approveCharges: f.get("approveCharges") === "on",
-            });
-          }}
-        >
-          <Input
-            name="phoneNumberId"
-            aria-label="Meta phone number ID"
-            placeholder="Meta phone number ID"
-            required
-          />
-          <Input
-            name="accessToken"
-            type="password"
-            autoComplete="off"
-            aria-label="Meta access token"
-            placeholder="Meta access token"
-            required
-          />
-          <label className="flex gap-3 text-sm">
-            <input type="checkbox" name="approveCharges" required />I approve
-            provider charges for this gym and have configured approved
-            templates.
-          </label>
-          <Button disabled={busy}>Save encrypted connection</Button>
-        </form>
-      </details>
-      <section className="rounded-xl border p-5">
-        <h2 className="mb-4 text-xl font-semibold">Member consent</h2>
-        <form
-          className="grid gap-3"
-          onSubmit={(e) => {
-            const f = fields(e);
-            void action({
-              action: "consent",
-              memberId: f.get("memberId"),
-              source: f.get("source"),
-              optedIn: f.get("optedIn") === "on",
-            });
-          }}
-        >
-          <Input
-            name="memberId"
-            required
-            placeholder="Member ID"
-            aria-label="Consent member ID"
-          />
-          <Input
-            name="source"
-            required
-            minLength={5}
-            placeholder="Consent evidence / source"
-            aria-label="Consent source"
-          />
-          <label className="flex gap-3">
-            <input type="checkbox" name="optedIn" />
-            Member has opted in (uncheck to unsubscribe)
-          </label>
-          <Button disabled={busy}>Record consent</Button>
-        </form>
-      </section>
-      <section className="rounded-xl border p-5">
-        <h2 className="mb-4 text-xl font-semibold">
-          Schedule approved template
-        </h2>
-        <form
-          className="grid gap-3"
+          className="space-y-3"
           onSubmit={async (e) => {
             const f = fields(e);
+            const scheduledAt = f.get("scheduledAt")
+              ? new Date(String(f.get("scheduledAt"))).toISOString()
+              : undefined;
             if (
-              await action({
-                action: "queue",
-                memberId: f.get("memberId"),
-                templateId: f.get("templateId"),
-                parameters: String(f.get("parameters") || "")
-                  .split("\n")
-                  .filter(Boolean),
-                idempotencyKey: key,
-                expiresAt: new Date(String(f.get("expiresAt"))).toISOString(),
-                ...(f.get("scheduledAt")
-                  ? {
-                      scheduledAt: new Date(
-                        String(f.get("scheduledAt")),
-                      ).toISOString(),
-                    }
-                  : {}),
-              })
+              await action(
+                {
+                  action: "queue",
+                  memberId,
+                  message: f.get("message"),
+                  parameters: [],
+                  idempotencyKey: key,
+                  scheduledAt,
+                  expiresAt: new Date(
+                    (scheduledAt ? Date.parse(scheduledAt) : Date.now()) +
+                      86400000,
+                  ).toISOString(),
+                },
+                "Message queued. Check the status below for the sending result.",
+              )
             )
               setKey(crypto.randomUUID());
           }}
         >
-          <Input
-            name="memberId"
-            placeholder="Member ID"
-            aria-label="Recipient member ID"
-            required
-          />
-          <select
-            name="templateId"
-            aria-label="Approved template"
-            required
-            className="rounded-md border bg-background p-3"
-          >
-            <option value="">Choose approved template</option>
-            {data?.templates
-              .filter((t) => t.isApproved && t.metaTemplateName)
-              .map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-          </select>
           <textarea
-            name="parameters"
-            aria-label="Template parameters"
-            placeholder="Template body variables, one per line"
-            className="rounded-md border p-3"
+            name="message"
+            aria-label="WhatsApp message"
+            placeholder="Write your message"
+            required
+            maxLength={4000}
+            className="min-h-32 w-full rounded-md border p-3"
           />
-          <label>
-            Schedule (local time; optional)
+          <label className="block text-sm">
+            Send later (optional)
             <Input name="scheduledAt" type="datetime-local" />
           </label>
-          <label>
-            Expires (local time)
-            <Input name="expiresAt" type="datetime-local" required />
-          </label>
-          <Button disabled={busy}>Confirm and queue message</Button>
-        </form>
-      </section>
-      <section className="rounded-xl border p-5">
-        <h2 className="mb-4 text-xl font-semibold">
-          Member inbox announcement
-        </h2>
-        <p className="mb-3 text-sm text-muted-foreground">
-          Stored in each member’s inbox; Web Push is attempted when configured.
-          Delivery is not guaranteed.
-        </p>
-        <form
-          className="grid gap-3"
-          onSubmit={async (e) => {
-            const f = fields(e);
-            setError("");
-            try {
-              const r = await fetch("/api/communications/notifications", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  memberIds: String(f.get("memberIds"))
-                    .split(",")
-                    .map((s) => s.trim())
-                    .filter(Boolean),
-                  title: f.get("title"),
-                  body: f.get("body"),
-                  dedupeKey: key,
-                }),
-              });
-              if (!r.ok) throw new Error("Announcement could not be created");
-              setKey(crypto.randomUUID());
-              setError("Announcement created in member inboxes.");
-            } catch (error) {
-              setError(
-                error instanceof Error ? error.message : "Request failed",
-              );
+          <Button
+            disabled={
+              busy ||
+              !connected ||
+              !consent ||
+              !data?.paidPlanAvailable ||
+              !data?.connection?.enabled ||
+              !data.remaining
             }
-          }}
-        >
-          <Input
-            name="memberIds"
-            required
-            placeholder="Member IDs, separated by commas"
-            aria-label="Announcement recipients"
-          />
-          <Input
-            name="title"
-            required
-            maxLength={100}
-            placeholder="Title"
-            aria-label="Announcement title"
-          />
-          <textarea
-            name="body"
-            required
-            maxLength={2000}
-            placeholder="Announcement"
-            aria-label="Announcement"
-            className="rounded-md border p-3"
-          />
-          <Button>Confirm announcement</Button>
+          >
+            Send message
+          </Button>
+          <p className="text-xs text-muted-foreground">
+            Unsent messages expire after 24 hours. A queued message is not a
+            delivery confirmation.
+          </p>
         </form>
+        <details>
+          <summary className="cursor-pointer text-sm underline">
+            Open WhatsApp and send manually
+          </summary>
+          <form
+            className="mt-3 space-y-3"
+            onSubmit={(e) => {
+              const f = fields(e);
+              void action(
+                { action: "manual", memberId, message: f.get("message") },
+                "Open the link to review and send from WhatsApp.",
+              );
+            }}
+          >
+            <textarea
+              name="message"
+              aria-label="Manual message"
+              required
+              maxLength={4000}
+              className="min-h-24 w-full rounded-md border p-3"
+            />
+            <Button variant="outline" disabled={busy || !memberId}>
+              Prepare message
+            </Button>
+          </form>
+          {manual && (
+            <a
+              href={manual}
+              target="_blank"
+              rel="noreferrer"
+              className="mt-3 block underline"
+            >
+              Open in WhatsApp
+            </a>
+          )}
+        </details>
       </section>
-      <section className="rounded-xl border p-5">
-        <h2 className="text-xl font-semibold">Recent queue</h2>
-        {data?.messages.length ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr>
-                  <th className="py-3">Member</th>
-                  <th>Template</th>
-                  <th>Status</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.messages.map((m) => (
-                  <tr key={m.id} className="border-t">
-                    <td className="py-3">{m.memberId}</td>
-                    <td>{m.templateName}</td>
-                    <td>
-                      {m.status}
-                      {m.errorCode && <p>{m.errorCode}</p>}
-                    </td>
-                    <td>
-                      {["PENDING", "SCHEDULED", "PAUSED"].includes(
-                        m.status,
-                      ) && (
-                        <Button
-                          variant="outline"
-                          disabled={busy}
-                          onClick={() =>
-                            void action({
-                              action: "control",
-                              command: "cancel",
-                              messageId: m.id,
-                            })
-                          }
-                        >
-                          Cancel
-                        </Button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="mt-4 text-muted-foreground">No messages queued.</p>
+      <section className="rounded-lg border p-5">
+        <h2 className="mb-3 text-lg font-semibold">Recent messages</h2>
+        {!data?.messages.length && (
+          <p className="text-sm text-muted-foreground">No messages yet.</p>
         )}
+        <ul className="divide-y">
+          {data?.messages.map((m) => (
+            <li
+              key={m.id}
+              className="flex items-center justify-between gap-3 py-3 text-sm"
+            >
+              <span>
+                {data.members.find((p) => p.id === m.memberId)?.name ||
+                  "Member"}
+                <span className="ml-2 text-muted-foreground">
+                  {m.status}
+                  {m.errorCode ? ` · ${m.errorCode}` : ""}
+                </span>
+              </span>
+              {["PENDING", "SCHEDULED", "PAUSED"].includes(m.status) && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() =>
+                    void action(
+                      { action: "control", command: "cancel", messageId: m.id },
+                      "Message cancelled.",
+                    )
+                  }
+                >
+                  Cancel
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
       </section>
+      <p className="text-sm">
+        Need help?{" "}
+        <a
+          href={SUPPORT_WHATSAPP_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="underline"
+        >
+          WhatsApp support
+        </a>{" "}
+        ·{" "}
+        <a href={`mailto:${SUPPORT_EMAIL}`} className="underline">
+          {SUPPORT_EMAIL}
+        </a>
+      </p>
     </div>
   );
 }
