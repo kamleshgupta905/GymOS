@@ -8,7 +8,7 @@ async function png(size) {
   const inset = Math.round(size * 0.1);
   return sharp(source).resize(size - inset * 2, size - inset * 2, {fit:'contain'})
     .flatten({background:'#ffffff'}).extend({top:inset,bottom:inset,left:inset,right:inset,background:'#ffffff'})
-    .resize(size,size).png().toBuffer();
+    .png().toBuffer();
 }
 (async () => {
   for (const size of [192,512]) {
