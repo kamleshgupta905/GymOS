@@ -1,3 +1,6 @@
+import { GymMenuProvider } from "@/components/dashboard/gym-menu-provider";
+import { GYM_MENU_KEY, parseGymMenu } from "@/lib/gym-menu";
+import { getGymSetting } from "@/domains/platform/settings/service";
 import { cookies } from "next/headers";
 import { auth } from "@/lib/auth";
 import { redirect } from "next/navigation";
@@ -29,11 +32,21 @@ export default async function DashboardLayout({
     await ensureWorkspaceSampleDataIfEmpty(initialGymId, session.user.id).catch(() => false);
   }
 
+  const menuPreferences = parseGymMenu(
+    initialGymId ? await getGymSetting(initialGymId, GYM_MENU_KEY) : null,
+  );
+
   return (
     <ErrorBoundary>
-      <DashboardShell initialGyms={initialGyms} initialGymId={initialGymId}>
-        {children}
-      </DashboardShell>
+      <GymMenuProvider
+        key={initialGymId ?? "none"}
+        gymId={initialGymId}
+        initialPreferences={menuPreferences}
+      >
+        <DashboardShell initialGyms={initialGyms} initialGymId={initialGymId}>
+          {children}
+        </DashboardShell>
+      </GymMenuProvider>
     </ErrorBoundary>
   );
 }

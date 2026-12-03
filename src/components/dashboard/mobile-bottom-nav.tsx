@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useGymMenu } from "@/components/dashboard/gym-menu-provider";
+import { menuUrlVisible } from "@/lib/gym-menu";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
@@ -45,6 +47,7 @@ export function MobileBottomNav() {
   const { data: session } = useSession();
   const isAdmin = session?.user?.role === "ADMIN";
   const assumeEmployee = useAssumeEmployeeView();
+  const { preferences } = useGymMenu();
   const staffLimited = assumeEmployee && isAdmin;
 
   const tabs: Tab[] = React.useMemo(() => {
@@ -67,8 +70,8 @@ export function MobileBottomNav() {
       className="fixed bottom-0 left-0 right-0 z-40 border-t border-border bg-background/95 backdrop-blur md:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
-      <div className="grid grid-cols-4 h-16">
-        {tabs.map((tab) => {
+      <div className="grid h-16" style={{ gridTemplateColumns: `repeat(${tabs.filter(tab => menuUrlVisible(tab.href, preferences)).length + 1}, minmax(0, 1fr))` }}>
+        {tabs.filter(tab => menuUrlVisible(tab.href, preferences)).map((tab) => {
           const active = isActivePath(pathname, tab.href);
           const Icon = tab.icon;
           return (

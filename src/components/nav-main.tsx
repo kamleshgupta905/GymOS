@@ -50,7 +50,7 @@ export function NavMain({
       if (pathname !== target.pathname) return false
       const urlTab = target.searchParams.get("tab")
       if (!urlTab) return true
-      const currentTab = searchParams.get("tab") ?? "users"
+      const currentTab = searchParams.get("tab") ?? "features"
       return currentTab === urlTab
     } catch {
       return pathname === url

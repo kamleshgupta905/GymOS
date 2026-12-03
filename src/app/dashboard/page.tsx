@@ -1,3 +1,4 @@
+import { MenuFeatureVisible } from "@/components/dashboard/gym-menu-provider";
 import { todayIST } from "@/lib/date-only";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency, formatDate, getDaysUntil } from "@/lib/utils";
@@ -285,54 +286,54 @@ export default async function DashboardPage() {
       />
 
       <div className="flex flex-wrap gap-2">
-        <Button asChild className="shadow-sm">
+        <MenuFeatureVisible feature="payments"><Button asChild className="shadow-sm">
           <Link href="/dashboard/payments">
             <DollarSign className="h-4 w-4" />
             Add payment
           </Link>
-        </Button>
-        <Button variant="outline" asChild className="bg-background shadow-sm">
+        </Button></MenuFeatureVisible>
+        <MenuFeatureVisible feature="members"><Button variant="outline" asChild className="bg-background shadow-sm">
           <Link href="/dashboard/members/new">
             <Users className="h-4 w-4" />
             New member
           </Link>
-        </Button>
-        <Button variant="outline" asChild className="bg-background shadow-sm">
+        </Button></MenuFeatureVisible>
+        <MenuFeatureVisible feature="renewals"><Button variant="outline" asChild className="bg-background shadow-sm">
           <Link href="/dashboard/renewals">
             <Calendar className="h-4 w-4" />
             Renewals
           </Link>
-        </Button>
+        </Button></MenuFeatureVisible>
       </div>
 
       <div className="grid min-w-0 gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <StatCard
+        <MenuFeatureVisible feature="members"><StatCard
           title="Total Members"
           value={stats.totalMembers.toString()}
           icon={Users}
           variant="default"
-        />
-        <StatCard
+        /></MenuFeatureVisible>
+        <MenuFeatureVisible feature="members"><StatCard
           title="Active Members"
           value={stats.activeMembers.toString()}
           icon={Users}
           variant="success"
-        />
-        <StatCard
+        /></MenuFeatureVisible>
+        <MenuFeatureVisible feature="payments"><StatCard
           title="Today's Collection"
           value={Number(stats.todayCollection) === 0 ? "None yet today" : formatCurrency(Number(stats.todayCollection))}
           icon={TrendingUp}
           variant={Number(stats.todayCollection) > 0 ? "success" : "default"}
-        />
-        <StatCard
+        /></MenuFeatureVisible>
+        <MenuFeatureVisible feature="renewals"><StatCard
           title="Expiring Soon"
           value={stats.expiringThisWeek.toString()}
           icon={Calendar}
           variant={stats.expiringThisWeek > 10 ? "warning" : "default"}
-        />
+        /></MenuFeatureVisible>
       </div>
 
-      <details className="group rounded-2xl border border-border bg-card shadow-sm">
+      <MenuFeatureVisible feature="analytics"><details className="group rounded-2xl border border-border bg-card shadow-sm">
         <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-[14px] font-semibold text-foreground [&::-webkit-details-marker]:hidden">
           <span className="flex flex-wrap items-center gap-2">
             <BarChart3 className="h-4 w-4 text-primary" aria-hidden="true" />
@@ -532,13 +533,13 @@ export default async function DashboardPage() {
 
       <CollectionDashboard />
 
-      <LeadsFollowUpPanel compact />
+      <MenuFeatureVisible feature="leads"><LeadsFollowUpPanel compact /></MenuFeatureVisible>
         </div>
-      </details>
+      </details></MenuFeatureVisible>
 
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
       {/* Today's Renewals */}
-      <Card className="shadow-sm">
+      <MenuFeatureVisible feature="renewals">      <Card className="shadow-sm">
         <CardHeader className="pb-3 border-b">
           <div className="flex items-center justify-between">
             <CardTitle className="text-lg font-semibold">Today&apos;s Renewals</CardTitle>
@@ -610,10 +611,10 @@ export default async function DashboardPage() {
             )}
           </div>
         </CardContent>
-      </Card>
+      </Card></MenuFeatureVisible>
 
       {/* Recent Payments */}
-      <Card>
+      <MenuFeatureVisible feature="payments">      <Card>
         <CardHeader>
           <CardTitle>Recent Payments</CardTitle>
         </CardHeader>
@@ -675,7 +676,7 @@ export default async function DashboardPage() {
             )}
           </div>
         </CardContent>
-      </Card>
+      </Card></MenuFeatureVisible>
       </div>
     </div>
   );

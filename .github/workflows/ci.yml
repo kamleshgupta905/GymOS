@@ -229,7 +229,13 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymos_test
           DIRECT_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/gymos_test
       - name: Install Playwright
-        run: npx playwright install --with-deps chromium
+        run: |
+          gymos_browser_path="$(command -v google-chrome || command -v chromium || true)"
+          if [ -n "$gymos_browser_path" ]; then
+            echo "PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=$gymos_browser_path" >> "$GITHUB_ENV"
+          else
+            npx playwright install --with-deps chromium
+          fi
       - name: Verify legacy service-worker cache recovery
         run: node scripts/test-cache-recovery.cjs
       - name: Build

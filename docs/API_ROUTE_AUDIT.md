@@ -3,7 +3,7 @@
 Auto-generated route inventory (`npm run audit:api-routes`). Regenerate after API changes.
 
 **Generated from:** tracked route source
-**Routes:** 217 · **Migrated:** 186 · **Partial:** 27 · **Direct Prisma:** 4
+**Routes:** 218 · **Migrated:** 187 · **Partial:** 27 · **Direct Prisma:** 4
 
 Regenerate: `npm run audit:api-routes`
 
@@ -198,6 +198,7 @@ Regenerate: `npm run audit:api-routes`
 | `/api/settings/agent-clients/[clientId]/token` | admin | no | yes | migrated |
 | `/api/settings/agent-clients/connect` | admin | no | yes | migrated |
 | `/api/settings/agent-clients/test` | admin | no | yes | migrated |
+| `/api/settings/menu` | admin | no | yes | migrated |
 | `/api/settings/notifications` | admin | yes | yes | partial |
 | `/api/settings/session` | admin | yes | yes | partial |
 | `/api/settings/whatsapp-lifecycle-templates` | admin | no | yes | migrated |

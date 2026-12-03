@@ -3767,6 +3767,34 @@
         ]
       }
     },
+    "/settings/menu": {
+      "get": {
+        "summary": "GET /settings/menu",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "put": {
+        "summary": "PUT /settings/menu",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/settings/notifications": {
       "get": {
         "summary": "GET /settings/notifications",
