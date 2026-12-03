@@ -34,6 +34,8 @@ import { usePathname } from "next/navigation"
 
 import { APP_NAME, APP_TAGLINE } from "@/lib/site-config"
 import { BrandMark } from "@/components/brand-mark"
+import { useGymMenu } from "@/components/dashboard/gym-menu-provider"
+import { menuUrlVisible } from "@/lib/gym-menu"
 import { NavMain } from "@/components/nav-main"
 import { NavUser } from "@/components/nav-user"
 import { useSidebarCounts } from "@/hooks/use-sidebar-counts"
@@ -56,6 +58,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const assumeEmployee = useAssumeEmployeeView()
   const staffView = assumeEmployee && isAdmin
   const counts = useSidebarCounts()
+  const { preferences } = useGymMenu()
 
   const navGroups = [
     ...(staffView
@@ -100,6 +103,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           badge: counts.members.count,
           badge2: counts.members.activeMembers,
           badgeColor: "bg-blue-500/10 text-blue-700 dark:text-blue-400",
+        },
+        {
+          title: "WhatsApp",
+          url: "/dashboard/communications",
+          icon: MessageSquare,
         },
         {
           title: "Leads",
@@ -214,7 +222,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 items: [
                   { title: "Team & access", url: "/dashboard/settings?tab=users" },
                   { title: "Notifications", url: "/dashboard/settings?tab=notifications" },
-                  { title: "WhatsApp", url: "/dashboard/communications" },
+                  { title: "Menu options", url: "/dashboard/settings?tab=features" },
                   { title: "Staff branch access", url: "/dashboard/staff-access" },
                   { title: "Session", url: "/dashboard/settings?tab=session" },
                   { title: "Plans & pricing", url: "/dashboard/settings?tab=plans" },
@@ -222,7 +230,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 ],
               },
               {
-                title: "SaaS Billing",
+                title: "My Subscription",
                 url: "/dashboard/billing",
                 icon: ReceiptText,
               },
@@ -271,7 +279,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </SidebarMenu>
       </SidebarHeader>
       <SidebarContent>
-        {navGroups.map((group, idx) => (
+        {navGroups.map(group => ({ ...group, items: group.items.filter(item => menuUrlVisible(item.url, preferences)) }))
+          .filter(group => group.items.length > 0).map((group, idx) => (
           <React.Fragment key={group.label}>
             {idx > 0 && <SidebarSeparator className="my-2" />}
             <NavMain label={group.label} items={group.items} />

@@ -1,4 +1,6 @@
 "use client";
+import { useGymMenu } from "@/components/dashboard/gym-menu-provider";
+import { MenuFeaturesCard } from "@/components/settings/MenuFeaturesCard";
 import Image from "next/image";
 
 import { Settings as SettingsIcon, Users, Bell, CreditCard, Shield, Loader2, Save, Plus, Edit, Trash2, Building2, Eye, Globe, Upload } from "lucide-react";
@@ -47,14 +49,14 @@ interface PlanFormData {
   isActive?: boolean;
 }
 
-const SETTINGS_TABS = ["users", "gym", "session", "notifications", "plans", "agent", "logs", "errors"] as const;
+const SETTINGS_TABS = ["features", "users", "gym", "session", "notifications", "plans", "agent", "logs", "errors"] as const;
 type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 function parseSettingsTab(value: string | null): SettingsTab {
   if (value && SETTINGS_TABS.includes(value as SettingsTab)) {
     return value as SettingsTab;
   }
-  return "users";
+  return "features";
 }
 
 export default function SettingsPage() {
@@ -62,6 +64,7 @@ export default function SettingsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const activeTab = parseSettingsTab(searchParams.get("tab"));
+  const { preferences: menuPreferences } = useGymMenu();
   const assumeEmployeeView = useAssumeEmployeeView();
   const [sessionConfig, setSessionConfig] = useState({ timeoutMinutes: 240 });
   const [notifConfig, setNotifConfig] = useState({
@@ -116,7 +119,7 @@ export default function SettingsPage() {
   const isManagerOnly = !isAdmin && Boolean(gymPermissions?.canEditOperationalInfo) && !assumeEmployeeView;
   const isOversightOnly = Boolean(gymPermissions?.isSuperAdminView) && !gymPermissions?.canEditOperationalInfo;
   const canAccessSettings = Boolean(isAdmin || isManagerOnly || isOversightOnly);
-  const effectiveTab: SettingsTab = isManagerOnly || isOversightOnly ? "gym" : activeTab;
+  const effectiveTab: SettingsTab = isManagerOnly || isOversightOnly ? "gym" : activeTab === "agent" && !menuPreferences.workspace ? "features" : activeTab;
 
   useEffect(() => {
     if (!session?.user) return;
@@ -436,17 +439,18 @@ export default function SettingsPage() {
         }}
         className="space-y-4"
       >
-        <TabsList className={`grid w-full ${isManagerOnly || isOversightOnly ? "grid-cols-1 max-w-[200px]" : "grid-cols-2 md:grid-cols-7"}`}>
+        <TabsList className={`grid w-full ${isManagerOnly || isOversightOnly ? "grid-cols-1 max-w-[200px]" : "grid-cols-2 md:grid-cols-3 lg:grid-cols-5 h-auto"}`}>
           {!isManagerOnly && !isOversightOnly ? (
             <TabsTrigger value="users">Users & RBAC</TabsTrigger>
           ) : null}
           <TabsTrigger value="gym">Gym</TabsTrigger>
           {!isManagerOnly && !isOversightOnly ? (
             <>
+              <TabsTrigger value="features">Menu options</TabsTrigger>
               <TabsTrigger value="session">Session</TabsTrigger>
               <TabsTrigger value="notifications">Notifications</TabsTrigger>
               <TabsTrigger value="plans">Plans</TabsTrigger>
-              <TabsTrigger value="agent">AI & MCP</TabsTrigger>
+              {menuPreferences.workspace && <TabsTrigger value="agent">AI & MCP</TabsTrigger>}
               <TabsTrigger value="logs">Action Logs</TabsTrigger>
             </>
           ) : null}
@@ -479,6 +483,8 @@ export default function SettingsPage() {
           </Card>
         </TabsContent>
         ) : null}
+
+        {isAdmin && <TabsContent value="features"><MenuFeaturesCard /></TabsContent>}
 
         <TabsContent value="gym" className="space-y-4">
           <Card>
@@ -1138,7 +1144,7 @@ export default function SettingsPage() {
           <ServicesCatalogCard />
         </TabsContent>
 
-        <TabsContent value="agent" className="space-y-4">
+        {menuPreferences.workspace && <TabsContent value="agent" className="space-y-4">
           {process.env.NEXT_PUBLIC_ENABLE_AGENT_API === "true" ? (
             <AgentMcpIntegrations />
           ) : (
@@ -1162,7 +1168,7 @@ export default function SettingsPage() {
               </CardContent>
             </Card>
           )}
-        </TabsContent>
+        </TabsContent>}
 
         <TabsContent value="logs" className="space-y-4">
           <Card>
