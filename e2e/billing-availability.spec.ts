@@ -1,5 +1,13 @@
 import { test, expect } from "@playwright/test";
 import { loginAsDashboardUser } from "./helpers/auth";
+import { PrismaClient } from "@prisma/client";
+import { seedGymosCatalog } from "../prisma/seed-gymos";
+
+test.beforeAll(async () => {
+  if (process.env.GYMOS_DISPOSABLE_DB !== "1" || !process.env.DATABASE_URL?.includes("gymos_test")) throw new Error("Disposable gymos_test database required");
+  const db = new PrismaClient();
+  try { await seedGymosCatalog(db); } finally { await db.$disconnect(); }
+});
 
 test("billing pauses offline checkout, recovers, and never falls back on an observer 503", async ({
   page,
