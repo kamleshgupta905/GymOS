@@ -23,7 +23,8 @@ const schema = z.object({ preferences: preferencesSchema }).strict();
 export async function gymMenuPreferencesHandler(request: NextRequest) {
   const limited = withRateLimit(
     request,
-    request.method === "GET" ? "lenient" : "strict",
+    // A setup session can change all 20 display toggles within one minute.
+    request.method === "GET" ? "lenient" : "moderate",
   );
   if (limited) return limited;
   try {
