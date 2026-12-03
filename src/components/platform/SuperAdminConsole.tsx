@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SuperAdminSandboxOrdersTab } from "@/components/platform/SuperAdminSandboxOrdersTab";
+import { PaymentGatewaySetup } from "@/components/platform/PaymentGatewaySetup";
 
 type TabId =
   | "overview"
@@ -51,8 +52,8 @@ type OverviewResponse = {
   health: { database: string; timestamp: string };
 };
 
-export function SuperAdminConsole({ actorName }: { actorName: string }) {
-  const [tab, setTab] = React.useState<TabId>("overview");
+export function SuperAdminConsole({ actorName, initialTab="overview" }: { actorName: string; initialTab?:"overview"|"payments" }) {
+  const [tab, setTab] = React.useState<TabId>(initialTab);
   const [search, setSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("");
   const [page, setPage] = React.useState(1);
@@ -374,6 +375,7 @@ export function SuperAdminConsole({ actorName }: { actorName: string }) {
 
       {tab === "payments" && (
         <div className="space-y-4">
+          <PaymentGatewaySetup />
           {proofPreviewUrl && (
             <Card>
               <CardHeader className="flex flex-row items-center justify-between">

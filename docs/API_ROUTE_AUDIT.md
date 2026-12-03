@@ -3,7 +3,7 @@
 Auto-generated route inventory (`npm run audit:api-routes`). Regenerate after API changes.
 
 **Generated from:** tracked route source
-**Routes:** 215 · **Migrated:** 185 · **Partial:** 27 · **Direct Prisma:** 3
+**Routes:** 217 · **Migrated:** 185 · **Partial:** 28 · **Direct Prisma:** 4
 
 Regenerate: `npm run audit:api-routes`
 
@@ -161,6 +161,7 @@ Regenerate: `npm run audit:api-routes`
 | `/api/platform/gyms` | platform | no | yes | migrated |
 | `/api/platform/overview` | platform | no | yes | migrated |
 | `/api/platform/owners` | platform | no | yes | migrated |
+| `/api/platform/payment-gateway/pairing` | platform | yes | yes | partial |
 | `/api/platform/payments` | platform | no | yes | migrated |
 | `/api/platform/payments/[id]/verify` | platform | no | yes | migrated |
 | `/api/platform/plans` | platform | no | yes | migrated |
@@ -180,6 +181,7 @@ Regenerate: `npm run audit:api-routes`
 | `/api/renewals/send-reminder` | memberships | no | yes | migrated |
 | `/api/restore/[entity]/[id]` | platform | no | yes | migrated |
 | `/api/saas/orders` | platform | no | no | direct-prisma |
+| `/api/saas/payment-availability` | platform | no | no | direct-prisma |
 | `/api/saas/payments` | platform | no | yes | migrated |
 | `/api/saas/payments/proof` | platform | no | yes | migrated |
 | `/api/saas/plans` | platform | no | no | direct-prisma |

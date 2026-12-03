@@ -264,6 +264,48 @@ async function defaultPinnedHttpsPost(params: {
   return defaultPinnedHttpsRequest({ ...params, method: "POST" });
 }
 
+/** Platform administrators only: never call this helper from tenant billing routes. */
+export async function getYoupiAndroidPairing() {
+  const cfg = assertYoupiPgLiveConfig();
+  const adminToken = process.env.YOUPI_ADMIN_TOKEN?.trim();
+  if (!adminToken) throw new SaasPaymentProviderError("GATEWAY_SETUP_UNAVAILABLE", "Payment gateway administrator access is not configured.", 503);
+  const pinnedAddress = await resolveAndValidatePinnedSandboxAddress(new URL(cfg.baseUrl).hostname);
+  const response = await defaultPinnedHttpsRequest({ method: "GET", endpointUrl: `${cfg.baseUrl}/api/v1/admin/sms-gateway/pair-qr?merchantId=${encodeURIComponent(cfg.merchantId)}`, pinnedAddress, headers: { Authorization: `Bearer ${adminToken}` }, timeoutMs: 6000 });
+  if (response.status !== 200) throw new SaasPaymentProviderError("GATEWAY_SETUP_UNAVAILABLE", "The gateway could not issue a phone pairing QR. Please check its administrator connection.", 503);
+  const data = z.object({ pairingPayload: z.string().max(8192), expiresAt: z.number().int() }).parse(JSON.parse(response.rawText));
+  const payload = z.object({ type:z.literal("YOUPI_SMS_GATEWAY_PAIR"), version:z.literal("v1"), merchantId:z.string(), enrollmentToken:z.string().min(20), sessionId:z.string() }).parse(JSON.parse(data.pairingPayload));
+  if (payload.merchantId !== cfg.merchantId) throw new Error("Gateway merchant mismatch");
+  // Use the validated public HTTPS origin, including behind a reverse proxy.
+  const expiresAt = Math.min(data.expiresAt, Date.now() + 600000);
+  if (expiresAt <= Date.now()) throw new Error("Pairing QR expired");
+  return { payload: JSON.stringify({ ...payload, token:payload.enrollmentToken, serverUrl:cfg.baseUrl, gatewayUrl:cfg.baseUrl, apiBaseUrl:cfg.baseUrl, expiresAt }), expiresAt, downloadUrl:`${cfg.baseUrl}/api/v1/admin/sms-gateway/download-apk` };
+}
+
+export type YoupiPaymentAvailability = {
+  state: "READY" | "VERIFICATION_OFFLINE" | "UNREACHABLE" | "NOT_CONFIGURED";
+  available: boolean;
+  message: string;
+};
+
+/** Configuration alone is not proof that bank payment verification is online. */
+export async function getYoupiPaymentAvailability(options?: {
+  envOverride?: YoupiPgLiveEnvOverride;
+  dnsLookupImpl?: DnsLookupAllFn;
+  transport?: typeof defaultPinnedHttpsRequest;
+}): Promise<YoupiPaymentAvailability> {
+  let cfg: YoupiPgLiveConfig;
+  try { cfg = assertYoupiPgLiveConfig(options?.envOverride); }
+  catch { return { state: "NOT_CONFIGURED", available: false, message: "UPI payments are not configured yet. Please contact GymOS support." }; }
+  try {
+    const pinnedAddress = await resolveAndValidatePinnedSandboxAddress(new URL(cfg.baseUrl).hostname, options?.dnsLookupImpl);
+    const response = await (options?.transport ?? defaultPinnedHttpsRequest)({ method: "GET", endpointUrl: `${cfg.baseUrl}/api/v1/checkout/server-health?merchantId=${encodeURIComponent(cfg.merchantId)}`, pinnedAddress, headers: { Accept: "application/json" }, timeoutMs: 4000 });
+    if (response.status !== 200 || Buffer.byteLength(response.rawText, "utf8") > YOUPI_MAX_WEBHOOK_BYTES) throw new Error("Unavailable");
+    const health = z.object({ smsHealthy: z.boolean(), isFalseNarrative: z.boolean().optional() }).parse(JSON.parse(response.rawText));
+    if (health.smsHealthy && health.isFalseNarrative !== true) return { state: "READY", available: true, message: "UPI payments are available." };
+    return { state: "VERIFICATION_OFFLINE", available: false, message: "UPI payments are paused because bank payment verification is disconnected. Please contact GymOS support. Checkout will resume automatically when the connection is restored." };
+  } catch { return { state: "UNREACHABLE", available: false, message: "UPI checkout is temporarily unavailable. Please try again shortly or contact GymOS support." }; }
+}
+
 function verifySha256Signature(
   secret: string,
   signedMessage: string,
@@ -455,6 +497,9 @@ async function createYoupiHttpSession(params: {
   }
 
   if (httpRes.status < 200 || httpRes.status >= 300) {
+    if (httpRes.status === 503 && typeof parsedJson === "object" && parsedJson !== null && "code" in parsedJson && parsedJson.code === "OBSERVERS_UNHEALTHY") {
+      throw new SaasPaymentProviderError("PAYMENT_VERIFICATION_OFFLINE", "UPI payments are paused because bank payment verification is disconnected. Please contact GymOS support. No payment was started.", 503);
+    }
     throw new SaasPaymentProviderError(
       "PROVIDER_HTTP_ERROR",
       `YouPI-PG rejected session creation (HTTP ${httpRes.status})`,

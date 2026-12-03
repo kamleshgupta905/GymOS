@@ -93,7 +93,7 @@ export async function POST(request: NextRequest) {
     ) {
       return NextResponse.json(
         { success: false, error: error.message, code: error.code },
-        { status: error.statusCode },
+        { status: error.statusCode, ...(error.code === "PAYMENT_VERIFICATION_OFFLINE" ? { headers: { "Retry-After": "60", "Cache-Control": "no-store" } } : {}) },
       );
     }
     throw error;
