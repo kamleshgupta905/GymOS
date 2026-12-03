@@ -4,11 +4,12 @@ import { SuperAdminConsole } from "@/components/platform/SuperAdminConsole";
 
 export const dynamic = "force-dynamic";
 
-export default async function SuperAdminPage() {
+export default async function SuperAdminPage({searchParams}: {searchParams?:Promise<{tab?:string}>}) {
   const actor = await getActiveSuperAdminActor();
   if (!actor) {
     redirect("/dashboard");
   }
 
-  return <SuperAdminConsole actorName={actor.name} />;
+  const params=await searchParams;
+  return <SuperAdminConsole actorName={actor.name} initialTab={params?.tab==="payments"?"payments":"overview"} />;
 }

@@ -1,5 +1,6 @@
 /** Run after a successful app build and before Vercel publishes production. */
 import { provisionWorkerDatabase } from "./provision-worker-database.mjs";
+import { provisionPlatformAdministrator } from "./provision-platform-administrator.mjs";
 import { readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { PrismaClient } from "@prisma/client";
@@ -67,6 +68,11 @@ try {
     if (!record?.name) throw new Error(`Required table ${table} is missing; production publication stopped.`);
   }
   await provisionWorkerDatabase(url);
+  await provisionPlatformAdministrator(url);
+  if (process.env.GYMOS_PLATFORM_ADMIN_EMAIL && process.env.GYMOS_PROVISION_PLATFORM_ADMIN === "1") {
+    const checked = spawnSync(process.execPath, ["--import", "tsx", "-e", 'const { getYoupiAndroidPairing } = require("./src/lib/saas/youpi-pg/provider.ts"); getYoupiAndroidPairing().then(() => console.log("Gateway administrator connection and private phone pairing verified.")).catch(() => { console.error("Gateway administrator pairing check failed; publication stopped."); process.exitCode=1; });'], {env:process.env,stdio:"inherit",timeout:20000});
+    if (checked.error || checked.status !== 0) throw new Error("Payment gateway pairing must be verified before publishing the phone setup.");
+  }
   console.log(`Production database ready; ${before.length} existing foreign keys preserved.`);
   }
 } catch (error) {

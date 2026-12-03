@@ -1,5 +1,7 @@
 "use client";
 
+import { PaymentAvailabilityNotice, usePaymentAvailability } from "./payment-availability";
+
 import * as React from "react";
 import { AlertTriangle, Building2, CheckCircle2, CreditCard, FileUp, LifeBuoy, QrCode, Send, ShieldCheck, Users } from "lucide-react";
 import type {
@@ -104,6 +106,8 @@ export function OwnerBillingConsole({
   ]);
 
   const [overview, setOverview] = React.useState(initialOverview);
+  const paymentAvailability = usePaymentAvailability();
+  const upiAvailable = paymentAvailability.data?.available === true && !paymentAvailability.error;
   const [tickets, setTickets] = React.useState(initialTickets);
   const [selectedPlanSlug, setSelectedPlanSlug] = React.useState(resolvedDefaultSlug);
   const [order, setOrder] = React.useState<UpiOrderState>(null);
@@ -223,15 +227,15 @@ export function OwnerBillingConsole({
         return;
       }
 
-      const isLiveDisabled =
-        liveData?.code === "YOUPI_LIVE_DISABLED" || liveRes.status === 503;
+      if (liveData?.code === "PAYMENT_VERIFICATION_OFFLINE") void paymentAvailability.mutate();
+      const isLiveDisabled = liveData?.code === "YOUPI_LIVE_DISABLED";
 
       if (!isLiveDisabled) {
         setStatusMessage({
           type: "error",
           text:
             liveData?.error ||
-            "Could not create YouPI-PG checkout session. Please try again or use manual UTR below.",
+            "Could not start UPI checkout. Please try again shortly or contact GymOS support.",
         });
         return;
       }
@@ -290,6 +294,8 @@ export function OwnerBillingConsole({
         });
       }
       await refreshOverview();
+    } catch {
+      setStatusMessage({ type: "error", text: "Could not connect to the payment service. Please retry or contact GymOS support." });
     } finally {
       setBusyAction(null);
     }
@@ -418,6 +424,7 @@ export function OwnerBillingConsole({
   return (
     <div className="space-y-6">
       <p className="text-sm"><a className="text-primary underline" href="https://wa.me/919315515700" target="_blank" rel="noopener noreferrer">WhatsApp support: +91 93155 15700</a> · <a className="text-primary underline" href="mailto:kamleshg9569@gmail.com">kamleshg9569@gmail.com</a></p>
+      <PaymentAvailabilityNotice />
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-border/80 bg-card/80 p-5 shadow-sm">
         <div className="space-y-1.5">
           <h1 className="text-2xl font-bold tracking-tight">SaaS Plan & Billing</h1>
@@ -562,7 +569,7 @@ export function OwnerBillingConsole({
                 </div>
                 <Button
                   type="button"
-                  disabled={!canManageBilling || busyAction !== null || isOneTimeTrialLocked}
+                  disabled={!canManageBilling || busyAction !== null || isOneTimeTrialLocked || !upiAvailable}
                   variant={isSelected ? "default" : "outline"}
                   className="w-full"
                   onClick={() => handleSelectAndOrder(plan.slug)}

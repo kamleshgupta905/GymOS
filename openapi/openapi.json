@@ -3032,6 +3032,21 @@
         ]
       }
     },
+    "/platform/payment-gateway/pairing": {
+      "post": {
+        "summary": "POST /platform/payment-gateway/pairing",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/platform/payments/{id}/verify": {
       "post": {
         "summary": "POST /platform/payments/{id}/verify",
@@ -3383,6 +3398,21 @@
     "/saas/orders": {
       "post": {
         "summary": "POST /saas/orders",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/saas/payment-availability": {
+      "get": {
+        "summary": "GET /saas/payment-availability",
         "responses": {
           "200": {
             "description": "OK"

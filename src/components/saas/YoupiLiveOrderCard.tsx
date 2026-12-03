@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { usePaymentAvailability } from "./payment-availability";
 import { CheckCircle2, ExternalLink, Loader2, RefreshCw, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -63,6 +64,8 @@ export function YoupiLiveOrderCard({
   onOrderVerified?: () => void;
 }) {
   const [providerStatus, setProviderStatus] = React.useState<YoupiLiveStatus | null>(null);
+  const availability = usePaymentAvailability();
+  const upiAvailable = availability.data?.available === true && !availability.error;
   const [orders, setOrders] = React.useState<YoupiLiveOrderItem[]>([]);
   const [loading, setLoading] = React.useState(false);
   const [creating, setCreating] = React.useState(false);
@@ -86,6 +89,8 @@ export function YoupiLiveOrderCard({
         verifiedNotifiedRef.current.add(newlyVerified.id);
         onOrderVerified?.();
       }
+    } catch {
+      setFeedback({ type: "err", text: "Could not refresh payment status. Please retry." });
     } finally {
       setLoading(false);
     }
@@ -127,6 +132,7 @@ export function YoupiLiveOrderCard({
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (data.code === "PAYMENT_VERIFICATION_OFFLINE") void availability.mutate();
         setFeedback({
           type: "err",
           text: data.error || "Could not start YouPI-PG checkout",
@@ -141,6 +147,8 @@ export function YoupiLiveOrderCard({
         text: "YouPI-PG checkout ready. Complete payment with your UPI PIN — subscription activates automatically without UTR or screenshot.",
       });
       await loadOrders();
+    } catch {
+      setFeedback({ type: "err", text: "Could not connect to the payment service. Please retry or contact GymOS support." });
     } finally {
       setCreating(false);
     }
@@ -154,8 +162,8 @@ export function YoupiLiveOrderCard({
             <Zap className="h-4 w-4 text-emerald-500" />
             YouPI-PG Instant UPI Auto-Tracking
           </CardTitle>
-          <Badge variant={providerStatus?.liveEnabled ? "default" : "secondary"}>
-            {providerStatus?.liveEnabled ? "AUTO-VERIFY ACTIVE" : "AWAITING YOUPI-PG SERVER"}
+          <Badge variant={upiAvailable ? "default" : "secondary"}>
+            {upiAvailable ? "UPI AVAILABLE" : "UPI PAUSED"}
           </Badge>
         </div>
         <CardDescription>
@@ -163,22 +171,6 @@ export function YoupiLiveOrderCard({
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {providerStatus && !providerStatus.liveEnabled && (
-          <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs space-y-2">
-            <p className="font-semibold text-foreground">
-              Connect your YouPI-PG server to enable 100% automatic plan activation
-            </p>
-            <p className="text-muted-foreground">
-              {providerStatus.reason ||
-                "Set your self-hosted YouPI-PG HTTPS server URL and merchant credentials on Vercel."}
-            </p>
-            <div className="rounded-md border border-border bg-background/80 p-2.5 font-mono text-[11px] space-y-1 text-muted-foreground">
-              <p>Webhook URL: https://gymos-roan.vercel.app/api/webhooks/youpi-pg</p>
-              <p>Env keys: YOUPI_PG_LIVE_ENABLED, YOUPI_PG_LIVE_BASE_URL, YOUPI_PG_LIVE_MERCHANT_ID, YOUPI_PG_LIVE_API_KEY, YOUPI_PG_LIVE_WEBHOOK_SECRET</p>
-            </div>
-          </div>
-        )}
-
         {feedback && (
           <div
             role={feedback.type === "err" ? "alert" : "status"}
@@ -200,6 +192,7 @@ export function YoupiLiveOrderCard({
               className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold"
               disabled={
                 creating ||
+                !upiAvailable ||
                 !providerStatus?.liveEnabled ||
                 !selectedPlanSlug ||
                 Boolean(disabledPlanReason)
