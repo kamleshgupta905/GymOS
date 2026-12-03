@@ -69,6 +69,10 @@ try {
   }
   await provisionWorkerDatabase(url);
   await provisionPlatformAdministrator(url);
+  if (process.env.GYMOS_PLATFORM_ADMIN_EMAIL && process.env.GYMOS_PROVISION_PLATFORM_ADMIN === "1") {
+    const checked = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", 'import { getYoupiAndroidPairing } from "./src/lib/saas/youpi-pg/provider.ts"; try { await getYoupiAndroidPairing(); console.log("Gateway administrator connection and private phone pairing verified."); } catch { console.error("Gateway administrator pairing check failed; publication stopped."); process.exitCode=1; }'], {env:process.env,stdio:"inherit",timeout:20000});
+    if (checked.error || checked.status !== 0) throw new Error("Payment gateway pairing must be verified before publishing the phone setup.");
+  }
   console.log(`Production database ready; ${before.length} existing foreign keys preserved.`);
   }
 } catch (error) {
