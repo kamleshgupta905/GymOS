@@ -17,3 +17,18 @@ The QR view closes after ten minutes. The upstream enrollment credential is reus
 If setup returns 503, check the gateway administrator token, the configured merchant, and the public HTTPS endpoint. Do not grant a tenant owner Super Admin privileges just to connect a phone. Actual phone pairing and the first real bank-confirmed payment must be verified separately from automated tests.
 
 For the platform owner's explicitly authorized administrator bootstrap, the production operator can set `GYMOS_PLATFORM_ADMIN_EMAIL` and `GYMOS_PROVISION_PLATFORM_ADMIN=1` for one reviewed release. The release only updates an exact, existing, active login without a pending required password change and writes an audit record. It creates no user and adds no runtime email allowlist. Remove both release variables immediately after success. Never use this operator action for an ordinary gym customer.
+
+## QR disappears seconds after opening
+
+The gateway checkout originally calculated its countdown by subtracting the browser's `Date.now()` from an absolute server expiry. It then called the gateway's `/expire` endpoint when that local countdown reached zero. That endpoint accepted an early request without checking the server deadline. A browser clock ahead of the server could therefore terminate a genuine five-minute session immediately. Check the session state and audit timestamps before attributing a particular report to clock skew.
+
+`scripts/patch-youpi-countdown.mjs` is a narrow operator hotfix for the separately hosted gateway. It does not vendor the gateway or modify bank observations, credentials, session durations, payment amounts, status verification, or customer data.
+
+1. Run `node --test scripts/test-youpi-countdown.mjs`.
+2. On the gateway, identify the running checkout/API source directories and service manager. Confirm a current database backup and record running service versions before restarting anything.
+3. Run `node patch-youpi-countdown.mjs GATEWAY_ROOT` for a dry run. It validates all three source files before making changes and refuses unfamiliar implementations.
+4. Run the same command with `--apply`. It preserves file permissions and writes source backups with the original SHA-256 in their names. The replacement countdown uses the API's remaining seconds and monotonic `performance.now()`. Browser timer completion only reloads state. The expiry endpoint rejects an early expiry request using its own deadline, preserving terminal/processing statuses.
+5. Check the patched JavaScript syntax, restart only the identified payment API/checkout services, and confirm public health plus SMS observer health. Keep rollback backups private on the gateway; do not publish its configuration or database.
+6. Verify a new unpaid checkout remains active after three seconds and that an early `/expire` request cannot change it. Separately verify that the real server deadline still expires it. No payment is confirmed by these checks; actual bank-confirmed settlement needs its own test.
+
+For rollback, restore the three matching `.gymos-before-SHA256` source backups and restart the same services. Do not reset paid or expired sessions to perform a retry.
