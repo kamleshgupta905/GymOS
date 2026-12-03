@@ -4,7 +4,7 @@ import { signIn } from "next-auth/react";
 import { useSearchParams } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import { Suspense, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import {
   ArrowLeft,
   Check,
@@ -77,6 +77,9 @@ function LoginForm() {
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => setReady(true), []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -143,7 +146,7 @@ function LoginForm() {
                 <OAuthButtons callbackUrl={callbackUrl} disabled={isLoading} />
                 <AuthDivider label="or sign in with email" />
 
-                <form onSubmit={handleSubmit} className="space-y-5">
+                <form method="post" onSubmit={handleSubmit} className="space-y-5">
                   <div className="space-y-2">
                     <Label
                       htmlFor="contactNumber"
@@ -245,7 +248,7 @@ function LoginForm() {
 
                   <Button
                     type="submit"
-                    disabled={isLoading}
+                    disabled={!ready || isLoading}
                     className="h-11 w-full rounded-xl bg-primary text-[14px] font-semibold text-primary-foreground shadow-sm transition-all duration-300 hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-primary/30"
                   >
                     {isLoading ? (

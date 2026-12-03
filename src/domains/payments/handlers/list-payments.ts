@@ -12,7 +12,7 @@ const paymentStatusSchema = z
   .transform((v) => v as PaymentStatusValue | undefined);
 
 const paymentMethodSchema = z
-  .enum(["UPI", "CASH", "MIXED", "CARD", "BANK_TRANSFER", "OTHER"])
+  .enum(["UPI", "CASH", "MIXED", "CARD", "BANK_TRANSFER", "CHEQUE", "ONLINE", "OTHER"])
   .optional()
   .transform((v) => v as PaymentMethodValue | undefined);
 
@@ -28,6 +28,8 @@ export async function listPaymentsHandler(
       maxLimit: 500,
     });
     const sp = req.nextUrl.searchParams;
+    const page = z.coerce.number().int().min(1).max(10000).optional().safeParse(sp.get("page") ?? undefined);
+    if (!page.success) return ApiErrors.validationError("Invalid payment page", page.error.issues);
     const limitOverride = sp.get("limit");
     const limit = limitOverride
       ? Math.min(500, Math.max(1, parseInt(limitOverride, 10) || parsedLimit))
@@ -42,8 +44,11 @@ export async function listPaymentsHandler(
       return ApiErrors.validationError("Invalid query parameters", methodParsed.error.issues);
     }
 
-    const startDate = sp.get("startDate") ?? undefined;
-    const endDate = sp.get("endDate") ?? undefined;
+    const dates = z.object({ startDate: z.iso.date().optional(), endDate: z.iso.date().optional() })
+      .refine(({ startDate, endDate }) => !startDate || !endDate || startDate <= endDate)
+      .safeParse({ startDate: sp.get("startDate") || undefined, endDate: sp.get("endDate") || undefined });
+    if (!dates.success) return ApiErrors.validationError("Choose a valid payment date range", dates.error.issues);
+    const { startDate, endDate } = dates.data;
     const memberId = sp.get("memberId") ?? undefined;
     const includeStats = sp.get("includeStats") === "true";
 
@@ -56,6 +61,7 @@ export async function listPaymentsHandler(
       endDate,
       memberId,
       limit,
+      ...(page.data !== undefined ? { page: page.data } : {}),
       includeStats,
     });
     return NextResponse.json(result);

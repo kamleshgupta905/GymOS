@@ -21,7 +21,7 @@ test.describe("Dashboard smoke", () => {
   test("shows GymOS branding and admin header", async ({ page }) => {
     await expect(page.getByText(/gymos/i).first()).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: /welcome,/i }),
+      page.getByRole("heading", { name: E2E_NAME, exact: true, level: 2 }),
     ).toBeVisible();
     await expect(
       page

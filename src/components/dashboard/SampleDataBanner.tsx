@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { FlaskConical, Trash2, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 
 export function SampleDataBanner({ initialActive }: { initialActive: boolean }) {
@@ -18,24 +19,24 @@ export function SampleDataBanner({ initialActive }: { initialActive: boolean }) 
       const res = await fetch("/api/workspace/sample-data", {
         method: "DELETE",
       });
-      if (res.ok) {
-        setVisible(false);
-        router.refresh();
-      }
+      if (!res.ok) throw new Error("Could not clear sample data");
+      setVisible(false);
+      router.refresh();
+    } catch {
+      toast.error("Could not clear sample data. Try again.");
     } finally {
       setClearing(false);
     }
   }
 
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-card px-3 py-2 text-sm">
       <div className="flex items-start sm:items-center gap-2.5 text-foreground">
         <div className="mt-0.5 sm:mt-0 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-500">
           <FlaskConical className="h-4 w-4" />
         </div>
         <p className="text-xs sm:text-sm text-muted-foreground">
-          <span className="font-semibold text-foreground">Default sample data is active</span>{" "}
-          across your dashboard so you can explore every screen. Entering any new real member, payment, lead, or expense clears sample data automatically.
+          <span className="font-medium text-foreground">Sample data</span>
         </p>
       </div>
       <Button

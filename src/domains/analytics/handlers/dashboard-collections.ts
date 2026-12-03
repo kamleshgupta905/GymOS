@@ -1,12 +1,12 @@
-import { NextRequest } from "next/server";
-import { auth } from "@/lib/auth";
+import { NextRequest, NextResponse } from "next/server";
 import { cachedJson } from "@/lib/api-cache";
-import { ApiErrors } from "@/lib/api-handler";
+import { requireAuthorizedGymContext } from "@/lib/rbac/route-guard";
 import { getDashboardCollectionStats } from "../adapters/dashboard-collections-queries";
 
-export async function dashboardCollectionsHandler(_request: NextRequest) {
-  const session = await auth();
-  if (!session) return ApiErrors.unauthorized();
-  const data = await getDashboardCollectionStats();
-  return cachedJson(data);
+export async function dashboardCollectionsHandler(request: NextRequest) {
+  const context = await requireAuthorizedGymContext(request, {
+    permission: "canViewReports",
+  });
+  if (context instanceof NextResponse) return context;
+  return cachedJson(await getDashboardCollectionStats(context.gymId));
 }

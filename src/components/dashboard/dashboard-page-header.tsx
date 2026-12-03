@@ -14,12 +14,12 @@ export function DashboardPageHeader({
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between",
+        "flex flex-wrap items-center justify-between gap-x-4 gap-y-2",
         className
       )}
     >
       <div className="min-w-0">
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">
+        <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
           {title}
         </h1>
         {description ? (

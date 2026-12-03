@@ -76,18 +76,25 @@ export class PrismaPaymentQueries implements IPaymentQueries, IPaymentListQuerie
   }
 
   async listPayments(params: ListPaymentsParams): Promise<PaymentListResultDTO> {
-    const { gymId, limit = 100, includeStats } = params;
+    const { gymId, limit = 100, includeStats, page } = params;
     const where = buildPaymentListWhere(params);
 
-    const rows = await prisma.payment.findMany({
-      where,
-      take: limit,
-      orderBy: { receivedAt: "desc" },
-      select: paymentListSelect,
-    });
+    const [rows, total] = await Promise.all([
+      prisma.payment.findMany({
+        where,
+        ...(page !== undefined ? { skip: (page - 1) * limit } : {}),
+        take: limit,
+        orderBy: [{ receivedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+        select: paymentListSelect,
+      }),
+      page === undefined ? undefined : prisma.payment.count({ where }),
+    ]);
 
     const result: PaymentListResultDTO = {
       payments: rows.map(toListItem),
+      ...(page !== undefined && total !== undefined
+        ? { pagination: { page, limit, total, pages: Math.ceil(total / limit) } }
+        : {}),
     };
 
     if (!includeStats) {

@@ -519,6 +519,11 @@ input[type="radio"] {
   animation: drift-line 4.5s ease-in-out infinite;
 }
 
+@keyframes dashboard-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

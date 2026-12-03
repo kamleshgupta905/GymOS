@@ -61,49 +61,13 @@ export function OwnerBillingConsole({
   canManageBilling: boolean;
   initialSelectedPlanSlug?: string;
 }) {
-  const highestPremiumPlan = React.useMemo(
-    () => [...initialPlans].sort((a, b) => b.priceInr - a.priceInr)[0] ?? null,
-    [initialPlans],
-  );
-  const isWorkspaceExpired = !initialOverview.entitlement.canMutateWorkspace;
-  const initialTrialPassUsed = Boolean(initialOverview.hasUsed48HourPass);
-  const resolvedDefaultSlug = React.useMemo(() => {
-    if (
-      initialSelectedPlanSlug &&
-      initialPlans.some((p) => p.slug === initialSelectedPlanSlug) &&
-      initialSelectedPlanSlug !== "trial-pass-48h"
-    ) {
-      return initialSelectedPlanSlug;
-    }
-    if (
-      initialOverview.pendingSubscription?.planSlug &&
-      initialOverview.pendingSubscription.planSlug !== "trial-pass-48h"
-    ) {
-      return initialOverview.pendingSubscription.planSlug;
-    }
-    if (isWorkspaceExpired && highestPremiumPlan) {
-      return highestPremiumPlan.slug;
-    }
-    if (initialTrialPassUsed) {
-      return (
-        highestPremiumPlan?.slug ??
-        initialPlans.find((p) => p.slug !== "trial-pass-48h")?.slug ??
-        ""
-      );
-    }
-    return (
-      initialPlans[1]?.slug ??
-      initialPlans[0]?.slug ??
-      ""
-    );
-  }, [
-    highestPremiumPlan,
-    initialOverview.pendingSubscription,
-    initialPlans,
+  const paidPlans = initialPlans.filter(plan => plan.slug !== "trial-pass-48h" && plan.priceInr > 1);
+  const resolvedDefaultSlug = [
     initialSelectedPlanSlug,
-    initialTrialPassUsed,
-    isWorkspaceExpired,
-  ]);
+    initialOverview.pendingSubscription?.planSlug,
+    initialOverview.currentSubscription?.planSlug,
+    "growth-monthly",
+  ].find(slug => paidPlans.some(plan => plan.slug === slug)) ?? paidPlans[0]?.slug ?? "";
 
   const [overview, setOverview] = React.useState(initialOverview);
   const paymentAvailability = usePaymentAvailability();
@@ -159,20 +123,6 @@ export function OwnerBillingConsole({
     orderId: string;
   } | null>(null);
   const [youpiOrderRefreshKey, setYoupiOrderRefreshKey] = React.useState(0);
-  const hasUsed48HourPass = Boolean(overview.hasUsed48HourPass);
-
-  React.useEffect(() => {
-    if (hasUsed48HourPass && selectedPlanSlug === "trial-pass-48h") {
-      const nextSlug =
-        highestPremiumPlan?.slug ??
-        initialPlans.find((p) => p.slug !== "trial-pass-48h")?.slug ??
-        "";
-      if (nextSlug) {
-        setSelectedPlanSlug(nextSlug);
-      }
-    }
-  }, [hasUsed48HourPass, highestPremiumPlan?.slug, initialPlans, selectedPlanSlug]);
-
   async function handleSelectAndOrder(planSlug: string) {
     if (planSlug === "trial-pass-48h") {
       setStatusMessage({
@@ -427,7 +377,7 @@ export function OwnerBillingConsole({
       <PaymentAvailabilityNotice />
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-border/80 bg-card/80 p-5 shadow-sm">
         <div className="space-y-1.5">
-          <h1 className="text-2xl font-bold tracking-tight">SaaS Plan & Billing</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Subscription</h1>
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span>
               Workspace: <strong className="text-foreground">{accountName}</strong>
@@ -491,47 +441,24 @@ export function OwnerBillingConsole({
         </div>
       )}
 
-      {!overview.entitlement.canMutateWorkspace && highestPremiumPlan && (
-        <div
-          role="alert"
-          className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-        >
-          <div className="space-y-1 text-sm">
-            <p className="font-semibold text-foreground">
-              48-Hour Trial / Pass Expired — Recommended Upgrade: {highestPremiumPlan.name} (₹
-              {highestPremiumPlan.priceInr.toLocaleString("en-IN")}/month)
-            </p>
-            <p className="text-xs text-muted-foreground">
-              {highestPremiumPlan.name} is pre-selected below. Complete UPI PIN payment via YouPI-PG Instant Checkout to unlock workspace access immediately (direct UPI does not auto-debit without PIN).
-            </p>
-          </div>
-          <Button
-            type="button"
-            size="sm"
-            variant={selectedPlanSlug === highestPremiumPlan.slug ? "default" : "outline"}
-            onClick={() => setSelectedPlanSlug(highestPremiumPlan.slug)}
-          >
-            Select {highestPremiumPlan.name} (₹{highestPremiumPlan.priceInr.toLocaleString("en-IN")})
-          </Button>
-        </div>
+      {!entitlement.canMutateWorkspace && entitlement.state !== "SUSPENDED" && (
+        <p role="status" className="rounded-lg border bg-muted/40 px-4 py-3 text-sm">
+          Choose a plan to restore access to member and payment updates.
+        </p>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        {initialPlans.filter(plan => plan.slug !== "trial-pass-48h" && plan.priceInr > 1).map((plan) => {
+      <div className="grid gap-3 md:grid-cols-3">
+        {paidPlans.map((plan) => {
           const isCurrent =
             overview.currentSubscription?.planSlug === plan.slug &&
             overview.currentSubscription.status === "ACTIVE";
-          const isOneTimeTrialLocked =
-            hasUsed48HourPass && plan.slug === "trial-pass-48h";
-          const isSelected = selectedPlanSlug === plan.slug && !isOneTimeTrialLocked;
+          const isSelected = selectedPlanSlug === plan.slug;
           const isPopular = plan.slug === "growth-monthly";
           return (
             <Card
               key={plan.slug}
               className={`flex flex-col justify-between transition-all ${
-                isOneTimeTrialLocked
-                  ? "opacity-70 border-border/60"
-                  : isSelected
+                isSelected
                     ? "border-primary/70 ring-1 ring-primary/60 bg-primary/[0.04]"
                     : "hover:border-primary/35"
               }`}
@@ -540,7 +467,6 @@ export function OwnerBillingConsole({
                 <div className="flex items-center justify-between gap-2">
                   <CardTitle className="text-lg">{plan.name}</CardTitle>
                   <div className="flex items-center gap-1.5">
-                    {isOneTimeTrialLocked && <Badge variant="secondary">Already Used</Badge>}
                     {isPopular && !isCurrent && <Badge variant="secondary">Popular</Badge>}
                     {isCurrent && <Badge>Current Plan</Badge>}
                   </div>
@@ -569,23 +495,14 @@ export function OwnerBillingConsole({
                 </div>
                 <Button
                   type="button"
-                  disabled={!canManageBilling || busyAction !== null || isOneTimeTrialLocked || !upiAvailable}
+                  disabled={!canManageBilling || busyAction !== null || !upiAvailable}
                   variant={isSelected ? "default" : "outline"}
                   className="w-full"
                   onClick={() => handleSelectAndOrder(plan.slug)}
                 >
                   <CreditCard className="h-4 w-4" aria-hidden="true" />
-                  {isOneTimeTrialLocked
-                    ? "Already Used (1-Time Only)"
-                    : busyAction === "select-order" && isSelected
-                      ? "Starting YouPI-PG Checkout..."
-                      : "Select & Pay via UPI"}
+                  {busyAction === "select-order" && isSelected ? "Opening checkout…" : "Select & Pay via UPI"}
                 </Button>
-                {isOneTimeTrialLocked && (
-                  <p className="text-[11px] text-muted-foreground">
-                    One-time ₹1 trial pass already used on this workspace. Choose Starter, Growth, or Pro.
-                  </p>
-                )}
                 {!canManageBilling && (
                   <p className="text-[11px] text-amber-600 dark:text-amber-400">
                     Only the Gym Owner account can start UPI billing checkout.
@@ -681,11 +598,6 @@ export function OwnerBillingConsole({
           key={youpiOrderRefreshKey}
           selectedPlanSlug={selectedPlanSlug}
           canManageBilling={canManageBilling}
-          disabledPlanReason={
-            hasUsed48HourPass && selectedPlanSlug === "trial-pass-48h"
-              ? "The ₹1 trial has been discontinued."
-              : null
-          }
           onOrderVerified={() => void refreshOverview()}
         />
       </div>

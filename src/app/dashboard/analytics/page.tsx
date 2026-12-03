@@ -33,6 +33,7 @@ import { AnalyticsErrorBoundary } from "@/components/analytics-error-boundary";
 import { AnalyticsSkeleton } from "@/components/analytics-skeleton";
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 import { PaymentTimingInsights } from "@/components/analytics/PaymentTimingInsights";
+import { CollectionDashboard } from "@/components/dashboard/collection-dashboard";
 import { CashflowSection } from "@/components/dashboard/cashflow-widgets";
 
 const fetcher = async (url: string) => {
@@ -113,14 +114,14 @@ function getDateRange(preset: string): { startDate: string; endDate: string } {
         endDate: `${lastMonthYear}-${String(lastMonthNum).padStart(2, '0')}-${String(lastMonthLastDay.getDate()).padStart(2, '0')}`,
       };
     case "last3Months":
-      const threeMonthsAgo = new Date(year, month - 3, 1);
+      const threeMonthsAgo = new Date(year, month - 2, 1);
       const lastDayThisMonth = new Date(year, month + 1, 0);
       return {
         startDate: `${threeMonthsAgo.getFullYear()}-${String(threeMonthsAgo.getMonth() + 1).padStart(2, '0')}-01`,
         endDate: `${year}-${String(month + 1).padStart(2, '0')}-${String(lastDayThisMonth.getDate()).padStart(2, '0')}`,
       };
     case "last6Months":
-      const sixMonthsAgo = new Date(year, month - 6, 1);
+      const sixMonthsAgo = new Date(year, month - 5, 1);
       const lastDaySixMonths = new Date(year, month + 1, 0);
       return {
         startDate: `${sixMonthsAgo.getFullYear()}-${String(sixMonthsAgo.getMonth() + 1).padStart(2, '0')}-01`,
@@ -146,6 +147,7 @@ function getDateRange(preset: string): { startDate: string; endDate: string } {
 }
 
 export default function AnalyticsPage() {
+  const [showCollections, setShowCollections] = useState(false);
   const [preset, setPreset] = useState("thisMonth");
   const [customStart, setCustomStart] = useState("");
   const [customEnd, setCustomEnd] = useState("");
@@ -201,6 +203,10 @@ export default function AnalyticsPage() {
       <PaymentTimingInsights />
 
       <CashflowSection />
+      <details className="rounded-xl border bg-card" onToggle={event => setShowCollections(event.currentTarget.open)}>
+        <summary className="cursor-pointer px-4 py-3 text-sm font-semibold">Collection comparisons</summary>
+        {showCollections && <div className="border-t p-3"><CollectionDashboard /></div>}
+      </details>
 
       <Card>
         <CardHeader className="pb-3">

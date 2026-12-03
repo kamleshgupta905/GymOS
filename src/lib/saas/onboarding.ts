@@ -84,7 +84,7 @@ export async function getWorkspaceTrialAndChecklist(
       id: "gym_profile",
       label: "Complete gym profile details",
       completed: gymProfileCompleted,
-      href: "/dashboard/settings",
+      href: "/dashboard/settings?tab=gym",
       detail: gymProfileCompleted
         ? "Address or contact number saved"
         : "Add branch address and phone",
@@ -93,14 +93,14 @@ export async function getWorkspaceTrialAndChecklist(
       id: "gym_logo",
       label: "Upload private gym logo",
       completed: logoUploaded,
-      href: "/dashboard/settings",
+      href: "/dashboard/settings?tab=gym",
       detail: logoUploaded ? "Logo stored privately" : "Add your brand logo",
     },
     {
       id: "branches",
       label: "Review branches / locations",
       completed: gyms.length >= 1,
-      href: "/dashboard/settings",
+      href: "/dashboard/settings?tab=gym",
       detail: `${gyms.length} branch${gyms.length === 1 ? "" : "es"} active`,
     },
     {
