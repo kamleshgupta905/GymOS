@@ -1,6 +1,7 @@
+import { todayIST } from "@/lib/date-only";
 import { prisma } from "@/lib/prisma";
 import { formatCurrency, formatDate, getDaysUntil } from "@/lib/utils";
-import { MemberStatus, PaymentStatus, PaymentMethod } from "@prisma/client";
+import { MemberStatus, PaymentStatus, PaymentMethod, Prisma } from "@prisma/client";
 import Link from "next/link";
 import { unstable_cache } from "next/cache";
 import { cookies } from "next/headers";
@@ -30,7 +31,7 @@ import { excludeTestUsers } from "@/lib/test-users";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { countActiveMembers, countExpiredMembers } from "@/lib/queries/member-status";
+import { countActiveMembers } from "@/lib/queries/member-status";
 import { resolveAccountIdForUser } from "@/lib/account-scope";
 import { getWorkspaceTrialAndChecklist } from "@/lib/saas/onboarding";
 import { TrialBannerAndChecklist } from "@/components/saas/TrialBannerAndChecklist";
@@ -41,8 +42,7 @@ import {
 import { SampleDataBanner } from "@/components/dashboard/SampleDataBanner";
 
 async function getDashboardStatsUncached(gymId: string) {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const today = todayIST();
   
   const tomorrow = new Date(today);
   tomorrow.setDate(tomorrow.getDate() + 1);
@@ -65,6 +65,7 @@ async function getDashboardStatsUncached(gymId: string) {
   const todayPayments = await prisma.payment.aggregate({
     where: {
       gymId,
+      status: PaymentStatus.COMPLETED,
       receivedAt: {
         gte: today,
         lt: tomorrow,
@@ -129,7 +130,7 @@ async function getDashboardStatsUncached(gymId: string) {
 
   // Payment statistics
   const paymentStats = await prisma.payment.aggregate({
-    where: { gymId },
+    where: { gymId, status: PaymentStatus.COMPLETED },
     _sum: {
       amount: true,
     },
@@ -165,33 +166,18 @@ async function getDashboardStatsUncached(gymId: string) {
     },
   });
 
-  // Get total collection by year (only COMPLETED payments)
-  const allCompletedPayments = await prisma.payment.findMany({
-    where: {
-      gymId,
-      status: PaymentStatus.COMPLETED,
-    },
-    select: {
-      amount: true,
-      receivedAt: true,
-    },
-  });
-
-  // Group by year
-  const collectionByYear: Record<string, { total: number; count: number }> = {};
-  allCompletedPayments.forEach((payment) => {
-    const year = new Date(payment.receivedAt).getFullYear().toString();
-    if (!collectionByYear[year]) {
-      collectionByYear[year] = { total: 0, count: 0 };
-    }
-    collectionByYear[year].total += Number(payment.amount);
-    collectionByYear[year].count += 1;
-  });
+  // Aggregate inside PostgreSQL instead of loading every historical payment into a serverless function.
+  const yearly = await prisma.$queryRaw<Array<{ year: string; total: Prisma.Decimal; count: bigint }>>`
+    SELECT EXTRACT(YEAR FROM "receivedAt")::text AS year, SUM(amount) AS total, COUNT(*) AS count
+    FROM "Payment" WHERE "gymId" = ${gymId}::uuid AND status = 'COMPLETED'
+    GROUP BY EXTRACT(YEAR FROM "receivedAt") ORDER BY year`;
+  const collectionByYear: Record<string, { total: number; count: number }> = Object.fromEntries(
+    yearly.map((row) => [row.year, { total: Number(row.total), count: Number(row.count) }]),
+  );
 
   // Get total collection from 2023 to today (only COMPLETED payments)
   const startOf2023 = new Date("2023-01-01T00:00:00.000Z");
-  const todayEnd = new Date();
-  todayEnd.setHours(23, 59, 59, 999);
+  const todayEnd = new Date(today.getTime() + 86400000 - 1);
 
   const totalFrom2023 = await prisma.payment.aggregate({
     where: {

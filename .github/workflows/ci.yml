@@ -280,6 +280,7 @@ jobs:
       - run: npx prisma migrate deploy
       - run: npm ci --prefix worker
       - run: node scripts/validate-private-db-grants.mjs
+      - run: npx tsx scripts/validate-member-attendance.ts
       - run: npm run test:worker:pg
       - name: Verify production release guard on disposable database
         run: node scripts/release-database.mjs

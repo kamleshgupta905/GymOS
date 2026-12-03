@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { auth } from '@/lib/auth';
+import { requireAuthorizedGymContext } from "@/lib/rbac/route-guard";
 import { createLogger } from "@/lib/logger";
 import { ApiErrors } from "@/lib/api-handler";
 import { withRateLimit } from "@/lib/middleware/rate-limit";
@@ -17,26 +17,15 @@ export async function GET(request: NextRequest) {
   if (rl) return rl;
 
   try {
-    const session = await auth();
-    if (!session?.user) {
-      return ApiErrors.unauthorized();
-    }
+    const context = await requireAuthorizedGymContext(request, { permission: "canViewMembers" });
+    if (context instanceof NextResponse) return context;
 
     const response = await generateAttendanceQrHandler(
       request,
       getAttendanceQrService()
     );
-    if (!response.ok) {
-      const body = await response.json().catch(() => ({}));
-      const message =
-        typeof body === "object" && body && "error" in body
-          ? String((body as { error: string }).error)
-          : "Failed to generate QR code";
-      if (response.status === 404) {
-        return ApiErrors.notFound("Member");
-      }
-      return ApiErrors.validationError(message);
-    }
+    if (!response.ok) return response;
+    response.headers.set("Cache-Control", "no-store");
     return response;
   } catch (error) {
     logger.error('Error generating QR code:', error as Error);
@@ -49,26 +38,11 @@ export async function POST(request: NextRequest) {
   if (rl) return rl;
 
   try {
-    const session = await auth();
-    if (!session?.user) {
-      return ApiErrors.unauthorized();
-    }
+    const context = await requireAuthorizedGymContext(request, { permission: "canEditMembers" });
+    if (context instanceof NextResponse) return context;
 
     const response = await checkInViaQrHandler(request, getAttendanceQrService());
-    if (!response.ok) {
-      const body = await response.json().catch(() => ({}));
-      const message =
-        typeof body === "object" && body && "error" in body
-          ? String((body as { error: string }).error)
-          : "Failed to record attendance";
-      if (response.status === 404) {
-        return ApiErrors.notFound("Member");
-      }
-      if (response.status === 403) {
-        return ApiErrors.forbidden(message);
-      }
-      return ApiErrors.validationError(message);
-    }
+    if (!response.ok) return response;
     const attendance = await response.json();
     return NextResponse.json(toApiQrCheckInResponse(attendance));
   } catch (error) {

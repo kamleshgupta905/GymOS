@@ -61,11 +61,21 @@ export default function GenerateBillPage() {
   });
 
   useEffect(() => {
-    if (searchTerm.length >= 2) {
-      searchMembers();
-    } else {
-      setMembers([]);
-    }
+    const query = searchTerm.trim();
+    if (query.length < 2) { setMembers([]); setSearching(false); return; }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const response = await fetch(`/api/members?search=${encodeURIComponent(query)}`, { signal: controller.signal });
+        if (!response.ok) throw new Error("Failed to search members");
+        const data = await response.json();
+        if (!controller.signal.aborted) setMembers(Array.isArray(data.members) ? data.members : Array.isArray(data.data?.members) ? data.data.members : []);
+      } catch (error) {
+        if (!controller.signal.aborted) logger.error("Error searching members:", error as Error);
+      } finally { if (!controller.signal.aborted) setSearching(false); }
+    }, 250);
+    return () => { clearTimeout(timer); controller.abort(); };
   }, [searchTerm]);
 
   useEffect(() => {
@@ -86,20 +96,7 @@ export default function GenerateBillPage() {
     }
   }, [formData.validFrom]);
 
-  const searchMembers = async () => {
-    try {
-      setSearching(true);
-      const response = await fetch(`/api/members?search=${encodeURIComponent(searchTerm)}`);
-      if (response.ok) {
-        const data = await response.json();
-        setMembers(data.members || data);
-      }
-    } catch (error) {
-      logger.error("Error searching members:", error as Error);
-    } finally {
-      setSearching(false);
-    }
-  };
+
 
   const validateForm = () => {
     const missing: string[] = [];

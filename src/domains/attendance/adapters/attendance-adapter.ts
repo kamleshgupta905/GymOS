@@ -3,13 +3,15 @@ import {
   AttendanceMethod,
   MemberStatus,
   type Attendance,
+  type PrismaClient,
 } from "@prisma/client";
-import { todayIST, toDateOnlyIST } from "@/lib/date-only";
+import {
+  todayIST,
+  toDateOnlyIST,
+  timestampBoundsForISTDate,
+} from "@/lib/date-only";
 import { signQRData, verifyQRData } from "@/lib/qr-signing";
-import type {
-  IAttendanceQrService,
-  IAttendanceService,
-} from "../interfaces";
+import type { IAttendanceQrService, IAttendanceService } from "../interfaces";
 import type {
   AttendanceCheckInInputDTO,
   AttendanceDTO,
@@ -62,81 +64,85 @@ function toAttendanceDTO(a: AttendanceWithMember): AttendanceDTO {
 /**
  * Prisma-backed attendance + QR signing (aligned with legacy API routes).
  */
-export class AttendanceAdapter implements IAttendanceService, IAttendanceQrService {
+export class AttendanceAdapter
+  implements IAttendanceService, IAttendanceQrService
+{
+  constructor(private db: PrismaClient = prisma) {}
   async checkIn(input: AttendanceCheckInInputDTO): Promise<AttendanceDTO> {
+    return this.toggle(input);
+  }
+  private async toggle(
+    input: AttendanceCheckInInputDTO,
+    qrCodeData?: string,
+  ): Promise<AttendanceDTO> {
     const { gymId, memberId, at, method = "MANUAL" } = input;
 
-    const member = await prisma.member.findFirst({
-      where: { id: memberId, gymId, deletedAt: null },
-      select: {
-        id: true,
-        gymId: true,
-        status: true,
-        nextRenewalDate: true,
+    return this.db.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${gymId + ":attendance:" + memberId}, 0))`;
+        const member = await tx.member.findFirst({
+          where: { id: memberId, gymId, deletedAt: null },
+          select: { id: true, status: true, nextRenewalDate: true },
+        });
+        if (!member) throw new Error("Member not found");
+        if (member.nextRenewalDate && member.nextRenewalDate < todayIST())
+          throw new Error("Membership expired");
+        if (member.status !== MemberStatus.ACTIVE)
+          throw new Error(
+            `Member status is ${member.status}. Only ACTIVE members can check in.`,
+          );
+        const when = at ?? new Date();
+        const { start, end } = timestampBoundsForISTDate(toDateOnlyIST(when));
+        const existing = await tx.attendance.findFirst({
+          where: {
+            memberId,
+            gymId,
+            checkIn: { gte: start, lt: end },
+            checkOut: null,
+          },
+          orderBy: { checkIn: "desc" },
+        });
+        const include = {
+          Member: { select: { id: true, name: true, phone: true } },
+        } as const;
+        if (existing) {
+          // Camera frames and repeated taps must not immediately turn a check-in into a check-out.
+          const duplicate = Date.now() - existing.checkIn.getTime() < 5000;
+          const row = await tx.attendance.update({
+            where: { id: existing.id },
+            data: duplicate ? {} : { checkOut: when },
+            include,
+          });
+          return toAttendanceDTO(row);
+        }
+        return toAttendanceDTO(
+          await tx.attendance.create({
+            data: { memberId, gymId, method, checkIn: when, qrCodeData },
+            include,
+          }),
+        );
       },
-    });
-
-    if (!member) {
-      throw new Error("Member not found");
-    }
-    if (member.nextRenewalDate && member.nextRenewalDate < todayIST()) throw new Error("Membership expired");
-    if (member.status !== MemberStatus.ACTIVE) {
-      throw new Error(
-        `Member status is ${member.status}. Only ACTIVE members can check in.`
-      );
-    }
-
-    const today = todayIST();
-
-    const existingAttendance = await prisma.attendance.findFirst({
-      where: {
-        memberId,
-        gymId,
-        checkIn: { gte: today },
-        checkOut: null,
-      },
-    });
-
-    const memberSelect = {
-      Member: { select: { id: true, name: true, phone: true } },
-    } as const;
-
-    if (existingAttendance) {
-      const updated = await prisma.attendance.update({
-        where: { id: existingAttendance.id },
-        data: { checkOut: new Date() },
-        include: memberSelect,
-      });
-      return toAttendanceDTO(updated);
-    }
-
-    const created = await prisma.attendance.create({
-      data: {
-        memberId,
-        gymId: member.gymId,
-        method,
-        ...(at ? { checkIn: at } : {}),
-      },
-      include: memberSelect,
-    });
-    return toAttendanceDTO(created);
+      { timeout: 15000 },
+    );
   }
 
   async checkOut(attendanceId: string, gymId: string): Promise<AttendanceDTO> {
-    const row = await prisma.attendance.findFirst({
+    const row = await this.db.attendance.findFirst({
       where: { id: attendanceId, gymId },
     });
     if (!row) {
       throw new Error("Attendance not found");
     }
-    const updated = await prisma.attendance.update({
+    const updated = await this.db.attendance.update({
       where: { id: attendanceId },
       data: { checkOut: new Date() },
     });
     return toAttendanceDTO(updated);
   }
 
-  async listAttendance(params: ListAttendanceParams): Promise<AttendanceListResultDTO> {
+  async listAttendance(
+    params: ListAttendanceParams,
+  ): Promise<AttendanceListResultDTO> {
     const { gymId, memberId, date, startDate, endDate } = params;
     const where: {
       gymId: string;
@@ -149,17 +155,16 @@ export class AttendanceAdapter implements IAttendanceService, IAttendanceQrServi
     }
 
     if (date) {
-      const targetDate = new Date(date);
-      const nextDate = new Date(targetDate);
-      nextDate.setDate(nextDate.getDate() + 1);
-      where.checkIn = { gte: targetDate, lt: nextDate };
+      const { start, end } = timestampBoundsForISTDate(date);
+      where.checkIn = { gte: start, lt: end };
     } else if (startDate || endDate) {
       where.checkIn = {};
-      if (startDate) where.checkIn.gte = new Date(startDate);
-      if (endDate) where.checkIn.lte = new Date(endDate);
+      if (startDate)
+        where.checkIn.gte = timestampBoundsForISTDate(startDate).start;
+      if (endDate) where.checkIn.lt = timestampBoundsForISTDate(endDate).end;
     }
 
-    const rows = await prisma.attendance.findMany({
+    const rows = await this.db.attendance.findMany({
       where,
       include: {
         Member: {
@@ -205,9 +210,9 @@ export class AttendanceAdapter implements IAttendanceService, IAttendanceQrServi
     gymId: string,
     memberId: string,
     from: Date,
-    to: Date
+    to: Date,
   ): Promise<AttendanceDTO[]> {
-    const rows = await prisma.attendance.findMany({
+    const rows = await this.db.attendance.findMany({
       where: {
         gymId,
         memberId,
@@ -220,9 +225,9 @@ export class AttendanceAdapter implements IAttendanceService, IAttendanceQrServi
 
   async buildSignedQrPayload(
     gymId: string,
-    memberId: string
+    memberId: string,
   ): Promise<AttendanceQrPayloadDTO> {
-    const member = await prisma.member.findFirst({
+    const member = await this.db.member.findFirst({
       where: { id: memberId, gymId, deletedAt: null },
       select: {
         id: true,
@@ -252,7 +257,7 @@ export class AttendanceAdapter implements IAttendanceService, IAttendanceQrServi
 
   async checkInWithSignedPayload(
     gymId: string,
-    signedPayload: string
+    signedPayload: string,
   ): Promise<AttendanceDTO> {
     const verified = verifyQRData(signedPayload);
     if (!verified.valid || !isAttendanceQrPayload(verified.data)) {
@@ -261,66 +266,15 @@ export class AttendanceAdapter implements IAttendanceService, IAttendanceQrServi
 
     const { memberId, timestamp } = verified.data;
     const qrTimestamp = new Date(timestamp);
-    const diffMinutes =
-      (Date.now() - qrTimestamp.getTime()) / (1000 * 60);
-    if (!Number.isFinite(diffMinutes) || diffMinutes < -0.5 || diffMinutes > 5) {
+    const diffMinutes = (Date.now() - qrTimestamp.getTime()) / (1000 * 60);
+    if (
+      !Number.isFinite(diffMinutes) ||
+      diffMinutes < -0.5 ||
+      diffMinutes > 5
+    ) {
       throw new Error("QR code expired");
     }
 
-    const member = await prisma.member.findFirst({
-      where: { id: memberId, gymId, deletedAt: null },
-      select: {
-        id: true,
-        gymId: true,
-        name: true,
-        phone: true,
-        status: true,
-        nextRenewalDate: true,
-      },
-    });
-
-    if (!member) {
-      throw new Error("Member not found");
-    }
-    if (member.nextRenewalDate && member.nextRenewalDate < todayIST()) throw new Error("Membership expired");
-    if (member.status !== MemberStatus.ACTIVE) {
-      throw new Error(
-        `Member status is ${member.status}. Only ACTIVE members can check in.`
-      );
-    }
-
-    const today = todayIST();
-    const memberSelect = {
-      Member: { select: { id: true, name: true, phone: true } },
-    } as const;
-
-    const existingAttendance = await prisma.attendance.findFirst({
-      where: {
-        memberId,
-        gymId,
-        checkIn: { gte: today },
-        checkOut: null,
-      },
-    });
-
-    if (existingAttendance) {
-      const updated = await prisma.attendance.update({
-        where: { id: existingAttendance.id },
-        data: { checkOut: new Date() },
-        include: memberSelect,
-      });
-      return toAttendanceDTO(updated);
-    }
-
-    const created = await prisma.attendance.create({
-      data: {
-        memberId,
-        gymId: member.gymId,
-        method: "QR_CODE",
-        qrCodeData: signedPayload,
-      },
-      include: memberSelect,
-    });
-    return toAttendanceDTO(created);
+    return this.toggle({ gymId, memberId, method: "QR_CODE" }, signedPayload);
   }
 }

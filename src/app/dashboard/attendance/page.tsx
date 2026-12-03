@@ -1,6 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { todayIST } from "@/lib/date-only";
+import { GymAttendanceQr } from "@/components/attendance/gym-attendance-qr";
 import { QRAttendance } from '@/components/attendance/qr-attendance';
 import { WalkInVisitsPanel } from '@/components/attendance/walk-in-visits-panel';
 import { AttendanceHeatmap } from '@/components/analytics/AttendanceHeatmap';
@@ -38,6 +40,7 @@ interface Attendance {
 
 export default function AttendancePage() {
   const [members, setMembers] = useState<Member[]>([]);
+  const [memberTotal, setMemberTotal] = useState(0);
   const [selectedMemberId, setSelectedMemberId] = useState<string>('');
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
   const [todayAttendance, setTodayAttendance] = useState<Attendance[]>([]);
@@ -45,7 +48,7 @@ export default function AttendancePage() {
   const [loadingWalkIns, setLoadingWalkIns] = useState(true);
   const [loading, setLoading] = useState(true);
 
-  const todayYmd = new Date().toISOString().split('T')[0];
+  const todayYmd = todayIST().toISOString().split('T')[0];
 
   const fetchWalkInVisits = useCallback(async () => {
     setLoadingWalkIns(true);
@@ -80,10 +83,11 @@ export default function AttendancePage() {
 
   const fetchMembers = async () => {
     try {
-      const response = await fetch('/api/members?status=ACTIVE');
+      const response = await fetch('/api/members?status=ACTIVE&limit=100');
       if (!response.ok) throw new Error('Failed to fetch members');
       const data = await response.json();
       setMembers(data.members || []);
+      setMemberTotal(data.pagination?.total ?? data.members?.length ?? 0);
     } catch (error) {
       logger.error('Error fetching members:', error as Error);
     } finally {
@@ -93,16 +97,22 @@ export default function AttendancePage() {
 
   const fetchTodayAttendance = async () => {
     try {
-      const today = new Date().toISOString().split('T')[0];
+      const today = todayIST().toISOString().split('T')[0];
       const response = await fetch(`/api/attendance?date=${today}`);
       if (response.ok) {
         const data = await response.json();
-        setTodayAttendance(data.attendance || []);
+        const payload = data.data ?? data;
+        setTodayAttendance((payload.attendance || []).map((row: Attendance & { Member?: Attendance["member"] }) => ({ ...row, member: row.member ?? row.Member })).filter((row: Attendance) => row.member));
       }
     } catch (error) {
       logger.error('Error fetching attendance:', error as Error);
     }
   };
+
+  useEffect(() => {
+    const timer = setInterval(() => { if (document.visibilityState === "visible") void fetchTodayAttendance(); }, 15000);
+    return () => clearInterval(timer);
+  }, []);
 
   const formatAttendanceDate = (dateString: string) => formatDate(dateString);
 
@@ -116,6 +126,7 @@ export default function AttendancePage() {
         description="QR code–based attendance system"
       />
 
+      <GymAttendanceQr />
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard
           title="Today's Check-ins"
@@ -135,7 +146,7 @@ export default function AttendancePage() {
         />
         <StatCard
           title="Active Members"
-          value={String(members.length)}
+          value={String(memberTotal)}
           icon={Users}
         />
       </div>
@@ -170,23 +181,7 @@ export default function AttendancePage() {
             </CardContent>
           </Card>
 
-          {selectedMember && (
-            <QRAttendance
-              memberId={selectedMember.id}
-              memberName={selectedMember.name}
-            />
-          )}
-
-          {!selectedMember && (
-            <Card>
-              <CardContent className="py-12 text-center text-muted-foreground">
-                <p className="text-lg font-semibold text-foreground">Select a member</p>
-                <p className="mt-1 text-sm">
-                  Choose a member from the dropdown above to generate a QR code.
-                </p>
-              </CardContent>
-            </Card>
-          )}
+          <QRAttendance memberId={selectedMember?.id} memberName={selectedMember?.name} onRecorded={() => void fetchTodayAttendance()} />
 
           <WalkInVisitsPanel
             visitDate={todayYmd}

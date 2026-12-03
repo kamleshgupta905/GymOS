@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import {
@@ -64,8 +65,8 @@ export default async function CanonicalGymWorkspacePage({ params }: PageProps) {
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-6">
             <div className="flex items-center gap-4">
               {displayLogo ? (
-                <img
-                  src={displayLogo}
+                <Image
+                  src={displayLogo} width={64} height={64} unoptimized
                   alt={gym.name}
                   className="h-16 w-16 rounded-xl object-cover border border-border bg-muted"
                 />

@@ -7,9 +7,9 @@ import { ApiErrors } from "@/lib/api-handler";
 
 const listQuerySchema = z.object({
   memberId: z.string().min(1).optional(),
-  date: z.string().optional(),
-  startDate: z.string().optional(),
-  endDate: z.string().optional(),
+  date: z.iso.date().optional(),
+  startDate: z.iso.date().optional(),
+  endDate: z.iso.date().optional(),
 });
 
 export async function listAttendanceHandler(

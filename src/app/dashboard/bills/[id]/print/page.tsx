@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useParams } from "next/navigation";
 import { BillTemplate } from "@/components/bills/bill-template";
 import { createLogger } from "@/lib/logger";
@@ -40,20 +40,17 @@ export default function PrintBillPage() {
   const [bill, setBill] = useState<Bill | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchBill();
-  }, [billId]);
+
 
   useEffect(() => {
     if (bill && !loading) {
       // Auto-print when bill is loaded
-      setTimeout(() => {
-        window.print();
-      }, 500);
+      const timer = setTimeout(() => { window.print(); }, 500);
+      return () => clearTimeout(timer);
     }
   }, [bill, loading]);
 
-  const fetchBill = async () => {
+  const fetchBill = useCallback(async () => {
     try {
       setLoading(true);
       const response = await fetch(`/api/bills/${billId}`);
@@ -66,7 +63,9 @@ export default function PrintBillPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [billId]);
+
+  useEffect(() => { void fetchBill(); }, [fetchBill]);
 
   if (loading) {
     return (

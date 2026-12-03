@@ -1,22 +1,18 @@
 "use server";
-
-import { revalidateTag } from "next/cache";
+import { updateTag } from "next/cache";
+import { cookies } from "next/headers";
 import { auth } from "@/lib/auth";
-import { resolveAccountIdForUser } from "@/lib/account-scope";
-import { assertServerActionEntitlement } from "@/lib/saas/entitlements";
-
+import { resolveGymIdForUser } from "@/lib/gym-scope";
+import { GYM_COOKIE_NAME } from "@/lib/gym-constants";
+/** Refresh is a scoped read operation, including after a subscription expires. */
 export async function revalidateDashboard() {
   const session = await auth();
-  if (!session?.user?.id) {
-    throw new Error("Unauthorized");
-  }
-  const accountId = await resolveAccountIdForUser(session.user.id, null);
-  if (accountId) {
-    await assertServerActionEntitlement({
-      accountId,
-      category: "GYM_OPERATIONAL_WRITE",
-      isSuperAdmin: session.user.isSuperAdmin === true,
-    });
-  }
-  revalidateTag("dashboard", "max");
+  if (!session?.user?.id) throw new Error("Unauthorized");
+  const store = await cookies();
+  const gymId = await resolveGymIdForUser(
+    session.user.id,
+    store.get(GYM_COOKIE_NAME)?.value ?? null,
+  );
+  if (!gymId) throw new Error("Choose an authorized workspace");
+  updateTag(`dashboard-gym-${gymId}`);
 }

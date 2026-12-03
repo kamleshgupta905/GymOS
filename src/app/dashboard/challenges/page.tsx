@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { createLogger } from "@/lib/logger";
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 import { Button } from "@/components/ui/button";
@@ -55,15 +55,9 @@ export default function ChallengesPage() {
   const [leaderboardType, setLeaderboardType] = useState<'attendance' | 'workouts' | 'challenges'>('attendance');
   const [leaderboardPeriod, setLeaderboardPeriod] = useState<'week' | 'month' | 'year' | 'all-time'>('month');
 
-  useEffect(() => {
-    if (activeTab === 'challenges') {
-      fetchChallenges();
-    } else {
-      fetchLeaderboard();
-    }
-  }, [activeTab, leaderboardType, leaderboardPeriod]);
 
-  const fetchChallenges = async () => {
+
+  const fetchChallenges = useCallback(async () => {
     try {
       setLoading(true);
       const response = await fetch('/api/challenges');
@@ -88,9 +82,9 @@ export default function ChallengesPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const fetchLeaderboard = async () => {
+  const fetchLeaderboard = useCallback(async () => {
     try {
       setLoading(true);
       const response = await fetch(`/api/leaderboard?type=${leaderboardType}&period=${leaderboardPeriod}`);
@@ -105,7 +99,12 @@ export default function ChallengesPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [leaderboardType, leaderboardPeriod]);
+
+  useEffect(() => {
+    if (activeTab === 'challenges') void fetchChallenges();
+    else void fetchLeaderboard();
+  }, [activeTab, fetchChallenges, fetchLeaderboard]);
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-IN', {

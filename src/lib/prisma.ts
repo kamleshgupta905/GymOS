@@ -16,6 +16,5 @@ export const prisma =
     }),
   });
 
-if (process.env.NODE_ENV !== "production") {
-  globalForPrisma.prisma = prisma;
-}
+// Reuse one client in each warm runtime, including production route modules.
+globalForPrisma.prisma = prisma;

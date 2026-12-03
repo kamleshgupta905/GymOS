@@ -1,10 +1,11 @@
 "use client";
+import Image from "next/image";
 
 import { Settings as SettingsIcon, Users, Bell, CreditCard, Shield, Loader2, Save, Plus, Edit, Trash2, Building2, Eye, Globe, Upload } from "lucide-react";
 import { AgentMcpIntegrations } from "@/components/settings/AgentMcpIntegrations";
 import { ErrorLogsPanel } from "@/components/settings/ErrorLogsPanel";
 import { useAssumeEmployeeView, setAssumeEmployeeView } from "@/hooks/use-assume-employee-view";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useSession } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -613,8 +614,8 @@ export default function SettingsPage() {
                   <Label htmlFor="logoUrl">Logo URL / Private Logo Storage</Label>
                   <div className="flex flex-wrap items-center gap-3">
                     {gymProfile.logoSignedUrl || gymProfile.logoUrl ? (
-                      <img
-                        src={gymProfile.logoSignedUrl || gymProfile.logoUrl}
+                      <Image
+                        src={gymProfile.logoSignedUrl || gymProfile.logoUrl} width={48} height={48} unoptimized
                         alt="Gym logo preview"
                         className="h-12 w-12 rounded-lg border object-cover"
                       />
@@ -1193,11 +1194,9 @@ function ActionLogsViewer() {
   const [limit] = useState(50);
   const [offset, setOffset] = useState(0);
 
-  useEffect(() => {
-    fetchLogs();
-  }, [offset]);
 
-  const fetchLogs = async () => {
+
+  const fetchLogs = useCallback(async () => {
     setLoading(true);
     try {
       const res = await fetch(`/api/audit?limit=${limit}&offset=${offset}`);
@@ -1211,7 +1210,9 @@ function ActionLogsViewer() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [offset, limit]);
+
+  useEffect(() => { void fetchLogs(); }, [fetchLogs]);
 
   if (loading) {
     return (

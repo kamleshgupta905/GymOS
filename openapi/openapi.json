@@ -429,6 +429,21 @@
         ]
       }
     },
+    "/attendance/gym-qr": {
+      "get": {
+        "summary": "GET /attendance/gym-qr",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/attendance/qr": {
       "get": {
         "summary": "GET /attendance/qr",
@@ -1961,6 +1976,21 @@
     "/member/activate": {
       "post": {
         "summary": "POST /member/activate",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
+    "/member/attendance": {
+      "post": {
+        "summary": "POST /member/attendance",
         "responses": {
           "200": {
             "description": "OK"

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { createLogger } from "@/lib/logger";
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
@@ -53,11 +53,9 @@ export default function TrainersPage() {
   const [payingCommissionId, setPayingCommissionId] = useState<string | null>(null);
   const { enqueueAction, isQueued } = useActionQueue();
 
-  useEffect(() => {
-    fetchCommissions();
-  }, [selectedMonth, selectedYear, filterPaid]);
 
-  const fetchCommissions = async () => {
+
+  const fetchCommissions = useCallback(async () => {
     try {
       setLoading(true);
       const params = new URLSearchParams();
@@ -77,7 +75,9 @@ export default function TrainersPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedMonth, selectedYear, filterPaid]);
+
+  useEffect(() => { void fetchCommissions(); }, [fetchCommissions]);
 
   const markAsPaid = async (commissionId: string) => {
     enqueueAction(`mark-commission-paid:${commissionId}`, async () => {

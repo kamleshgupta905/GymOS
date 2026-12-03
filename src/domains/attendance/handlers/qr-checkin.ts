@@ -10,7 +10,7 @@ const memberIdQuerySchema = z.object({
 });
 
 const qrCheckInBodySchema = z.object({
-  qrData: z.string().min(1),
+  qrData: z.string().min(1).max(4096),
 });
 
 function mapQrError(e: unknown): NextResponse<{ error: string }> {

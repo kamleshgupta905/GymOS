@@ -116,3 +116,10 @@ export const toDateOnlyUTC = toDateOnlyIST;
 export const addDaysDateOnlyUTC = addDaysIST;
 export const compareDateOnlyUTC = compareDateIST;
 export const daysFromTodayUTC = daysFromTodayIST;
+
+/** Actual timestamp bounds for an IST date-only value (Attendance uses timestamps). */
+export function timestampBoundsForISTDate(day: Date | string) {
+  const calendar = typeof day === "string" ? day.slice(0, 10) : day.toISOString().slice(0, 10);
+  const start = new Date(`${calendar}T00:00:00+05:30`);
+  return { start, end: new Date(start.getTime() + 86400000) };
+}

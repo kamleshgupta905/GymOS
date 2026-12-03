@@ -21,6 +21,7 @@ const approved = new Set([
   "20261202000300_retire_one_rupee_trial",
   "20261202000400_whatsapp_linked_device",
   "20261202000500_private_application_tables",
+  "20261203000100_member_qr_attendance",
   "20261128000100_youpi_member_payment_transactions",
   "20261202000100_member_worker_foundation",
   "20261202000200_member_notifications",
@@ -61,7 +62,7 @@ try {
   const after = await foreignKeys();
   const definitions = new Set(after.map(row => JSON.stringify(row)));
   if (before.some(row => !definitions.has(JSON.stringify(row)))) throw new Error("An existing foreign key changed; production publication stopped. Retain additive tables and investigate.");
-  for (const table of ["MemberIdentity", "MemberNotification", "OutboundWhatsAppMessage", "WhatsAppAuthKey"]) {
+  for (const table of ["MemberIdentity", "MemberNotification", "OutboundWhatsAppMessage", "WhatsAppAuthKey", "MemberAttendanceRequest"]) {
     const [record] = await db.$queryRawUnsafe("SELECT to_regclass($1)::text AS name", `"${table}"`);
     if (!record?.name) throw new Error(`Required table ${table} is missing; production publication stopped.`);
   }
