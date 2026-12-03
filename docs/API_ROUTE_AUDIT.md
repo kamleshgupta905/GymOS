@@ -3,7 +3,7 @@
 Auto-generated route inventory (`npm run audit:api-routes`). Regenerate after API changes.
 
 **Generated from:** tracked route source
-**Routes:** 217 · **Migrated:** 185 · **Partial:** 28 · **Direct Prisma:** 4
+**Routes:** 217 · **Migrated:** 186 · **Partial:** 27 · **Direct Prisma:** 4
 
 Regenerate: `npm run audit:api-routes`
 
@@ -161,7 +161,7 @@ Regenerate: `npm run audit:api-routes`
 | `/api/platform/gyms` | platform | no | yes | migrated |
 | `/api/platform/overview` | platform | no | yes | migrated |
 | `/api/platform/owners` | platform | no | yes | migrated |
-| `/api/platform/payment-gateway/pairing` | platform | yes | yes | partial |
+| `/api/platform/payment-gateway/pairing` | platform | no | yes | migrated |
 | `/api/platform/payments` | platform | no | yes | migrated |
 | `/api/platform/payments/[id]/verify` | platform | no | yes | migrated |
 | `/api/platform/plans` | platform | no | yes | migrated |
