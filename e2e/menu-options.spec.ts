@@ -182,6 +182,8 @@ test("gym menu toggles persist, stay isolated by branch and hide mobile shortcut
   const members = page.getByRole("switch", { name: "Members", exact: true });
   await members.click();
   await expect(members).toHaveAttribute("aria-checked", "false");
+  const mobileErrors: string[] = [];
+  page.on("pageerror", (error) => mobileErrors.push(error.message));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/dashboard");
   await expect(
@@ -196,4 +198,7 @@ test("gym menu toggles persist, stay isolated by branch and hide mobile shortcut
   await expect(
     page.locator("nav").getByRole("link", { name: "Members", exact: true }),
   ).toHaveCount(0);
+  await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "Sidebar" })).toBeVisible();
+  expect(mobileErrors).toEqual([]);
 });

@@ -11,7 +11,6 @@ import {
 } from "@/components/dashboard/mobile-bottom-nav";
 import { AssumeEmployeeViewBanner } from "@/components/dashboard/assume-employee-view-banner";
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
-import { Suspense } from "react";
 import { LocaleProvider } from "@/components/i18n/locale-provider";
 import { registerServiceWorker } from "@/lib/sw-register";
 
@@ -40,13 +39,7 @@ export function DashboardShell({
         "--sidebar-width-icon": "3rem",
       } as React.CSSProperties}
     >
-      <Suspense fallback={null}>
-        <AppSidebar
-          variant="inset"
-          collapsible="icon"
-          side="left"
-        />
-      </Suspense>
+      <AppSidebar variant="inset" collapsible="icon" side="left" />
       <SidebarInset className="min-h-screen overflow-x-hidden border-l border-border bg-muted/40 pb-[calc(4.25rem+env(safe-area-inset-bottom))] dark:bg-background md:pb-0">
         <MobileSidebarCloseOnNavigate />
         <SiteHeader initialGyms={initialGyms} initialGymId={initialGymId} />
