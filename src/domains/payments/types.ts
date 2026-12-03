@@ -8,6 +8,8 @@ export type PaymentMethodValue =
   | "MIXED"
   | "CARD"
   | "BANK_TRANSFER"
+  | "CHEQUE"
+  | "ONLINE"
   | "OTHER";
 
 export type PaymentStatusValue = "PENDING" | "COMPLETED" | "FAILED" | "REFUNDED";
@@ -79,6 +81,7 @@ export interface PaymentOperationResultDTO {
 
 export interface ListPaymentsParams {
   gymId: string;
+  page?: number;
   search?: string;
   status?: PaymentStatusValue;
   method?: PaymentMethodValue;
@@ -137,6 +140,7 @@ export interface PaymentListStatsDTO {
 
 export interface PaymentListResultDTO {
   payments: PaymentListItemDTO[];
+  pagination?: { page: number; limit: number; total: number; pages: number };
   stats?: PaymentListStatsDTO;
 }
 

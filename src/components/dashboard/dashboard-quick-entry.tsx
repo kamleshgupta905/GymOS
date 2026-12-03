@@ -576,42 +576,10 @@ export function DashboardQuickEntryPanel({
             >
               {isBulkMode ? "Single Mode" : "Bulk Mode"}
             </Button>
-            <Badge variant="outline" className="text-xs">
-              Natural Language
-            </Badge>
           </div>
         </div>
-        <CardDescription className="text-xs mt-2">
-          {isBulkMode ? (
-            <>
-              <span className="font-semibold">Bulk:</span> One payment per line or comma-separated. Optional{" "}
-              <code className="text-[10px] bg-muted px-1 rounded">all dates …</code> for a shared date.
-              <p className="text-xs text-muted-foreground mt-2">
-                If lines fail, edit the textarea and run <span className="font-medium text-foreground">Process bulk</span>{" "}
-                again. Use <span className="font-medium text-foreground">Single Mode</span> for one line (verify phone,
-                duplicates). <span className="font-medium text-foreground">Cancel</span> on verify returns to the last bulk
-                summary when available.
-              </p>
-              <pre className="text-xs bg-muted p-2 rounded mt-2 overflow-x-auto">
-                {`Renewal Piyush Singh 700 UPI 14/03/2026,
-Renewal Aman 700 Cash 16/03/2026,
-New Admission Prem 699 UPI 17/03/2026 8583946189
-all dates 16th March`}
-              </pre>
-            </>
-          ) : (
-            <>
-              <span className="font-semibold">Format:</span> amount method [amount method] renewal/monthly name
-              <ul className="list-disc list-inside mt-1 space-y-0.5 text-muted-foreground">
-                <li className="truncate">&quot;400 cash 299 online renewal Mukesh Kumar Shaw&quot;</li>
-                <li className="truncate">&quot;799 upi monthly John Doe&quot;</li>
-                <li className="truncate">&quot;1500 cash admission Priya Sharma&quot;</li>
-              </ul>
-              <p className="text-xs text-muted-foreground mt-2 italic">
-                &quot;online&quot; = UPI · Dates default to today · Names in any script (not numbers-only)
-              </p>
-            </>
-          )}
+        <CardDescription className="text-xs">
+          {isBulkMode ? "One payment per line. Add a date if it was paid earlier." : "Enter the amount, payment method and member name."}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-2 px-3 pb-3">
@@ -636,7 +604,7 @@ all dates 16th March`}
                   void handleQuickEntry();
                 }
               }}
-              placeholder="400 cash 299 online renewal Mukesh Kumar Shaw"
+              placeholder="800 cash renewal Aman"
               className="flex-1 px-3 py-2 text-sm border border-input rounded-lg focus:ring-2 focus:ring-ring bg-background text-foreground placeholder:text-xs sm:placeholder:text-sm"
               disabled={quickEntryLoading}
             />

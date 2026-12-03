@@ -1,181 +1,118 @@
 import { prisma } from "@/lib/prisma";
-import { todayIST, startOfDayIST, endOfDayIST } from "@/lib/date-only";
+import { todayIST } from "@/lib/date-only";
 
-export async function getDashboardCollectionStats() {
+type Total = { total: number; count: number };
+
+export async function getDashboardCollectionStats(gymId: string) {
   const today = todayIST();
+  const y = today.getUTCFullYear();
+  const m = today.getUTCMonth();
+  const dayOfMonth = today.getUTCDate();
+  const date = (year: number, month: number, day: number) =>
+    new Date(Date.UTC(year, month, day));
+  const currentStart = date(y, m, 1);
+  const currentEnd = date(y, m + 1, 0);
+  const previousStart = date(y, m - 1, 1);
+  const previousEnd = date(y, m, 0);
+  const priorYearStart = date(y - 1, m, 1);
+  const priorYearEnd = date(y - 1, m + 1, 0);
+  const previousThroughToday = date(
+    y,
+    m - 1,
+    Math.min(dayOfMonth, previousEnd.getUTCDate()),
+  );
 
-  const currentMonthStart = new Date(today.getFullYear(), today.getMonth(), 1);
-  const currentMonthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0, 23, 59, 59, 999);
-  const lastMonthStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-  const lastMonthEnd = new Date(today.getFullYear(), today.getMonth(), 0, 23, 59, 59, 999);
-  const lastYearMonthStart = new Date(today.getFullYear() - 1, today.getMonth(), 1);
-  const lastYearMonthEnd = new Date(today.getFullYear() - 1, today.getMonth() + 1, 0, 23, 59, 59, 999);
-  const currentDay = today.getDate();
-  const lastMonthSameDay = startOfDayIST(new Date(today.getFullYear(), today.getMonth() - 1, currentDay));
-  const lastMonthSameDayEnd = endOfDayIST(lastMonthSameDay);
-  const currentMonthUpToToday = endOfDayIST(today);
-  const lastMonthUpToSameDay = endOfDayIST(new Date(today.getFullYear(), today.getMonth() - 1, currentDay));
+  const rows = await prisma.payment.groupBy({
+    by: ["receivedAt"],
+    where: {
+      gymId,
+      status: "COMPLETED",
+      OR: [
+        { receivedAt: { gte: previousStart, lte: currentEnd } },
+        { receivedAt: { gte: priorYearStart, lte: priorYearEnd } },
+      ],
+    },
+    _sum: { amount: true },
+    _count: { id: true },
+  });
 
-  const completed = { status: "COMPLETED" as const };
+  const totals = new Map(
+    rows.map((row) => [
+      row.receivedAt.toISOString().slice(0, 10),
+      { total: Number(row._sum.amount ?? 0), count: row._count.id },
+    ]),
+  );
+  const forDay = (day: Date): Total =>
+    totals.get(day.toISOString().slice(0, 10)) ?? { total: 0, count: 0 };
+  const range = (start: Date, end: Date): Total => {
+    const sum = { total: 0, count: 0 };
+    for (
+      let day = new Date(start);
+      day <= end;
+      day.setUTCDate(day.getUTCDate() + 1)
+    ) {
+      const value = forDay(day);
+      sum.total += value.total;
+      sum.count += value.count;
+    }
+    return sum;
+  };
+  const compare = (current: number, last: number) => ({
+    current,
+    last,
+    difference: current - last,
+    percentageChange: last > 0 ? ((current - last) / last) * 100 : 0,
+  });
 
-  const [
-    currentMonthCollection,
-    lastMonthCollection,
-    lastYearSameMonthCollection,
-    currentMonthUpToTodayCollection,
-    lastMonthUpToSameDayCollection,
-    todayCollection,
-    lastMonthSameDayCollection,
-  ] = await Promise.all([
-    prisma.payment.aggregate({
-      where: { receivedAt: { gte: currentMonthStart, lte: currentMonthEnd }, ...completed },
-      _sum: { amount: true },
-      _count: { id: true },
-    }),
-    prisma.payment.aggregate({
-      where: { receivedAt: { gte: lastMonthStart, lte: lastMonthEnd }, ...completed },
-      _sum: { amount: true },
-      _count: { id: true },
-    }),
-    prisma.payment.aggregate({
-      where: { receivedAt: { gte: lastYearMonthStart, lte: lastYearMonthEnd }, ...completed },
-      _sum: { amount: true },
-      _count: { id: true },
-    }),
-    prisma.payment.aggregate({
-      where: { receivedAt: { gte: currentMonthStart, lte: currentMonthUpToToday }, ...completed },
-      _sum: { amount: true },
-      _count: { id: true },
-    }),
-    prisma.payment.aggregate({
-      where: { receivedAt: { gte: lastMonthStart, lte: lastMonthUpToSameDay }, ...completed },
-      _sum: { amount: true },
-      _count: { id: true },
-    }),
-    prisma.payment.aggregate({
-      where: {
-        receivedAt: { gte: today, lt: new Date(today.getTime() + 24 * 60 * 60 * 1000) },
-        ...completed,
-      },
-      _sum: { amount: true },
-      _count: { id: true },
-    }),
-    prisma.payment.aggregate({
-      where: { receivedAt: { gte: lastMonthSameDay, lte: lastMonthSameDayEnd }, ...completed },
-      _sum: { amount: true },
-      _count: { id: true },
-    }),
-  ]);
-
-  const dayByDayComparison = [];
-  for (let day = 1; day <= currentDay; day++) {
-    const currentDayDate = new Date(today.getFullYear(), today.getMonth(), day);
-    const currentDayStart = startOfDayIST(currentDayDate);
-    const currentDayEnd = endOfDayIST(currentDayDate);
-    const lastMonthDayDate = new Date(today.getFullYear(), today.getMonth() - 1, day);
-    const lastMonthDayStart = startOfDayIST(lastMonthDayDate);
-    const lastMonthDayEnd = endOfDayIST(lastMonthDayDate);
-
-    const [currentDayData, lastMonthDayData] = await Promise.all([
-      prisma.payment.aggregate({
-        where: { receivedAt: { gte: currentDayStart, lte: currentDayEnd }, ...completed },
-        _sum: { amount: true },
-        _count: { id: true },
-      }),
-      prisma.payment.aggregate({
-        where: { receivedAt: { gte: lastMonthDayStart, lte: lastMonthDayEnd }, ...completed },
-        _sum: { amount: true },
-        _count: { id: true },
-      }),
-    ]);
-
-    dayByDayComparison.push({
-      day,
-      currentMonth: {
-        amount: Number(currentDayData._sum.amount || 0),
-        count: currentDayData._count.id,
-      },
-      lastMonth: {
-        amount: Number(lastMonthDayData._sum.amount || 0),
-        count: lastMonthDayData._count.id,
-      },
-      difference: Number(currentDayData._sum.amount || 0) - Number(lastMonthDayData._sum.amount || 0),
-      percentageChange:
-        lastMonthDayData._sum.amount && Number(lastMonthDayData._sum.amount) > 0
-          ? ((Number(currentDayData._sum.amount || 0) - Number(lastMonthDayData._sum.amount)) /
-              Number(lastMonthDayData._sum.amount)) *
-            100
-          : 0,
-    });
-  }
-
-  const currentMonthTotal = Number(currentMonthCollection._sum.amount || 0);
-  const lastMonthTotal = Number(lastMonthCollection._sum.amount || 0);
-  const lastYearSameMonthTotal = Number(lastYearSameMonthCollection._sum.amount || 0);
-  const currentMonthUpToTodayTotal = Number(currentMonthUpToTodayCollection._sum.amount || 0);
-  const lastMonthUpToSameDayTotal = Number(lastMonthUpToSameDayCollection._sum.amount || 0);
-
+  const currentToDate = range(currentStart, today);
+  const previousToDate = range(previousStart, previousThroughToday);
+  const priorYearMonth = range(priorYearStart, priorYearEnd);
+  const todayTotal = forDay(today);
+  const previousSameDay =
+    dayOfMonth <= previousEnd.getUTCDate()
+      ? forDay(date(y, m - 1, dayOfMonth))
+      : { total: 0, count: 0 };
+  const dayComparison = compare(todayTotal.total, previousSameDay.total);
   return {
     currentMonth: {
-      total: currentMonthTotal,
-      count: currentMonthCollection._count.id,
-      upToToday: {
-        total: currentMonthUpToTodayTotal,
-        count: currentMonthUpToTodayCollection._count.id,
-      },
+      ...range(currentStart, currentEnd),
+      upToToday: currentToDate,
     },
     lastMonth: {
-      total: lastMonthTotal,
-      count: lastMonthCollection._count.id,
-      upToSameDay: {
-        total: lastMonthUpToSameDayTotal,
-        count: lastMonthUpToSameDayCollection._count.id,
-      },
+      ...range(previousStart, previousEnd),
+      upToSameDay: previousToDate,
     },
-    lastYearSameMonth: {
-      total: lastYearSameMonthTotal,
-      count: lastYearSameMonthCollection._count.id,
-    },
-    today: {
-      total: Number(todayCollection._sum.amount || 0),
-      count: todayCollection._count.id,
-    },
-    lastMonthSameDay: {
-      total: Number(lastMonthSameDayCollection._sum.amount || 0),
-      count: lastMonthSameDayCollection._count.id,
-    },
+    lastYearSameMonth: priorYearMonth,
+    today: todayTotal,
+    lastMonthSameDay: previousSameDay,
     comparisons: {
-      monthOverMonth: {
-        current: currentMonthUpToTodayTotal,
-        last: lastMonthUpToSameDayTotal,
-        difference: currentMonthUpToTodayTotal - lastMonthUpToSameDayTotal,
-        percentageChange:
-          lastMonthUpToSameDayTotal > 0
-            ? ((currentMonthUpToTodayTotal - lastMonthUpToSameDayTotal) / lastMonthUpToSameDayTotal) * 100
-            : 0,
-      },
-      yearOverYear: {
-        current: currentMonthUpToTodayTotal,
-        last: lastYearSameMonthTotal,
-        difference: currentMonthUpToTodayTotal - lastYearSameMonthTotal,
-        percentageChange:
-          lastYearSameMonthTotal > 0
-            ? ((currentMonthUpToTodayTotal - lastYearSameMonthTotal) / lastYearSameMonthTotal) * 100
-            : 0,
-      },
+      monthOverMonth: compare(currentToDate.total, previousToDate.total),
+      yearOverYear: compare(currentToDate.total, priorYearMonth.total),
       dayComparison: {
-        today: Number(todayCollection._sum.amount || 0),
-        lastMonthSameDay: Number(lastMonthSameDayCollection._sum.amount || 0),
-        difference:
-          Number(todayCollection._sum.amount || 0) - Number(lastMonthSameDayCollection._sum.amount || 0),
-        percentageChange:
-          lastMonthSameDayCollection._sum.amount && Number(lastMonthSameDayCollection._sum.amount) > 0
-            ? ((Number(todayCollection._sum.amount || 0) - Number(lastMonthSameDayCollection._sum.amount)) /
-                Number(lastMonthSameDayCollection._sum.amount)) *
-              100
-            : 0,
+        today: dayComparison.current,
+        lastMonthSameDay: dayComparison.last,
+        difference: dayComparison.difference,
+        percentageChange: dayComparison.percentageChange,
       },
     },
-    dayByDay: dayByDayComparison,
+    dayByDay: Array.from({ length: dayOfMonth }, (_, index) => {
+      const day = index + 1;
+      const current = forDay(date(y, m, day));
+      const previous =
+        day <= previousEnd.getUTCDate()
+          ? forDay(date(y, m - 1, day))
+          : { total: 0, count: 0 };
+      const { difference, percentageChange } = compare(
+        current.total,
+        previous.total,
+      );
+      return {
+        day,
+        currentMonth: { amount: current.total, count: current.count },
+        lastMonth: { amount: previous.total, count: previous.count },
+        difference,
+        percentageChange,
+      };
+    }),
   };
 }

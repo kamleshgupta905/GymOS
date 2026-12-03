@@ -129,7 +129,7 @@ export default function MemberHomePage() {
               : "Sign in to view your membership, attendance and training. Ask the front desk for your gym ID and activation link."}
           </p>
         </div>
-        <form className="space-y-4" onSubmit={submit}>
+        <form method="post" className="space-y-4" onSubmit={submit}>
           {!activation && (
             <>
               <label className="block space-y-2">

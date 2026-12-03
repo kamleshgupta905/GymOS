@@ -32,13 +32,12 @@ import Link from "next/link"
 import { useSession } from "next-auth/react"
 import { usePathname } from "next/navigation"
 
-import { APP_NAME, APP_TAGLINE } from "@/lib/site-config"
+import { APP_NAME } from "@/lib/site-config"
 import { BrandMark } from "@/components/brand-mark"
 import { useGymMenu } from "@/components/dashboard/gym-menu-provider"
 import { menuUrlVisible } from "@/lib/gym-menu"
 import { NavMain } from "@/components/nav-main"
 import { NavUser } from "@/components/nav-user"
-import { useSidebarCounts } from "@/hooks/use-sidebar-counts"
 import { useAssumeEmployeeView } from "@/hooks/use-assume-employee-view"
 import {
   Sidebar,
@@ -57,7 +56,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const isSuperAdmin = Boolean(session?.user?.isSuperAdmin)
   const assumeEmployee = useAssumeEmployeeView()
   const staffView = assumeEmployee && isAdmin
-  const counts = useSidebarCounts()
   const { preferences } = useGymMenu()
 
   const navGroups = [
@@ -87,22 +85,19 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           icon: Bot,
         },
         {
-          title: "Analytics",
+          title: "Reports",
           url: "/dashboard/analytics",
           icon: BarChart3,
         },
       ],
     },
     {
-      label: "Management",
+      label: "Gym operations",
       items: [
         {
           title: "Members",
           url: "/dashboard/members",
           icon: Users,
-          badge: counts.members.count,
-          badge2: counts.members.activeMembers,
-          badgeColor: "bg-blue-500/10 text-blue-700 dark:text-blue-400",
         },
         {
           title: "WhatsApp",
@@ -118,9 +113,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           title: "Payments",
           url: "/dashboard/payments",
           icon: CreditCard,
-          badge: counts.payments.count,
-          badge2: counts.payments.totalAmount > 0 ? `₹${Math.round(counts.payments.totalAmount / 1000)}k` : undefined,
-          badgeColor: "bg-green-500/10 text-green-700 dark:text-green-400",
         },
         {
           title: "Bills & Receipts",
@@ -141,15 +133,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           title: "Renewals",
           url: "/dashboard/renewals",
           icon: Calendar,
-          badge: counts.renewals,
-          badgeColor: "bg-orange-500/10 text-orange-700 dark:text-orange-400",
         },
         {
-          title: "Overdue Tracking",
+          title: "Overdue",
           url: "/dashboard/overdue",
           icon: AlertCircle,
-          badge: counts.overdue,
-          badgeColor: "bg-red-500/10 text-red-700 dark:text-red-400",
         },
         {
           title: "Reminders",
@@ -169,7 +157,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       ],
     },
     {
-      label: "Fitness",
+      label: "Training",
       items: [
         {
           title: "Attendance",
@@ -195,8 +183,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
           title: "Tasks",
           url: "/dashboard/tasks",
           icon: ListTodo,
-          badge: counts.adminTasks,
-          badgeColor: "bg-violet-500/10 text-violet-700 dark:text-violet-400",
         },
         {
           title: "Employees",
@@ -271,7 +257,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                 <BrandMark size={32} />
                 <div className="grid flex-1 text-left text-sm leading-tight">
                   <span className="truncate font-semibold">{APP_NAME}</span>
-                  <span className="truncate text-xs text-muted-foreground">{APP_TAGLINE}</span>
                 </div>
               </Link>
             </SidebarMenuButton>

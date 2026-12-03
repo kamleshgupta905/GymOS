@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 export function StatCard({
   title,
@@ -8,6 +9,7 @@ export function StatCard({
   trend,
   trendLabel,
   variant = "default",
+  compact = false,
 }: {
   title: string;
   value: string;
@@ -15,6 +17,7 @@ export function StatCard({
   trend?: number;
   trendLabel?: string;
   variant?: "default" | "success" | "warning" | "danger";
+  compact?: boolean;
 }) {
   const variantStyles = {
     default: "border-border bg-card",
@@ -28,12 +31,12 @@ export function StatCard({
 
   return (
     <Card
-      className={`min-w-0 shadow-sm ring-1 ring-border dark:ring-border ${variantStyles[variant]}`}
+      className={cn("min-w-0 shadow-sm ring-1 ring-border", variantStyles[variant], compact && "gap-0 py-3")}
     >
-      <CardContent className="pt-6">
-        <div className="flex min-w-0 items-start justify-between gap-3">
+      <CardContent className={compact ? "px-3" : "pt-6"}>
+        <div className={cn("flex min-w-0 items-start justify-between gap-3", compact && "flex-col gap-2 sm:flex-row-reverse")}>
           <div className="min-w-0 flex-1 space-y-1">
-            <p className="text-sm font-medium text-muted-foreground">{title}</p>
+            <p className={cn("font-medium text-muted-foreground", compact ? "text-xs" : "text-sm")}>{title}</p>
             <p className="break-words text-2xl font-bold leading-tight tracking-tight">
               {value}
             </p>
@@ -47,8 +50,8 @@ export function StatCard({
               </p>
             )}
           </div>
-          <div className="shrink-0 rounded-lg bg-primary/12 p-3 dark:bg-primary/20">
-            <Icon className="h-5 w-5 text-primary" />
+          <div className={cn("shrink-0 rounded-lg bg-primary/12 dark:bg-primary/20", compact ? "order-first p-1.5 sm:order-none" : "p-3")}>
+            <Icon aria-hidden="true" className={cn("text-primary", compact ? "size-4" : "size-5")} />
           </div>
         </div>
       </CardContent>

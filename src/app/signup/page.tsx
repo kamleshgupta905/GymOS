@@ -91,11 +91,13 @@ function SignupForm() {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [ready, setReady] = useState(false);
 
   const turnstileContainerRef = useRef<HTMLDivElement | null>(null);
   const turnstileWidgetIdRef = useRef<string | null>(null);
 
   useEffect(() => {
+    setReady(true);
     if (!TURNSTILE_SITE_KEY || !turnstileContainerRef.current) return;
 
     let cancelled = false;
@@ -271,7 +273,7 @@ function SignupForm() {
                 </p>
                 <AuthDivider label="or sign up with email" />
 
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form method="post" onSubmit={handleSubmit} className="space-y-4">
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-2">
                       <Label htmlFor="name" className="text-[12.5px] font-medium text-muted-foreground">
@@ -459,7 +461,7 @@ function SignupForm() {
 
                   <Button
                     type="submit"
-                    disabled={isLoading}
+                    disabled={!ready || isLoading}
                     className="h-11 w-full rounded-xl bg-primary text-[14px] font-semibold text-primary-foreground shadow-sm transition-all duration-300 hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:ring-primary/30"
                   >
                     {isLoading ? (

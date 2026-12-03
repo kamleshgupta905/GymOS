@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import useSWR, { mutate as globalMutate } from "swr";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { toast } from "sonner";
@@ -18,6 +18,7 @@ import { useSession } from "next-auth/react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Pagination } from "@/components/ui/pagination";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { SelectNative } from "@/components/ui/select-native";
@@ -185,8 +186,9 @@ function PaymentTagsCell({
 
 export default function PaymentsPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { data: session } = useSession();
-  const [payments, setPayments] = useState<Payment[]>([]);
+  const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<PaymentStatus | "">("");
@@ -199,36 +201,37 @@ export default function PaymentsPage() {
   const [whatsAppImportLoading, setWhatsAppImportLoading] = useState(false);
   const [whatsAppImportResult, setWhatsAppImportResult] = useState<any>(null);
 
-  const [showQuickEntry, setShowQuickEntry] = useState(false);
+  const [quickEntryOpen, setQuickEntryOpen] = useState(false);
+  const fromShortcut = searchParams.get("entry") === "1";
+  const showQuickEntry = quickEntryOpen || fromShortcut;
+  const setShowQuickEntry = (open: boolean) => {
+    setQuickEntryOpen(open);
+    if (!open && fromShortcut) router.replace("/dashboard/payments", { scroll: false });
+  };
   const [deletingPaymentId, setDeletingPaymentId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"all" | "upi">("all");
   const { enqueueAction, isQueued } = useActionQueue();
 
-  const params = new URLSearchParams();
+  const params = new URLSearchParams({ page: String(page), limit: "25" });
   if (appliedSearch) params.append("search", appliedSearch);
   if (statusFilter) params.append("status", statusFilter);
   if (methodFilter) params.append("method", methodFilter);
-  if (startDate) params.append("startDate", startDate);
-  if (endDate) params.append("endDate", endDate);
+  const validRange = !startDate || !endDate || startDate <= endDate;
+  if (startDate && validRange) params.append("startDate", startDate);
+  if (endDate && validRange) params.append("endDate", endDate);
   params.append("includeStats", "false");
   const paymentsUrl = `/api/payments?${params}`;
 
-  const { data, isLoading, error, mutate: fetchPayments } = useSWR<
-    { payments?: Payment[] } | Payment[]
-  >(paymentsUrl, swrFetcher, {
-    revalidateOnMount: true,
-  });
+  const { data, isLoading, error, mutate: fetchPayments } = useSWR<{
+    payments: Payment[];
+    pagination?: { page: number; limit: number; total: number; pages: number };
+  }>(paymentsUrl, swrFetcher);
+  const payments = data?.payments ?? [];
+  const pagination = data?.pagination;
 
   useEffect(() => {
-    if (data) {
-      const paymentsArray = Array.isArray(data)
-        ? data
-        : Array.isArray(data.payments)
-          ? data.payments
-          : [];
-      setPayments(paymentsArray);
-    }
-  }, [data]);
+    if (pagination && page > Math.max(1, pagination.pages)) setPage(Math.max(1, pagination.pages));
+  }, [pagination, page]);
 
   useEffect(() => {
     if (autoRefresh) {
@@ -238,12 +241,14 @@ export default function PaymentsPage() {
   }, [autoRefresh, fetchPayments]);
 
   const handleSearch = () => {
-    setAppliedSearch(search);
+    setPage(1);
+    setAppliedSearch(search.trim());
   };
 
 
 
   const clearFilters = () => {
+    setPage(1);
     setSearch("");
     setAppliedSearch("");
     setStatusFilter("");
@@ -503,14 +508,14 @@ export default function PaymentsPage() {
                 placeholder="Search..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                onKeyPress={(e) => e.key === "Enter" && handleSearch()}
+                onKeyDown={(e) => e.key === "Enter" && handleSearch()}
                 className="w-full min-w-0 pl-9 pr-3 py-2 text-sm border border-input rounded-lg focus:ring-2 focus:ring-ring focus:border-ring transition-all bg-background text-foreground font-medium"
               />
             </div>
           </div>
-          <SelectNative
+          <SelectNative aria-label="Payment status"
             value={statusFilter}
-            onChange={(e) => { setAppliedSearch(search); setStatusFilter(e.target.value as PaymentStatus | ""); }}
+            onChange={(e) => { setPage(1); setAppliedSearch(search.trim()); setStatusFilter(e.target.value as PaymentStatus | ""); }}
             className="min-w-0 px-3 py-2 text-sm border border-input rounded-lg focus:ring-2 focus:ring-ring focus:border-ring transition-all bg-background text-foreground font-medium cursor-pointer"
           >
             <option value="">All Status</option>
@@ -519,9 +524,9 @@ export default function PaymentsPage() {
             <option value="FAILED">Failed</option>
             <option value="REFUNDED">Refunded</option>
           </SelectNative>
-          <SelectNative
+          <SelectNative aria-label="Payment method"
             value={methodFilter}
-            onChange={(e) => { setAppliedSearch(search); setMethodFilter(e.target.value as PaymentMethod | ""); }}
+            onChange={(e) => { setPage(1); setAppliedSearch(search.trim()); setMethodFilter(e.target.value as PaymentMethod | ""); }}
             className="min-w-0 px-3 py-2 text-sm border border-input rounded-lg focus:ring-2 focus:ring-ring focus:border-ring transition-all bg-background text-foreground font-medium cursor-pointer"
           >
             <option value="">All Methods</option>
@@ -529,6 +534,9 @@ export default function PaymentsPage() {
             <option value="CASH">Cash</option>
             <option value="CARD">Card</option>
             <option value="BANK_TRANSFER">Bank Transfer</option>
+            <option value="CHEQUE">Cheque</option>
+            <option value="ONLINE">Online</option>
+            <option value="MIXED">Mixed</option>
             <option value="OTHER">Other</option>
           </SelectNative>
           <Button
@@ -541,28 +549,29 @@ export default function PaymentsPage() {
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mt-2">
           <div>
-            <label className="block text-xs font-semibold text-foreground mb-1">
+            <label htmlFor="payment-start-date" className="block text-xs font-semibold text-foreground mb-1">
               Start Date
             </label>
             <Input
-              type="date"
+              type="date" id="payment-start-date"
               value={startDate}
-              onChange={(e) => { setAppliedSearch(search); setStartDate(e.target.value); }}
+              onChange={(e) => { setPage(1); setAppliedSearch(search.trim()); setStartDate(e.target.value); }}
               className="w-full px-3 py-2 text-sm border border-input rounded-lg focus:ring-2 focus:ring-ring focus:border-ring transition-all bg-background text-foreground font-medium"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-foreground mb-1">
+            <label htmlFor="payment-end-date" className="block text-xs font-semibold text-foreground mb-1">
               End Date
             </label>
             <Input
-              type="date"
+              type="date" id="payment-end-date"
               value={endDate}
-              onChange={(e) => { setAppliedSearch(search); setEndDate(e.target.value); }}
+              onChange={(e) => { setPage(1); setAppliedSearch(search.trim()); setEndDate(e.target.value); }}
               className="w-full px-3 py-2 text-sm border border-input rounded-lg focus:ring-2 focus:ring-ring focus:border-ring transition-all bg-background text-foreground font-medium"
             />
           </div>
         </div>
+        {!validRange && <p role="alert" className="mt-2 text-xs text-destructive">Choose an end date on or after the start date. Date filters are paused.</p>}
       </div>
 
       {/* Payments Table */}
@@ -574,7 +583,7 @@ export default function PaymentsPage() {
             </h3>
             {!isLoading && Array.isArray(payments) && payments.length > 0 && (
               <span className="text-xs sm:text-sm font-semibold text-card-foreground">
-                {payments.length} {payments.length === 1 ? 'payment' : 'payments'}
+                {pagination?.total ?? payments.length} payments
               </span>
             )}
           </div>
@@ -734,6 +743,11 @@ export default function PaymentsPage() {
 
         </>
       )}
+
+      {activeTab === "all" && pagination && pagination.pages > 1 && <Pagination
+        currentPage={page} totalPages={pagination.pages} totalItems={pagination.total}
+        itemsPerPage={pagination.limit} onPageChange={setPage}
+      />}
 
       {/* WhatsApp Import Modal */}
       {showWhatsAppImport && (

@@ -24,11 +24,10 @@ export function GymAttendanceQr() {
   );
   const expired = !!data && Date.parse(data.expiresAt) <= Date.now();
   return (
-    <section className="space-y-3 rounded-lg border bg-white p-5">
-      <h2 className="text-lg font-semibold">Gym attendance QR</h2>
+    <section id="gym-qr" className="scroll-mt-24 space-y-2 rounded-xl border bg-card p-4">
+      <h2 className="font-semibold">Gym attendance QR</h2>
       <p className="text-sm text-muted-foreground">
-        Keep this screen open at reception. Members sign in to the member app
-        and scan this QR to check in or out.
+        Members scan this at reception from their member app.
       </p>
       {data && !expired ? (
         <Image
@@ -37,7 +36,7 @@ export function GymAttendanceQr() {
           width={300}
           height={300}
           unoptimized
-          className="mx-auto"
+          className="mx-auto h-auto w-full max-w-[240px]"
         />
       ) : (
         <p role="status">
@@ -55,7 +54,7 @@ export function GymAttendanceQr() {
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-xs text-muted-foreground">
-          Refreshes every minute. Each QR is valid for two minutes.
+          Updates every minute
         </p>
         <Button
           variant="outline"

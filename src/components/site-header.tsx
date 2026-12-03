@@ -19,8 +19,8 @@ export function SiteHeader({
   const { data: session } = useSession()
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center gap-2 border-b border-border/80 bg-background/85 backdrop-blur-md">
-      <div className="flex w-full items-center gap-2 px-4 md:px-6">
+    <header className="sticky top-0 z-20 flex h-12 sm:h-14 shrink-0 items-center gap-2 border-b border-border/80 bg-background/85 backdrop-blur-md">
+      <div className="flex w-full items-center gap-2 px-3 md:px-5">
         <SidebarTrigger className="-ml-1" />
         <Separator
           orientation="vertical"
@@ -29,15 +29,12 @@ export function SiteHeader({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
             <h2 className="truncate text-base sm:text-lg font-semibold tracking-tight text-foreground">
-              Welcome, {session?.user?.name || "User"}
+              {session?.user?.name || "GymOS"}
             </h2>
             <span className="hidden sm:inline-flex items-center rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
               {session?.user?.role === "ADMIN" ? "Administrator" : "Staff"}
             </span>
           </div>
-          <p className="sm:hidden text-xs text-muted-foreground">
-            {session?.user?.role === "ADMIN" ? "Administrator" : "Staff Member"}
-          </p>
         </div>
         <div className="ml-auto flex items-center gap-2">
           <GlobalUndoButton />
@@ -46,6 +43,7 @@ export function SiteHeader({
             variant="outline"
             size="sm"
             onClick={() => signOut({ callbackUrl: "/login" })}
+            aria-label="Logout"
             className="gap-1.5 hover:border-destructive/40 hover:text-destructive"
           >
             <LogOut className="h-4 w-4" />
