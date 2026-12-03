@@ -162,13 +162,14 @@ export function invokePinnedDnsLookup(
   callback(null, pinnedAddress.address, pinnedAddress.family);
 }
 
-async function defaultPinnedHttpsRequest(params: {
+export async function defaultPinnedHttpsRequest(params: {
   method: "GET" | "POST";
   endpointUrl: string;
   pinnedAddress: DnsAddressRecord;
   headers: Record<string, string>;
   body?: string;
   timeoutMs: number;
+  maxResponseBytes?: number;
 }): Promise<{ status: number; rawText: string }> {
   const parsed = new URL(params.endpointUrl);
   const bodyStr = params.body ?? "";
@@ -216,7 +217,7 @@ async function defaultPinnedHttpsRequest(params: {
         let totalBytes = 0;
         res.on("data", (chunk: Buffer) => {
           totalBytes += chunk.length;
-          if (totalBytes > YOUPI_MAX_WEBHOOK_BYTES) {
+          if (totalBytes > (params.maxResponseBytes ?? YOUPI_MAX_WEBHOOK_BYTES)) {
             req.destroy(
               new SaasPaymentProviderError(
                 "PROVIDER_RESPONSE_TOO_LARGE",
@@ -270,7 +271,7 @@ export async function getYoupiAndroidPairing() {
   const adminToken = process.env.YOUPI_ADMIN_TOKEN?.trim();
   if (!adminToken) throw new SaasPaymentProviderError("GATEWAY_SETUP_UNAVAILABLE", "Payment gateway administrator access is not configured.", 503);
   const pinnedAddress = await resolveAndValidatePinnedSandboxAddress(new URL(cfg.baseUrl).hostname);
-  const response = await defaultPinnedHttpsRequest({ method: "GET", endpointUrl: `${cfg.baseUrl}/api/v1/admin/sms-gateway/pair-qr?merchantId=${encodeURIComponent(cfg.merchantId)}`, pinnedAddress, headers: { Authorization: `Bearer ${adminToken}` }, timeoutMs: 6000 });
+  const response = await defaultPinnedHttpsRequest({ method: "GET", endpointUrl: `${cfg.baseUrl}/api/v1/admin/sms-gateway/pair-qr?merchantId=${encodeURIComponent(cfg.merchantId)}`, pinnedAddress, headers: { Authorization: `Bearer ${adminToken}` }, timeoutMs: 6000, maxResponseBytes: 1024 * 1024 });
   if (response.status !== 200) throw new SaasPaymentProviderError("GATEWAY_SETUP_UNAVAILABLE", "The gateway could not issue a phone pairing QR. Please check its administrator connection.", 503);
   const data = z.object({ pairingPayload: z.string().max(8192), expiresAt: z.number().int() }).parse(JSON.parse(response.rawText));
   const payload = z.object({ type:z.literal("YOUPI_SMS_GATEWAY_PAIR"), version:z.literal("v1"), merchantId:z.string(), enrollmentToken:z.string().min(20), sessionId:z.string() }).parse(JSON.parse(data.pairingPayload));

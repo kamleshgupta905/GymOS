@@ -6,7 +6,7 @@ The user authorized AWS use, production migrations/deployment, and normal-number
 
 ## Architecture
 
-Vercel handles owner authentication, billing, consent and queue creation. PostgreSQL is authoritative for paid entitlements, quotas, leases and encrypted linked-device credentials. One shared t4g.micro runs the persistent sockets and dispatcher. Payment and QR linking never create per-customer servers. Active paid plans over ₹1 may connect and send; trials, expired subscriptions and demo accounts cannot. Checks run at enqueue, claim and immediately before dispatch.
+Vercel handles owner authentication, billing, consent and queue creation. PostgreSQL is authoritative for trial/paid entitlements, quotas, leases and encrypted linked-device credentials. One shared t4g.micro runs the persistent sockets and dispatcher. Payment and QR linking never create per-customer servers. Active 48-hour free trials and paid plans over ₹1 may connect and send. Expired trials, expired subscriptions, legacy free accounts and demo accounts cannot. Checks run at enqueue, claim and immediately before dispatch.
 
 The existing YouPI payment instance could not be safely assessed through SSM; it was left unchanged. The separate messaging worker has encrypted 8 GiB gp3, IMDSv2, standard CPU credits and no inbound security-group rules. No SSH, load balancer, NAT gateway or public worker API is exposed. Health is loopback port 3100. systemd restarts failed workers and caps memory. A watchdog exits after three minutes without a successful database tick.
 

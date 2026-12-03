@@ -35,7 +35,7 @@ async function tick() {
     await deliverMemberPush();
     await prisma.workerHeartbeat.upsert({
       where: { id: workerId },
-      create: { id: workerId, version: "2-linked-device" },
+      create: { id: workerId, version: "3-full-trial" },
       update: { lastSeenAt: new Date() },
     });
     lastSuccess = Date.now();

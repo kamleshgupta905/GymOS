@@ -1,4 +1,4 @@
-import { paidAccountMaySend, hasPaidWhatsApp } from "./entitlement";
+import { whatsAppAccountMaySend, hasWhatsAppAccess } from "./entitlement";
 import { randomUUID } from "crypto";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
@@ -25,9 +25,9 @@ export async function enqueueWhatsApp(
       where: { id: input.gymId },
       select: { accountId: true },
     });
-    if (!gym || !(await hasPaidWhatsApp(gym.accountId, tx)))
+    if (!gym || !(await hasWhatsAppAccess(gym.accountId, tx)))
       throw new Error(
-        "An active paid subscription is required for WhatsApp automation",
+        "An active 48-hour free trial or paid subscription is required for WhatsApp automation",
       );
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${input.gymId + ":" + input.idempotencyKey}, 0))`;
     const prior = await tx.outboundWhatsAppMessage.findUnique({
@@ -143,7 +143,7 @@ async function reserve(
       WHERE "WhatsAppDailyQuota".used < 45 RETURNING used`;
   return rows.length === 1;
 }
-const accountMaySend = paidAccountMaySend;
+const accountMaySend = whatsAppAccountMaySend;
 export async function claimNext(
   workerId: string,
   db: PrismaClient = prisma,
