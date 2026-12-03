@@ -80,10 +80,11 @@ const PERMISSION_LABELS: Record<Permission, string> = {
 };
 
 export default function EmployeesPage() {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const router = useRouter();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [formData, setFormData] = useState({
@@ -100,24 +101,23 @@ export default function EmployeesPage() {
   const { enqueueAction, isQueued } = useActionQueue();
 
   useEffect(() => {
-    // Check if user is admin
+    if (status === "loading") return;
     if (session?.user?.role !== "ADMIN") {
-      router.push("/dashboard");
+      router.replace("/dashboard");
       return;
     }
     fetchUsers();
-  }, [session, router]);
+  }, [session, status, router]);
 
   const fetchUsers = async () => {
+    setLoadError(false);
     try {
       const response = await fetch("/api/users");
-      if (response.ok) {
-        const data = await response.json();
-        setUsers(data);
-      }
+      if (!response.ok) throw new Error("Could not load employees");
+      setUsers(await response.json());
     } catch (error) {
       logger.error("Error fetching users:", error as Error);
-      toast.error("Failed to fetch employees");
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -162,11 +162,8 @@ export default function EmployeesPage() {
         : "/api/users";
       const method = editingUser ? "PUT" : "POST";
 
-      // If editing and password is empty, don't send it
-      const submitData: Record<string, unknown> = { ...formData };
-      if (editingUser && !submitData.password) {
-        delete submitData.password;
-      }
+      const { password, ...employee } = formData;
+      const submitData = editingUser && password ? { ...employee, password } : employee;
 
       const response = await fetch(url, {
         method,
@@ -281,6 +278,15 @@ export default function EmployeesPage() {
         }
       />
 
+      {loadError && (
+        <div role="alert" className="flex items-center gap-3 text-sm">
+          Could not load employees.
+          <Button variant="outline" size="sm" onClick={() => void fetchUsers()}>
+            Try again
+          </Button>
+        </div>
+      )}
+
       {/* Users List */}
       <div className="bg-card rounded-lg shadow overflow-hidden border border-border">
         <div className="overflow-x-auto">
@@ -384,14 +390,10 @@ export default function EmployeesPage() {
       </div>
 
       {/* Permissions Matrix */}
-      <div className="bg-card rounded-lg shadow overflow-hidden border border-border">
-        <div className="px-6 py-4 border-b border-border bg-muted/30">
-          <h3 className="font-semibold flex items-center gap-2">
-            <Shield className="h-4 w-4" />
-            Permissions matrix
-          </h3>
-          <p className="text-xs text-muted-foreground mt-1">Read-only view of role capabilities</p>
-        </div>
+      <details className="bg-card rounded-lg shadow overflow-hidden border border-border">
+        <summary className="cursor-pointer px-4 py-3 text-sm font-medium">
+          Role permissions
+        </summary>
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-border text-sm">
             <thead className="bg-muted">
@@ -424,7 +426,7 @@ export default function EmployeesPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </details>
 
       {/* Add/Edit Form Modal */}
       {showForm && (
@@ -443,7 +445,7 @@ export default function EmployeesPage() {
               </Button>
             </div>
 
-            <form onSubmit={handleSubmit} className="p-6 space-y-6">
+            <form method="post" onSubmit={handleSubmit} className="p-6 space-y-6">
               {/* Basic Information */}
               <div className="space-y-4">
                 <h3 className="text-lg font-semibold text-foreground">
@@ -451,10 +453,11 @@ export default function EmployeesPage() {
                 </h3>
 
                 <div>
-                  <label className="block text-sm font-medium text-foreground mb-1">
-                    Name *
+                  <label htmlFor="employee-name" className="block text-sm font-medium text-foreground mb-1">
+                    Name
                   </label>
                   <Input
+                    id="employee-name"
                     type="text"
                     required
                     value={formData.name}
@@ -466,10 +469,11 @@ export default function EmployeesPage() {
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium text-foreground mb-1">
-                    Contact Number *
+                  <label htmlFor="employee-phone" className="block text-sm font-medium text-foreground mb-1">
+                    Contact number
                   </label>
                   <Input
+                    id="employee-phone"
                     type="tel"
                     required
                     value={formData.contactNumber}
@@ -481,21 +485,27 @@ export default function EmployeesPage() {
                   />
                 </div>
 
-                <div>
-                  <label className="block text-sm font-medium text-foreground mb-1">
-                    Password {editingUser ? "(leave blank to keep current)" : "(default: Gympass@123!)"}
-                  </label>
-                  <Input
-                    type="password"
-                    required={!editingUser}
-                    value={formData.password}
-                    onChange={(e) =>
-                      setFormData({ ...formData, password: e.target.value })
-                    }
-                    placeholder={editingUser ? "Leave blank to keep current" : "Gympass@123!"}
-                    className="w-full px-3 py-2 border border-border rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-background text-foreground"
-                  />
-                </div>
+                {editingUser ? (
+                  <div>
+                    <label htmlFor="employee-password" className="block text-sm font-medium text-foreground mb-1">
+                      New password
+                    </label>
+                    <Input
+                      id="employee-password"
+                      type="password"
+                      autoComplete="new-password"
+                      minLength={8}
+                      maxLength={128}
+                      value={formData.password}
+                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                      placeholder="Leave blank to keep current"
+                    />
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    GymOS creates a temporary password for the employee.
+                  </p>
+                )}
 
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-1">

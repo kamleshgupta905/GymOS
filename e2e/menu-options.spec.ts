@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { addDaysIST, todayIST } from "../src/domains/kernel/date-utils";
 const db = new PrismaClient();
 const phone = `96${String(Date.now()).slice(-8)}`;
+const employeePhone = `97${phone.slice(2)}`;
 const password = "GymOS-menu-local-browser-2026!";
 let accountId: string;
 let userId: string;
@@ -87,6 +88,7 @@ test.afterAll(async () => {
   if (accountId) {
     await db.$transaction([
       db.member.deleteMany({ where: { Gym: { accountId } } }),
+      db.user.deleteMany({ where: { accountId, contactNumber: employeePhone } }),
       db.account.deleteMany({ where: { id: accountId } }),
     ]);
   }
@@ -145,6 +147,20 @@ test("gym menu toggles persist, stay isolated by branch and hide mobile shortcut
   await expect(
     page.getByText("No attendance records yet", { exact: true }),
   ).toBeVisible();
+
+  await page.goto("/dashboard/employees");
+  await expect(
+    page.getByRole("heading", { name: "Employee management" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Add employee" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Reception staff");
+  await page.getByLabel("Contact number", { exact: true }).fill(employeePhone);
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Employee Created Successfully" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "I've Saved the Password" }).click();
+  await expect(page.getByRole("row", { name: /Reception staff/ })).toBeVisible();
 
   await page.goto("/dashboard/settings?tab=features");
   const classes = page.getByRole("switch", { name: "Classes", exact: true });
