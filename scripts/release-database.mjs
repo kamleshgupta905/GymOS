@@ -1,5 +1,6 @@
 /** Run after a successful app build and before Vercel publishes production. */
 import { provisionWorkerDatabase } from "./provision-worker-database.mjs";
+import { provisionPlatformAdministrator } from "./provision-platform-administrator.mjs";
 import { readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { PrismaClient } from "@prisma/client";
@@ -67,6 +68,7 @@ try {
     if (!record?.name) throw new Error(`Required table ${table} is missing; production publication stopped.`);
   }
   await provisionWorkerDatabase(url);
+  await provisionPlatformAdministrator(url);
   console.log(`Production database ready; ${before.length} existing foreign keys preserved.`);
   }
 } catch (error) {
