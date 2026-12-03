@@ -31,15 +31,31 @@ export async function POST(request: NextRequest) {
   if (limited) return limited;
   const parsed = await parseJsonBody(request, schema);
   if (!parsed.ok) return parsed.response;
-  const member = await prisma.member.findFirst({
+  const digits = parsed.data.phone.replace(/\D/g, "");
+  const local =
+    digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
+  const candidates = [
+    ...new Set([
+      parsed.data.phone.trim(),
+      digits,
+      `+${digits}`,
+      ...(/^[6-9]\d{9}$/.test(local)
+        ? [local, `91${local}`, `+91${local}`]
+        : []),
+    ]),
+  ];
+  const matches = await prisma.member.findMany({
     where: {
       gymId: parsed.data.gymId,
-      phone: parsed.data.phone.trim(),
+      phone: { in: candidates },
       deletedAt: null,
+      Identity: { is: { passwordHash: { not: null } } },
     },
     include: { Identity: true },
+    take: 2,
   });
-  const identity = member?.Identity;
+  // Never choose an arbitrary identity when a shared phone matches multiple activated members.
+  const identity = matches.length === 1 ? matches[0].Identity : null;
   // Constant-cost dummy comparison avoids a trivial identity-existence timing oracle.
   const valid = await compare(
     parsed.data.password,

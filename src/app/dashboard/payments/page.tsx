@@ -241,9 +241,7 @@ export default function PaymentsPage() {
     setAppliedSearch(search);
   };
 
-  useEffect(() => {
-    setAppliedSearch(search);
-  }, [statusFilter, methodFilter, startDate, endDate]);
+
 
   const clearFilters = () => {
     setSearch("");
@@ -512,7 +510,7 @@ export default function PaymentsPage() {
           </div>
           <SelectNative
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as PaymentStatus | "")}
+            onChange={(e) => { setAppliedSearch(search); setStatusFilter(e.target.value as PaymentStatus | ""); }}
             className="min-w-0 px-3 py-2 text-sm border border-input rounded-lg focus:ring-2 focus:ring-ring focus:border-ring transition-all bg-background text-foreground font-medium cursor-pointer"
           >
             <option value="">All Status</option>
@@ -523,7 +521,7 @@ export default function PaymentsPage() {
           </SelectNative>
           <SelectNative
             value={methodFilter}
-            onChange={(e) => setMethodFilter(e.target.value as PaymentMethod | "")}
+            onChange={(e) => { setAppliedSearch(search); setMethodFilter(e.target.value as PaymentMethod | ""); }}
             className="min-w-0 px-3 py-2 text-sm border border-input rounded-lg focus:ring-2 focus:ring-ring focus:border-ring transition-all bg-background text-foreground font-medium cursor-pointer"
           >
             <option value="">All Methods</option>
@@ -549,7 +547,7 @@ export default function PaymentsPage() {
             <Input
               type="date"
               value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
+              onChange={(e) => { setAppliedSearch(search); setStartDate(e.target.value); }}
               className="w-full px-3 py-2 text-sm border border-input rounded-lg focus:ring-2 focus:ring-ring focus:border-ring transition-all bg-background text-foreground font-medium"
             />
           </div>
@@ -560,7 +558,7 @@ export default function PaymentsPage() {
             <Input
               type="date"
               value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
+              onChange={(e) => { setAppliedSearch(search); setEndDate(e.target.value); }}
               className="w-full px-3 py-2 text-sm border border-input rounded-lg focus:ring-2 focus:ring-ring focus:border-ring transition-all bg-background text-foreground font-medium"
             />
           </div>

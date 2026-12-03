@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Printer, Download, Trash2 } from "lucide-react";
@@ -48,11 +48,9 @@ export default function BillDetailPage() {
   const [deleting, setDeleting] = useState(false);
   const { enqueueAction, isQueued } = useActionQueue();
 
-  useEffect(() => {
-    fetchBill();
-  }, [billId]);
 
-  const fetchBill = async () => {
+
+  const fetchBill = useCallback(async () => {
     try {
       setLoading(true);
       const response = await fetch(`/api/bills/${billId}`);
@@ -69,7 +67,9 @@ export default function BillDetailPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [billId, router]);
+
+  useEffect(() => { void fetchBill(); }, [fetchBill]);
 
   const handlePrint = () => {
     window.open(`/dashboard/bills/${billId}/print`, "_blank");

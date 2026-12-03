@@ -98,11 +98,17 @@ for (const abs of walk(apiDir, (n) => n === "route.ts").sort()) {
 }
 
 const uncoveredActions = [];
+// Authenticated cache refresh performs no business-data writes and remains
+// available to owners whose workspace is read-only after subscription expiry.
+const readOnlyActions = new Map([["src/app/actions.ts", new Set(["revalidateDashboard"])]]);
 for (const abs of walk(path.join(root, "src"), (n) => n.endsWith(".ts") || n.endsWith(".tsx")).sort()) {
   const src = fs.readFileSync(abs, "utf8");
   if (!/^["']use server["']/.test(src.trimStart())) continue;
   if (!GUARD_PATTERN.test(src)) {
-    uncoveredActions.push(path.relative(root, abs).replace(/\\/g, "/"));
+    const rel = path.relative(root, abs).replace(/\\/g, "/");
+    const exports = [...src.matchAll(/export\s+async\s+function\s+(\w+)/g)].map((match) => match[1]);
+    if (exports.length && exports.every((name) => readOnlyActions.get(rel)?.has(name))) continue;
+    uncoveredActions.push(rel);
   }
 }
 

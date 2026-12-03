@@ -1,7 +1,7 @@
 "use client";
 
 import { signIn } from "next-auth/react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -78,6 +78,7 @@ const FIELD_CLASS =
 
 function SignupForm() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const callbackUrl = getSafeCallbackUrl(searchParams.get("callbackUrl"));
   const [name, setName] = useState("");
   const [gymName, setGymName] = useState("");
@@ -213,11 +214,12 @@ function SignupForm() {
       });
 
       if (result?.error) {
-        window.location.href = `/login?callbackUrl=${encodeURIComponent(callbackUrl)}`;
+        router.push(`/login?callbackUrl=${encodeURIComponent(callbackUrl)}`);
         return;
       }
 
-      window.location.href = callbackUrl;
+      router.push(callbackUrl);
+        router.refresh();
     } catch {
       resetTurnstile();
       setError("An error occurred. Please try again.");

@@ -378,6 +378,8 @@ model Attendance {
   Gym        Gym              @relation(fields: [gymId], references: [id], onDelete: Cascade)
   Member     Member           @relation(fields: [memberId], references: [id], onDelete: Cascade)
 
+  MemberRequests MemberAttendanceRequest[]
+  @@unique([id, gymId, memberId])
   @@index([checkIn])
   @@index([gymId])
   @@index([memberId])
@@ -2525,4 +2527,17 @@ model WhatsAppAuthKey {
   encryptedValue String @db.Text
   Sender WhatsAppSender @relation(fields: [senderId], references: [id], onDelete: Cascade)
   @@id([senderId, category, keyId])
+}
+
+model MemberAttendanceRequest {
+  gymId String @db.Uuid
+  memberId String
+  requestId String @db.Uuid
+  attendanceId String
+  requestHash String
+  response Json
+  createdAt DateTime @default(now())
+  Attendance Attendance @relation(fields: [attendanceId, gymId, memberId], references: [id, gymId, memberId], onDelete: Cascade)
+  @@id([gymId, memberId, requestId])
+  @@index([createdAt])
 }

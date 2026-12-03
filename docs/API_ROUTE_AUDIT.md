@@ -3,7 +3,7 @@
 Auto-generated route inventory (`npm run audit:api-routes`). Regenerate after API changes.
 
 **Generated from:** tracked route source
-**Routes:** 213 · **Migrated:** 183 · **Partial:** 27 · **Direct Prisma:** 3
+**Routes:** 215 · **Migrated:** 185 · **Partial:** 27 · **Direct Prisma:** 3
 
 Regenerate: `npm run audit:api-routes`
 
@@ -34,6 +34,7 @@ Regenerate: `npm run audit:api-routes`
 | `/api/attendance/bootstrap` | attendance | yes | yes | partial |
 | `/api/attendance/bootstrap/secondary` | attendance | yes | yes | partial |
 | `/api/attendance/call-list` | attendance | yes | yes | partial |
+| `/api/attendance/gym-qr` | attendance | no | yes | migrated |
 | `/api/attendance/qr` | attendance | no | yes | migrated |
 | `/api/audit` | admin | no | yes | migrated |
 | `/api/auth/[...nextauth]` | identity | no | yes | migrated |
@@ -106,6 +107,7 @@ Regenerate: `npm run audit:api-routes`
 | `/api/marketplace/[slug]` | platform | no | yes | migrated |
 | `/api/mcp` | platform | no | yes | migrated |
 | `/api/member/activate` | platform | no | yes | migrated |
+| `/api/member/attendance` | platform | no | yes | migrated |
 | `/api/member/classes` | platform | no | yes | migrated |
 | `/api/member/notifications` | platform | no | yes | migrated |
 | `/api/member/otp/send` | platform | no | yes | migrated |

@@ -3,6 +3,7 @@ import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import QRCode from "qrcode";
+import { MemberCheckIn } from "@/components/member/member-checkin";
 import { MemberInbox } from "@/components/member/member-inbox";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -221,6 +222,7 @@ export default function MemberHomePage() {
           </Link>
         </>
       )}
+      {(tab === "Membership" || tab === "Attendance") && <MemberCheckIn onRecorded={refresh} />}
       {tab === "Attendance" && (
         <section>
           <h2 className="mb-4 text-xl font-semibold">Recent attendance</h2>

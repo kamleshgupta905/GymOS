@@ -1,9 +1,9 @@
 /**
  * MEMBER STATUS QUERIES
- * 
+ *
  * Centralized queries that determine member status based on membership validity.
- * BUSINESS RULE: A member is ACTIVE if they have a valid membership (endDate > today)
- * 
+ * BUSINESS RULE: A member is ACTIVE if they have a valid membership (startDate <= today <= endDate)
+ *
  * IMPORTANT: endDate is the LAST day of membership (inclusive)
  * Example: endDate = April 14 means member is active through April 14, expires on April 15
  */
@@ -14,51 +14,40 @@ import { todayIST } from "../date-only";
 /**
  * Get WHERE clause for members with valid memberships (effectively ACTIVE)
  * Use this instead of { status: "ACTIVE" }
- * 
- * Valid = endDate > today (member still has days remaining)
+ *
+ * Valid = startDate <= today <= endDate (member still has days remaining)
  */
-export function getActiveMembersWhere(additionalWhere?: Prisma.MemberWhereInput): Prisma.MemberWhereInput {
+export function getActiveMembersWhere(
+  additionalWhere?: Prisma.MemberWhereInput,
+): Prisma.MemberWhereInput {
   const today = todayIST();
-
   return {
-    ...additionalWhere,
-    Membership: {
-      some: {
-        endDate: {
-          gt: today, // Changed from gte to gt - endDate must be in the future
+    AND: [
+      additionalWhere ?? {},
+      { deletedAt: null },
+      {
+        Membership: {
+          some: { startDate: { lte: today }, endDate: { gte: today } },
         },
       },
-    },
+    ],
   };
 }
 
-/**
- * Get WHERE clause for members with expired memberships (effectively EXPIRED)
- * Use this instead of { status: "EXPIRED" }
- * 
- * Expired = endDate <= today (membership period has ended)
- */
-export function getExpiredMembersWhere(additionalWhere?: Prisma.MemberWhereInput): Prisma.MemberWhereInput {
+/** Membership endDate is inclusive; an end date before today is expired. */
+export function getExpiredMembersWhere(
+  additionalWhere?: Prisma.MemberWhereInput,
+): Prisma.MemberWhereInput {
   const today = todayIST();
-
   return {
-    ...additionalWhere,
-    OR: [
-      // No memberships at all
+    AND: [
+      additionalWhere ?? {},
+      { deletedAt: null },
       {
-        Membership: {
-          none: {},
-        },
-      },
-      // All memberships expired (endDate <= today)
-      {
-        Membership: {
-          every: {
-            endDate: {
-              lte: today, // Changed from lt to lte
-            },
-          },
-        },
+        OR: [
+          { Membership: { none: {} } },
+          { Membership: { every: { endDate: { lt: today } } } },
+        ],
       },
     ],
   };
@@ -68,8 +57,8 @@ export function getExpiredMembersWhere(additionalWhere?: Prisma.MemberWhereInput
  * Count active members (those with valid memberships)
  */
 export async function countActiveMembers(
-  prisma: any,
-  additionalWhere?: Prisma.MemberWhereInput
+  prisma: Pick<import("@prisma/client").PrismaClient, "member">,
+  additionalWhere?: Prisma.MemberWhereInput,
 ): Promise<number> {
   return prisma.member.count({
     where: getActiveMembersWhere(additionalWhere),
@@ -80,8 +69,8 @@ export async function countActiveMembers(
  * Count expired members (those without valid memberships)
  */
 export async function countExpiredMembers(
-  prisma: any,
-  additionalWhere?: Prisma.MemberWhereInput
+  prisma: Pick<import("@prisma/client").PrismaClient, "member">,
+  additionalWhere?: Prisma.MemberWhereInput,
 ): Promise<number> {
   return prisma.member.count({
     where: getExpiredMembersWhere(additionalWhere),

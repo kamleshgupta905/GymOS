@@ -1,22 +1,8 @@
 import { NextResponse } from "next/server";
 
-/**
- * Cache duration in seconds for API responses.
- * Browser will serve cached response on page refresh within this window.
- */
-const CACHE_MAX_AGE = 60; // 1 minute
-
-/**
- * Add cache headers to a JSON response.
- * Use for GET endpoints - reduces refetch on page refresh.
- */
+/** Mutable authenticated data must refetch after a write; SWR and server caches handle deduplication. */
 export function cachedJson<T>(data: T, init?: ResponseInit): NextResponse {
-  const headers = new Headers(init?.headers);
-  headers.set(
-    "Cache-Control",
-    `private, max-age=${CACHE_MAX_AGE}, stale-while-revalidate=${CACHE_MAX_AGE}`
-  );
-  return NextResponse.json(data, { ...init, headers });
+  return noStoreJson(data, init);
 }
 
 /** No-cache JSON for frequently mutating dashboard payloads. */

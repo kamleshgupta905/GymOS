@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { createLogger } from "@/lib/logger";
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
@@ -56,11 +56,7 @@ export default function WorkoutsPage() {
     fetchMembers();
   }, []);
 
-  useEffect(() => {
-    if (selectedMemberId) {
-      fetchWorkouts();
-    }
-  }, [selectedMemberId]);
+
 
   const fetchMembers = async () => {
     try {
@@ -73,7 +69,7 @@ export default function WorkoutsPage() {
     }
   };
 
-  const fetchWorkouts = async () => {
+  const fetchWorkouts = useCallback(async () => {
     if (!selectedMemberId) return;
 
     try {
@@ -92,7 +88,9 @@ export default function WorkoutsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [selectedMemberId]);
+
+  useEffect(() => { void fetchWorkouts(); }, [fetchWorkouts]);
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString('en-IN', {

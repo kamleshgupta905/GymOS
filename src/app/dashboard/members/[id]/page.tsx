@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Edit2, Save, X, Plus, CreditCard, Calendar, AlertCircle, Pencil } from "lucide-react";
@@ -83,11 +83,9 @@ export default function MemberDetailPage() {
     status: "ACTIVE" as MemberStatus,
   });
 
-  useEffect(() => {
-    fetchMember();
-  }, [memberId]);
 
-  const fetchMember = async () => {
+
+  const fetchMember = useCallback(async () => {
     try {
       setLoading(true);
       const response = await fetch(`/api/members/${memberId}`);
@@ -114,7 +112,9 @@ export default function MemberDetailPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [memberId, router]);
+
+  useEffect(() => { void fetchMember(); }, [fetchMember]);
 
   const handleSave = async () => {
     try {

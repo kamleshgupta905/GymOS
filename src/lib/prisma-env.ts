@@ -27,12 +27,24 @@ export function getRuntimeDatabaseUrl(): string | undefined {
 
   try {
     const parsed = new URL(url);
+    // Supabase session mode reserves a backend connection for each serverless
+    // client. Transaction mode shares those backends across idle app instances.
+    if (
+      parsed.hostname.endsWith(".pooler.supabase.com") &&
+      (!parsed.port || parsed.port === "5432")
+    ) {
+      parsed.port = "6543";
+    }
     if (!parsed.searchParams.has("pgbouncer")) {
       parsed.searchParams.set("pgbouncer", "true");
     }
-    if (!parsed.searchParams.has("connection_limit")) {
-      parsed.searchParams.set("connection_limit", "10");
-    }
+    const requested = Number(parsed.searchParams.get("connection_limit"));
+    parsed.searchParams.set(
+      "connection_limit",
+      Number.isInteger(requested) && requested > 0
+        ? String(Math.min(requested, 2))
+        : "2",
+    );
     if (!parsed.searchParams.has("pool_timeout")) {
       parsed.searchParams.set("pool_timeout", "20");
     }
