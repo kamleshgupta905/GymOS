@@ -10,7 +10,7 @@ import {
 } from "../src/domains/whatsapp/queue";
 import { listGymsForUser, userCanAccessGym } from "../src/lib/gym-scope";
 import { startJob } from "../src/lib/cron/job-tracker";
-import { hasPaidWhatsApp } from "../src/domains/whatsapp/entitlement";
+import { hasWhatsAppAccess } from "../src/domains/whatsapp/entitlement";
 import { linkedAuth } from "../worker/linked-auth";
 import { encryptToken } from "../src/domains/whatsapp/crypto";
 const db = new PrismaClient();
@@ -30,6 +30,17 @@ function check(value: unknown, label: string) {
   assert.ok(value, label);
   assertions++;
   console.log(`PASS ${label}`);
+}
+async function setTrial(accountId: string, expired = false) {
+  const startedAt = new Date(Date.now() - (expired ? 72 * 3600000 : 60000));
+  await db.account.update({
+    where: { id: accountId },
+    data: {
+      status: "TRIAL",
+      trialStartedAt: startedAt,
+      trialExpiresAt: new Date(startedAt.getTime() + 48 * 3600000),
+    },
+  });
 }
 async function main() {
   // Clean only fixtures from interrupted runs in this explicitly disposable database.
@@ -111,7 +122,7 @@ async function main() {
     });
     accountIds.push(account.id);
     check(
-      !(await hasPaidWhatsApp(account.id, db)),
+      !(await hasWhatsAppAccess(account.id, db)),
       "legacy active account without payment cannot automate WhatsApp",
     );
     const sub = await db.saasSubscription.create({
@@ -124,15 +135,29 @@ async function main() {
       },
     });
     check(
-      !(await hasPaidWhatsApp(account.id, db)),
-      "trial subscription cannot automate WhatsApp",
+      !(await hasWhatsAppAccess(account.id, db)),
+      "a subscription row alone cannot fake an active free trial",
     );
+    await setTrial(account.id);
+    check(
+      await hasWhatsAppAccess(account.id, db),
+      "active 48-hour free trial can connect and send WhatsApp",
+    );
+    await setTrial(account.id, true);
+    check(
+      !(await hasWhatsAppAccess(account.id, db)),
+      "expired free trial cannot connect or send",
+    );
+    await db.account.update({
+      where: { id: account.id },
+      data: { status: "ACTIVE" },
+    });
     await db.saasSubscription.update({
       where: { id: sub.id },
       data: { status: "ACTIVE", currentPeriodEnd: new Date(Date.now() - 1000) },
     });
     check(
-      !(await hasPaidWhatsApp(account.id, db)),
+      !(await hasWhatsAppAccess(account.id, db)),
       "expired paid subscription cannot automate WhatsApp",
     );
     await db.saasSubscription.update({
@@ -140,7 +165,7 @@ async function main() {
       data: { currentPeriodEnd: new Date(Date.now() + 86400000) },
     });
     check(
-      await hasPaidWhatsApp(account.id, db),
+      await hasWhatsAppAccess(account.id, db),
       "current paid subscription can automate WhatsApp",
     );
     const gym = await db.gym.create({
@@ -197,7 +222,7 @@ async function main() {
   const [senderA, senderB] = senderIds;
   await db.saasPlan.update({ where: { id: planId }, data: { priceInr: 1 } });
   check(
-    !(await hasPaidWhatsApp(accountIds[0], db)),
+    !(await hasWhatsAppAccess(accountIds[0], db)),
     "one-rupee subscription cannot unlock WhatsApp even with ACTIVE status",
   );
   await assert.rejects(() =>
@@ -254,6 +279,7 @@ async function main() {
     }),
   );
   assertions += 2;
+  await setTrial(accountIds[1]);
   const qrMessage = await enqueueWhatsApp(
     {
       gymId: gymB,
@@ -267,8 +293,9 @@ async function main() {
   );
   check(
     qrMessage.messageBody === "Membership reminder",
-    "linked-device queue stores the reviewed message snapshot",
+    "free trial can enqueue a linked-device message with the reviewed snapshot",
   );
+  await setTrial(accountIds[1], true);
   await db.saasSubscription.updateMany({
     where: { accountId: accountIds[1] },
     data: { currentPeriodEnd: new Date(Date.now() - 1000) },
@@ -279,14 +306,24 @@ async function main() {
   });
   check(
     (await claimNext("expired-qr-plan", db)) === null,
-    "payment expiry after enqueue prevents QR dispatch",
+    "trial expiry after enqueue prevents QR dispatch",
   );
   await db.saasSubscription.updateMany({
     where: { accountId: accountIds[1] },
     data: { currentPeriodEnd: new Date(Date.now() + 86400000) },
   });
-  await db.whatsAppSender.update({ where: { id: senderB }, data: { sessionOwner: "qr-provider-test" } });
-  check(await claimNext("different-socket-owner", db) === null, "another process cannot claim a linked-device sender owned by a live worker");
+  await db.account.update({
+    where: { id: accountIds[1] },
+    data: { status: "ACTIVE" },
+  });
+  await db.whatsAppSender.update({
+    where: { id: senderB },
+    data: { sessionOwner: "qr-provider-test" },
+  });
+  check(
+    (await claimNext("different-socket-owner", db)) === null,
+    "another process cannot claim a linked-device sender owned by a live worker",
+  );
   let linkedPayload = "";
   await processOne(
     "qr-provider-test",

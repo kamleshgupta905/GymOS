@@ -18,6 +18,7 @@ type State = {
     };
   } | null;
   paidPlanAvailable: boolean;
+  accessAvailable?: boolean;
   workerOnline: boolean;
   qrImage: string | null;
   used: number;
@@ -33,6 +34,7 @@ type State = {
 };
 export default function CommunicationsPage() {
   const [data, setData] = useState<State | null>(null);
+  const accessAvailable = data?.accessAvailable ?? data?.paidPlanAvailable ?? false;
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -122,12 +124,12 @@ export default function CommunicationsPage() {
           {notice}
         </p>
       )}
-      {data && !data.paidPlanAvailable && (
+      {data && !accessAvailable && (
         <section className="rounded-lg border p-5">
-          <h2 className="font-semibold">A paid plan is required</h2>
+          <h2 className="font-semibold">Activate a trial or paid plan</h2>
           <p className="my-2">
             WhatsApp connection and automatic messages are available with an
-            active paid subscription. Trial accounts cannot connect.
+            active 48-hour free trial or paid subscription.
           </p>
           <Link href="/dashboard/billing" className="underline">
             Choose a plan
@@ -173,7 +175,7 @@ export default function CommunicationsPage() {
               own this number and accept the restriction or ban risk.
             </label>
             <Button
-              disabled={busy || !data?.paidPlanAvailable || !data?.workerOnline}
+              disabled={busy || !accessAvailable || !data?.workerOnline}
             >
               Connect / refresh QR
             </Button>
@@ -201,7 +203,7 @@ export default function CommunicationsPage() {
                 key={command}
                 variant="outline"
                 disabled={
-                  busy || (command === "resume" && !data?.paidPlanAvailable)
+                  busy || (command === "resume" && !accessAvailable)
                 }
                 onClick={() =>
                   void action(
@@ -338,7 +340,7 @@ export default function CommunicationsPage() {
               busy ||
               !connected ||
               !consent ||
-              !data?.paidPlanAvailable ||
+              !accessAvailable ||
               !data?.connection?.enabled ||
               !data.remaining
             }

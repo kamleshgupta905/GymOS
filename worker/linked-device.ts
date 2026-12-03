@@ -6,7 +6,7 @@ import makeWASocket, {
 import pino from "pino";
 import { prisma } from "../src/lib/prisma";
 import { encryptToken } from "../src/domains/whatsapp/crypto";
-import { paidAccountMaySend } from "../src/domains/whatsapp/entitlement";
+import { whatsAppAccountMaySend } from "../src/domains/whatsapp/entitlement";
 import { linkedAuth } from "./linked-auth";
 import {
   MetaCloudProvider,
@@ -24,7 +24,7 @@ export class LinkedDevicePool implements WhatsAppProvider {
       Array<{ id: string; sessionGeneration: number }>
     >`
       SELECT s.id, s."sessionGeneration" FROM "WhatsAppSender" s JOIN "Account" a ON a.id = s."accountId"
-      WHERE s.provider = 'LINKED_DEVICE' AND s.enabled AND s."riskAcceptedAt" IS NOT NULL AND (${paidAccountMaySend})
+      WHERE s.provider = 'LINKED_DEVICE' AND s.enabled AND s."riskAcceptedAt" IS NOT NULL AND (${whatsAppAccountMaySend})
         AND EXISTS (SELECT 1 FROM "WhatsAppConnection" c WHERE c."senderId" = s.id AND c."chargesApproved")`;
     const ids = new Set(eligible.map((s) => s.id));
     for (const [id, session] of this.sessions) {

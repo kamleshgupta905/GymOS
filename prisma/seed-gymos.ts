@@ -74,7 +74,7 @@ export const INTERNAL_TRIAL_PLAN = {
   maxLocations: 5,
   sortOrder: 0,
   isActive: false,
-  features: ["Multi-Branch", "Unlimited Members", "Priority Support", "Full Audit Logs"],
+  features: ["Multi-Branch", "Unlimited Members", "Priority Support", "Full Audit Logs", "WhatsApp QR connection"],
 } as const;
 
 export const DEFAULT_RBAC_ROLE_PERMISSIONS: ReadonlyArray<{

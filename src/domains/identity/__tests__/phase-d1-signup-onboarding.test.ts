@@ -507,7 +507,7 @@ describe("Phase D1: owner signup onboarding, slug safety, OAuth compatibility, O
       maxLocations: 5,
       maxMembers: null,
       isActive: false,
-      features: ["Multi-Branch", "Unlimited Members", "Priority Support", "Full Audit Logs"],
+      features: ["Multi-Branch", "Unlimited Members", "Priority Support", "Full Audit Logs", "WhatsApp QR connection"],
     });
 
     const publicCatalog = [...storedPlans.values()].filter((p) => p.isActive === true);

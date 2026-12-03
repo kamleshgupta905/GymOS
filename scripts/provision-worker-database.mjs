@@ -28,7 +28,7 @@ export async function provisionWorkerDatabase(url) {
       "GRANT USAGE ON SCHEMA public TO gymos_messaging_worker",
     );
     await db.$executeRawUnsafe(
-      'GRANT SELECT (id, status, "isDemo") ON "Account" TO gymos_messaging_worker',
+      'GRANT SELECT (id, status, "isDemo", "trialStartedAt", "trialExpiresAt") ON "Account" TO gymos_messaging_worker',
     );
     await db.$executeRawUnsafe(
       'GRANT SELECT (id, "accountId") ON "Gym" TO gymos_messaging_worker',

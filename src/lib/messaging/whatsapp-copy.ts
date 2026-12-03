@@ -1,15 +1,15 @@
-/** User-facing copy for WhatsApp — paid-plan WhatsApp connection. */
+/** User-facing copy for WhatsApp — free-trial and paid-plan WhatsApp connection. */
 
 export const WHATSAPP_BUSINESS_LABEL = "WhatsApp";
 
 export const WHATSAPP_SETUP_HINT =
-  "Open Dashboard → WhatsApp to connect your number with a QR code. An active paid plan is required.";
+  "Open Dashboard → WhatsApp to connect your number with a QR code. Available during the 48-hour free trial and on paid plans.";
 
 export const WHATSAPP_NOT_CONFIGURED =
   "WhatsApp is not connected. Ask your gym owner to connect the gym number.";
 
 export const WHATSAPP_SEND_UNAVAILABLE =
-  "WhatsApp messaging is unavailable. Check your paid plan, number connection and member consent.";
+  "WhatsApp messaging is unavailable. Check your trial or subscription, number connection and member consent.";
 
 export const WHATSAPP_FEATURE_DESCRIPTION =
   "Send renewal reminders, receipts, and member updates through your connected WhatsApp number.";

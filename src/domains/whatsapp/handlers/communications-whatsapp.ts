@@ -1,4 +1,4 @@
-import { hasPaidWhatsApp } from "@/domains/whatsapp/entitlement";
+import { hasWhatsAppAccess } from "@/domains/whatsapp/entitlement";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -110,7 +110,7 @@ export async function GET(request: NextRequest) {
     where: { id: gymId },
     select: { accountId: true },
   });
-  const paidPlanAvailable = await hasPaidWhatsApp(gym.accountId);
+  const accessAvailable = await hasWhatsAppAccess(gym.accountId);
   const search = request.nextUrl.searchParams
     .get("search")
     ?.trim()
@@ -136,7 +136,7 @@ export async function GET(request: NextRequest) {
   const workerOnline =
     !!worker && Date.now() - worker.lastSeenAt.getTime() < 45000;
   const qrImage =
-    paidPlanAvailable &&
+    accessAvailable &&
     workerOnline &&
     sender?.encryptedQr &&
     sender.qrExpiresAt &&
@@ -177,7 +177,8 @@ export async function GET(request: NextRequest) {
   return NextResponse.json(
     {
       connection: safeConnection,
-      paidPlanAvailable,
+      accessAvailable,
+      paidPlanAvailable: accessAvailable, // Compatibility for older clients; includes active trials.
       members,
       qrImage,
       workerOnline,
@@ -224,13 +225,13 @@ export async function POST(request: NextRequest) {
         data.action === "configure" ||
         data.action === "queue" ||
         (data.action === "control" && data.command === "resume")) &&
-      !(await hasPaidWhatsApp(gym.accountId))
+      !(await hasWhatsAppAccess(gym.accountId))
     ) {
       return NextResponse.json(
         {
           error:
-            "WhatsApp connection and automated sending require an active paid plan. Trials are not eligible.",
-          code: "PAID_WHATSAPP_REQUIRED",
+            "WhatsApp connection and automated sending require an active 48-hour free trial or paid plan.",
+          code: "WHATSAPP_ACCESS_REQUIRED",
         },
         { status: 402 },
       );
