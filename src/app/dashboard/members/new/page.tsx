@@ -84,7 +84,7 @@ function NewMemberForm() {
     try {
       const response = await fetch("/api/plans");
       const data = await response.json();
-      setPlans(data);
+      setPlans(Array.isArray(data) ? data : []);
     } catch (error) {
       logger.error("Error fetching plans:", error as Error);
     }

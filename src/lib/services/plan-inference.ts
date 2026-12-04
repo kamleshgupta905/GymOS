@@ -5,7 +5,6 @@
  * Used as fallback to ensure memberships are always created.
  */
 
-import { BUSINESS_RULES } from "@/lib/business-rules";
 import { createLogger } from "@/lib/logger";
 
 const logger = createLogger("plan-inference");
@@ -39,14 +38,6 @@ export function inferPlanFromAmount(
   plans: PlanCatalogEntry[] = []
 ): PlanInference {
   if (plans.length > 0 && Number.isFinite(amount) && amount > 0) {
-    // GUARD: Ensure default plan exists in catalog
-    const defaultPlan = plans.find(p => p.id === BUSINESS_RULES.PLAN.DEFAULT_PLAN_ID);
-    if (!defaultPlan) {
-      logger.error(
-        `[PLAN] Default plan '${BUSINESS_RULES.PLAN.DEFAULT_PLAN_ID}' not found in catalog of ${plans.length} plans`
-      );
-    }
-
     const sortedByDiff = [...plans].sort((a, b) => {
       const diffA = Math.abs(a.price - amount);
       const diffB = Math.abs(b.price - amount);

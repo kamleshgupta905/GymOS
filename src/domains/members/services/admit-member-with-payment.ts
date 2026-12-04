@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { MemberStatus } from "@prisma/client";
-import { getNextMemberId } from "@/lib/member-protection";
+import { allocateNewMemberIdentity } from "@/lib/member-protection";
 import { logAction } from "@/lib/audit-logger";
 import { createPayment } from "@/lib/services/payment.service";
 import { inferPlanFromAmount } from "@/lib/services/plan-inference";
@@ -86,9 +86,10 @@ export async function admitMemberWithPayment(
     where: { isActive: true, gymId: ctx.gymId },
     select: { id: true, durationDays: true, price: true },
   });
-  // Infer the plan from the plan amount only — admission/PT fees inflate the total
-  // and would otherwise mislabel the plan/duration (e.g. a ₹1000 monthly + ₹800
-  // admission looking like a quarterly plan).
+  // Prefer explicitly selected plan when valid for this gym; otherwise infer from plan amount.
+  const selectedPlan = providedPlanId
+    ? activePlans.find((p) => p.id === providedPlanId)
+    : undefined;
   const inferredPlan = inferPlanFromAmount(
     planAmount > 0 ? planAmount : totalPaymentAmount,
     activePlans.map((p) => ({
@@ -97,7 +98,7 @@ export async function admitMemberWithPayment(
       price: Number(p.price),
     }))
   );
-  const resolvedPlanId = inferredPlan.planId || providedPlanId || "monthly";
+  const resolvedPlanId = selectedPlan?.id || inferredPlan.planId || providedPlanId || "monthly";
 
   const start = normalizeStorageCalendarDate(startDate);
   validatePaymentCreateContext({ amount: totalPaymentAmount, paymentDate: start });
@@ -121,11 +122,15 @@ export async function admitMemberWithPayment(
       gymId: ctx.gymId,
       target: "members",
       isSuperAdmin: ctx.isSuperAdmin,
+      actorUserId: ctx.userId,
     });
+
+    const identity = await allocateNewMemberIdentity(phone, ctx.gymId, tx);
 
     const newMember = await tx.member.create({
       data: {
-        id: await getNextMemberId(phone, ctx.gymId),
+        id: identity.id,
+        externalCode: identity.externalCode,
         gymId: ctx.gymId,
         name,
         phone,

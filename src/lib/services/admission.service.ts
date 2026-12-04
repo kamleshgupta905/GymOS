@@ -3,7 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { MemberStatus, PaymentMethod, Payment, Membership } from "@prisma/client";
 import { toDateOnlyIST } from "@/lib/date-only";
-import { getNextMemberId } from "@/lib/member-protection";
+import { allocateNewMemberIdentity } from "@/lib/member-protection";
 import { logAction } from "@/lib/audit-logger";
 import { createPayment } from "./payment.service";
 import { BUSINESS_RULES } from "@/lib/business-rules";
@@ -95,6 +95,7 @@ export async function createAdmission(
     where: { isActive: true, gymId },
     select: { id: true, durationDays: true, price: true },
   });
+  const selectedPlan = planId ? activePlans.find((p) => p.id === planId) : undefined;
   const inferred = inferPlanFromAmount(
     amount,
     activePlans.map((p) => ({
@@ -103,14 +104,12 @@ export async function createAdmission(
       price: Number(p.price),
     }))
   );
-  const resolvedPlanId = inferred.planId || planId || BUSINESS_RULES.PLAN.DEFAULT_PLAN_ID;
+  const resolvedPlanId = selectedPlan?.id || inferred.planId || planId || BUSINESS_RULES.PLAN.DEFAULT_PLAN_ID;
   
   const paymentDateOnly = toDateOnlyIST(paymentDate);
   validatePaymentCreateContext({ amount, paymentDate: paymentDateOnly });
 
-  // Create member with member ID atomically under plan member-cap check
-  const memberId = await getNextMemberId(phone, gymId);
-
+  // Create member atomically with globally unique primary key and gym-scoped sequential externalCode
   const member =
     typeof prisma.$transaction === "function"
       ? await prisma.$transaction(async (tx) => {
@@ -118,10 +117,13 @@ export async function createAdmission(
             tx,
             gymId,
             target: "members",
+            actorUserId: userId,
           });
+          const identity = await allocateNewMemberIdentity(phone, gymId, tx);
           return tx.member.create({
             data: {
-              id: memberId,
+              id: identity.id,
+              externalCode: identity.externalCode,
               gymId,
               name,
               phone,
@@ -136,10 +138,13 @@ export async function createAdmission(
             tx: prisma,
             gymId,
             target: "members",
+            actorUserId: userId,
           });
+          const identity = await allocateNewMemberIdentity(phone, gymId, prisma);
           return prisma.member.create({
             data: {
-              id: memberId,
+              id: identity.id,
+              externalCode: identity.externalCode,
               gymId,
               name,
               phone,

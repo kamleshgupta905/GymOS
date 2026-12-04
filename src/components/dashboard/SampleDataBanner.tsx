@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FlaskConical, Trash2, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { triggerMemberUpdate } from "@/lib/sidebar-events";
 
 export function SampleDataBanner({ initialActive }: { initialActive: boolean }) {
   const router = useRouter();
@@ -21,6 +22,7 @@ export function SampleDataBanner({ initialActive }: { initialActive: boolean }) 
       });
       if (!res.ok) throw new Error("Could not clear sample data");
       setVisible(false);
+      triggerMemberUpdate();
       router.refresh();
     } catch {
       toast.error("Could not clear sample data. Try again.");

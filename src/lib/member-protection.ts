@@ -5,7 +5,8 @@
  * Admin member IDs (MEM000, MEMXXX) are reserved for admins - do not change.
  */
 
-import { Member } from "@prisma/client";
+import { randomUUID } from "node:crypto";
+import { Member, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getAdminPhoneToIdMap } from "@/lib/member-protection-env";
 import { isMemberProtectionEnabled } from "@/lib/member-protection-config";
@@ -197,7 +198,53 @@ export async function logMemberModification(log: MemberAuditLog): Promise<void> 
 }
 
 /**
- * Get member ID for a new member. Uses admin-reserved ID if phone matches, else next sequential.
+ * Allocates a collision-free global primary key (`Member.id`) alongside the gym-scoped
+ * human member code (`externalCode`, e.g. MEM-610). Prevents cross-gym P2002 collisions
+ * when multiple gyms share the same member code sequence.
+ */
+export async function allocateNewMemberIdentity(
+  phone: string | null | undefined,
+  gymId: string,
+  db: Prisma.TransactionClient | typeof prisma = prisma,
+): Promise<{ id: string; externalCode: string | null }> {
+  if (!gymId) {
+    throw new Error("gymId is required to generate member ID");
+  }
+  if (phone) {
+    const adminId = getAdminMemberIdForPhone(phone);
+    if (adminId) {
+      const taken =
+        typeof db.member?.findUnique === "function"
+          ? await db.member.findUnique({ where: { id: adminId }, select: { id: true } })
+          : null;
+      if (!taken) {
+        return { id: adminId, externalCode: null };
+      }
+    }
+  }
+
+  let externalCode = await generateNextMemberCode(gymId, db);
+  if (typeof db.member?.findFirst === "function") {
+    for (let attempt = 0; attempt < 25; attempt++) {
+      const existsInGym = await db.member.findFirst({
+        where: {
+          gymId,
+          OR: [{ id: externalCode }, { externalCode }],
+        },
+        select: { id: true },
+      });
+      if (!existsInGym) break;
+      externalCode = await generateNextMemberCode(gymId, db);
+    }
+  }
+
+  const id = `mem_${randomUUID().replace(/-/g, "").slice(0, 16)}`;
+  return { id, externalCode };
+}
+
+/**
+ * Get member ID for a new member. Uses admin-reserved ID if phone matches, else next sequential
+ * (falling back to a unique mem_ ID if already used in another gym).
  */
 export async function getNextMemberId(
   phone: string | null | undefined,
@@ -208,9 +255,20 @@ export async function getNextMemberId(
   }
   if (phone) {
     const adminId = getAdminMemberIdForPhone(phone);
-    if (adminId) return adminId;
+    if (adminId) {
+      const taken = await prisma.member.findUnique({
+        where: { id: adminId },
+        select: { id: true },
+      });
+      if (!taken) return adminId;
+    }
   }
-  return generateNextMemberCode(gymId);
+  const code = await generateNextMemberCode(gymId);
+  const exists = await prisma.member.findUnique({
+    where: { id: code },
+    select: { id: true },
+  });
+  return exists ? `mem_${randomUUID().replace(/-/g, "").slice(0, 16)}` : code;
 }
 
 /**

@@ -835,7 +835,6 @@ export async function clearWorkspaceSampleDataIfActive(
   gymId: string,
   options: ClearSampleOptions = {},
 ): Promise<boolean> {
-  if (!isPublicDemoEnabled()) return false;
   const db = options.prismaClient ?? defaultPrisma;
   if (
     !gymId ||

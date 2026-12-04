@@ -453,9 +453,19 @@ export async function assertAccountPlanLimitInTx(params: {
   gymId?: string | null;
   target: "members" | "locations";
   isSuperAdmin?: boolean;
+  actorUserId?: string;
 }): Promise<void> {
   const { tx, target } = params;
   let accountId = params.accountId ?? null;
+  let isSuperAdmin = Boolean(params.isSuperAdmin);
+
+  if (!isSuperAdmin && params.actorUserId && typeof tx.user?.findUnique === "function") {
+    const actor = await tx.user.findUnique({
+      where: { id: params.actorUserId },
+      select: { isActive: true, isSuperAdmin: true },
+    });
+    isSuperAdmin = Boolean(actor?.isActive && actor?.isSuperAdmin);
+  }
 
   if (!accountId && params.gymId && typeof tx.gym?.findUnique === "function") {
     const gym = await tx.gym.findUnique({
@@ -473,7 +483,7 @@ export async function assertAccountPlanLimitInTx(params: {
 
   const entitlement = await evaluateAccountEntitlement({
     accountId,
-    isSuperAdmin: params.isSuperAdmin,
+    isSuperAdmin,
     prismaClient: tx as PrismaClient,
   });
   if (!entitlement) {
@@ -487,7 +497,7 @@ export async function assertAccountPlanLimitInTx(params: {
     );
   }
 
-  if (params.isSuperAdmin) {
+  if (isSuperAdmin) {
     return;
   }
 
