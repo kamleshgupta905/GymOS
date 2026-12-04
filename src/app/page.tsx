@@ -17,12 +17,14 @@ import {
 import { PublicSiteChrome } from "@/components/public/PublicSiteChrome";
 import { Reveal } from "@/components/marketing/reveal";
 import { Counter } from "@/components/marketing/counter";
+import { PricingPlansSection } from "@/components/marketing/PricingPlansSection";
+import type { CommercialPlanDTO } from "@/lib/saas/subscriptions";
 
 export const dynamic = "force-static";
 
 const HERO_STATS = [
-  { to: 48, suffix: "h", label: "Full-access trial" },
-  { to: 5, label: "Branch locations" },
+  { to: 48, suffix: "h", label: "Free trial (10 members)" },
+  { to: 5, label: "Paid branch tiers" },
   { to: 0, prefix: "₹", label: "Setup fee" },
   { to: 100, suffix: "%", label: "Tenant isolated" },
 ] as const;
@@ -64,43 +66,94 @@ const WORKFLOW_STEPS = [
   {
     step: "01",
     title: "Create your workspace",
-    body: "Register with Google or email in under a minute. Your isolated workspace and booking link are created instantly.",
+    body: "Register with Google or email in under a minute. Start on a 48-hour trial with 1 location and up to 10 members.",
   },
   {
     step: "02",
     title: "Run live operations",
-    body: "Onboard members, scan QR check-ins, issue GST receipts and clear renewals across up to five locations.",
+    body: "Onboard members, scan QR check-ins and issue GST receipts — then scale to up to 5 locations on paid plans.",
   },
   {
     step: "03",
     title: "Upgrade only when ready",
-    body: "Pick Starter, Growth or Pro via direct UPI. No auto-debit, and your records stay readable if you pause.",
+    body: "Pick Starter, Growth or Pro (Monthly or 1-Year) via direct UPI. No auto-debit, and records stay readable if you pause.",
   },
 ] as const;
 
-const PLANS = [
+const HOMEPAGE_PLANS: CommercialPlanDTO[] = [
   {
-    name: "Starter",
-    price: "₹999",
-    limit: "1 location · 150 active members",
+    id: "starter-monthly",
+    slug: "starter-monthly",
+    name: "Starter Monthly",
+    description: "Built for single-location neighborhood gyms getting off spreadsheets.",
+    priceInr: 999,
+    billingCycleDays: 30,
+    maxMembers: 150,
+    maxLocations: 1,
     features: ["QR attendance", "Digital receipts", "Renewal reminders"],
-    popular: false,
+    sortOrder: 1,
   },
   {
-    name: "Growth",
-    price: "₹1,999",
-    limit: "1 location · 500 active members",
+    id: "growth-monthly",
+    slug: "growth-monthly",
+    name: "Growth Monthly",
+    description: "Designed for growing gyms managing renewals, leads, and staff roles.",
+    priceInr: 1999,
+    billingCycleDays: 30,
+    maxMembers: 500,
+    maxLocations: 1,
     features: ["Everything in Starter", "Leads & overdue tracking", "Staff roles + document vault"],
-    popular: true,
+    sortOrder: 2,
   },
   {
-    name: "Pro",
-    price: "₹3,499",
-    limit: "5 locations · unlimited members",
+    id: "pro-monthly",
+    slug: "pro-monthly",
+    name: "Pro Multi-Branch",
+    description: "Full multi-branch control with unlimited members and priority support.",
+    priceInr: 3499,
+    billingCycleDays: 30,
+    maxMembers: null,
+    maxLocations: 5,
     features: ["Everything in Growth", "Cross-branch analytics", "Priority support"],
-    popular: false,
+    sortOrder: 3,
   },
-] as const;
+  {
+    id: "starter-yearly",
+    slug: "starter-yearly",
+    name: "Starter Yearly",
+    description: "Built for single-location neighborhood gyms — 1 year (2 months free).",
+    priceInr: 9990,
+    billingCycleDays: 365,
+    maxMembers: 150,
+    maxLocations: 1,
+    features: ["QR attendance", "Digital receipts", "Renewal reminders"],
+    sortOrder: 4,
+  },
+  {
+    id: "growth-yearly",
+    slug: "growth-yearly",
+    name: "Growth Yearly",
+    description: "Designed for growing gyms — 1 year (2 months free).",
+    priceInr: 19990,
+    billingCycleDays: 365,
+    maxMembers: 500,
+    maxLocations: 1,
+    features: ["Everything in Starter", "Leads & overdue tracking", "Staff roles + document vault"],
+    sortOrder: 5,
+  },
+  {
+    id: "pro-yearly",
+    slug: "pro-yearly",
+    name: "Pro Multi-Branch Yearly",
+    description: "Full multi-branch control — 1 year (2 months free).",
+    priceInr: 34990,
+    billingCycleDays: 365,
+    maxMembers: null,
+    maxLocations: 5,
+    features: ["Everything in Growth", "Cross-branch analytics", "Priority support"],
+    sortOrder: 6,
+  },
+];
 
 const FLOOR_NOTES = [
   {
@@ -474,61 +527,11 @@ export default function HomePage() {
           </div>
         </Reveal>
 
-        <div className="mt-12 grid gap-4 md:grid-cols-3">
-          {PLANS.map((plan, index) => (
-            <Reveal key={plan.name} delay={index * 90}>
-              <div
-                className={`tile tile-hover flex h-full flex-col justify-between p-6 ${
-                  plan.popular
-                    ? "border-primary/35 bg-gradient-to-b from-primary/[0.06] to-card dark:from-primary/[0.12] dark:to-transparent"
-                    : ""
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <h3 className="text-[15px] font-semibold text-foreground">{plan.name}</h3>
-                    {plan.popular && (
-                      <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-[10.5px] font-semibold text-primary">
-                        Most popular
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-4 flex items-baseline gap-1">
-                    <span className="text-[2rem] font-semibold tracking-tight text-foreground">
-                      {plan.price}
-                    </span>
-                    <span className="text-[12px] text-muted-foreground">/ 30 days</span>
-                  </p>
-                  <p className="mt-1.5 text-[12.5px] text-muted-foreground">{plan.limit}</p>
-
-                  <ul className="mt-6 space-y-2.5">
-                    {plan.features.map((feature) => (
-                      <li
-                        key={feature}
-                        className="flex items-start gap-2 text-[13px] text-muted-foreground"
-                      >
-                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-                        {feature}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <Link
-                  href="/signup"
-                  className={`mt-7 inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-[13px] font-semibold transition-all duration-300 ${
-                    plan.popular
-                      ? "bg-primary text-primary-foreground hover:opacity-90"
-                      : "border border-border text-foreground hover:border-primary/40"
-                  }`}
-                >
-                  Try free for 48 hours
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
-              </div>
-            </Reveal>
-          ))}
-        </div>
+        <PricingPlansSection
+          plans={HOMEPAGE_PLANS}
+          isAuthenticated={false}
+          variant="home-page"
+        />
       </section>
 
       {/* ---------------- Quote ---------------- */}

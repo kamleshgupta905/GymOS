@@ -14,7 +14,12 @@ import {
   type SaasSubscriptionStatus,
 } from "@prisma/client";
 import { prisma as defaultPrisma } from "@/lib/prisma";
-import { TRIAL_PASS_48H_SLUG, TRIAL_PRO_48H_SLUG } from "../../../prisma/seed-gymos";
+import {
+  TRIAL_MAX_LOCATIONS,
+  TRIAL_MAX_MEMBERS,
+  TRIAL_PASS_48H_SLUG,
+  TRIAL_PRO_48H_SLUG,
+} from "../../../prisma/seed-gymos";
 import {
   evaluateAccountEntitlement,
   type AccountEntitlementSnapshot,
@@ -247,6 +252,31 @@ export async function requireAccountOwnerOrSuperAdmin(params: {
   return { isSuperAdmin: false, isOwner: true };
 }
 
+export function resolveEffectivePlanLimits(
+  entitlement: Pick<AccountEntitlementSnapshot, "state" | "activeSubscription">,
+): { maxLocations: number | null; maxMembers: number | null } {
+  const rawMaxLocations = entitlement.activeSubscription?.maxLocations ?? null;
+  const rawMaxMembers = entitlement.activeSubscription?.maxMembers ?? null;
+
+  if (entitlement.state === "ACTIVE_TRIAL") {
+    return {
+      maxLocations:
+        typeof rawMaxLocations === "number"
+          ? Math.min(rawMaxLocations, TRIAL_MAX_LOCATIONS)
+          : TRIAL_MAX_LOCATIONS,
+      maxMembers:
+        typeof rawMaxMembers === "number"
+          ? Math.min(rawMaxMembers, TRIAL_MAX_MEMBERS)
+          : TRIAL_MAX_MEMBERS,
+    };
+  }
+
+  return {
+    maxLocations: rawMaxLocations,
+    maxMembers: rawMaxMembers,
+  };
+}
+
 export async function getAccountSubscriptionOverview(
   accountId: string,
   prismaClient: PrismaClient = defaultPrisma,
@@ -291,13 +321,15 @@ export async function getAccountSubscriptionOverview(
   const pendingRow =
     subs.find((s) => s.status === "PENDING_VERIFICATION") ?? null;
 
+  const effectiveLimits = resolveEffectivePlanLimits(entitlement);
+
   return {
     entitlement,
     usage: {
       locationsCount,
       membersCount,
-      maxLocations: entitlement.activeSubscription?.maxLocations ?? null,
-      maxMembers: entitlement.activeSubscription?.maxMembers ?? null,
+      maxLocations: effectiveLimits.maxLocations,
+      maxMembers: effectiveLimits.maxMembers,
     },
     currentSubscription: currentRow
       ? {
@@ -393,8 +425,7 @@ export async function validateAccountPlanLimits(params: {
     };
   }
 
-  const maxLocations = entitlement.activeSubscription?.maxLocations ?? null;
-  const maxMembers = entitlement.activeSubscription?.maxMembers ?? null;
+  const { maxLocations, maxMembers } = resolveEffectivePlanLimits(entitlement);
 
   if (params.target === "locations") {
     const count = await db.gym.count({ where: { accountId: params.accountId } });
@@ -403,7 +434,10 @@ export async function validateAccountPlanLimits(params: {
         allowed: false,
         current: count,
         limit: maxLocations,
-        message: `Your current plan supports up to ${maxLocations} gym location(s). Upgrade your plan in Billing to add more branches.`,
+        message:
+          entitlement.state === "ACTIVE_TRIAL"
+            ? `Your 48-hour free trial allows up to ${maxLocations} gym location. Upgrade your plan in Billing to add more branches.`
+            : `Your current plan supports up to ${maxLocations} gym location(s). Upgrade your plan in Billing to add more branches.`,
       };
     }
     return { allowed: true, current: count, limit: maxLocations };
@@ -417,7 +451,10 @@ export async function validateAccountPlanLimits(params: {
       allowed: false,
       current: count,
       limit: maxMembers,
-      message: `Your current plan supports up to ${maxMembers} active members. Upgrade your plan in Billing to add more members.`,
+      message:
+        entitlement.state === "ACTIVE_TRIAL"
+          ? `Your 48-hour free trial allows up to ${maxMembers} active members. Upgrade your plan in Billing to add more members.`
+          : `Your current plan supports up to ${maxMembers} active members. Upgrade your plan in Billing to add more members.`,
     };
   }
   return { allowed: true, current: count, limit: maxMembers };
@@ -502,15 +539,16 @@ export async function assertAccountPlanLimitInTx(params: {
     return;
   }
 
-  const maxLocations = entitlement.activeSubscription?.maxLocations ?? null;
-  const maxMembers = entitlement.activeSubscription?.maxMembers ?? null;
+  const { maxLocations, maxMembers } = resolveEffectivePlanLimits(entitlement);
 
   if (target === "locations" && maxLocations !== null) {
     const currentLocations = await tx.gym.count({ where: { accountId } });
     if (currentLocations >= maxLocations) {
       throw new SaasSubscriptionError(
         "PLAN_LIMIT_EXCEEDED",
-        `Your current plan supports up to ${maxLocations} gym location(s). Upgrade your plan in Billing to add more branches.`,
+        entitlement.state === "ACTIVE_TRIAL"
+          ? `Your 48-hour free trial allows up to ${maxLocations} gym location. Upgrade your plan in Billing to add more branches.`
+          : `Your current plan supports up to ${maxLocations} gym location(s). Upgrade your plan in Billing to add more branches.`,
         409,
       );
     }
@@ -524,7 +562,9 @@ export async function assertAccountPlanLimitInTx(params: {
     if (currentMembers >= maxMembers) {
       throw new SaasSubscriptionError(
         "PLAN_LIMIT_EXCEEDED",
-        `Your current plan supports up to ${maxMembers} active members. Upgrade your plan in Billing to add more members.`,
+        entitlement.state === "ACTIVE_TRIAL"
+          ? `Your 48-hour free trial allows up to ${maxMembers} active members. Upgrade your plan in Billing to add more members.`
+          : `Your current plan supports up to ${maxMembers} active members. Upgrade your plan in Billing to add more members.`,
         409,
       );
     }

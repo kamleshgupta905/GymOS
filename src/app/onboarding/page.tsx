@@ -253,7 +253,7 @@ function OAuthOnboardingForm() {
               Set up your gym workspace
             </h1>
             <p className="text-sm text-muted-foreground">
-              Start your 48-hour {APP_NAME} Pro trial (up to 5 locations, unlimited members)
+              Start your 48-hour {APP_NAME} free trial (1 location, up to 10 members)
             </p>
           </div>
 

@@ -165,8 +165,13 @@ describe("GymOS Phase 2 Database Foundation", () => {
   });
 
   it("provides valid SaaS plan and RBAC seed defaults", () => {
-    expect(DEFAULT_SAAS_PLANS.length).toBeGreaterThanOrEqual(3);
-    expect(DEFAULT_SAAS_PLANS.every((p) => p.priceInr > 0 && p.billingCycleDays === 30)).toBe(true);
+    expect(DEFAULT_SAAS_PLANS.length).toBeGreaterThanOrEqual(6);
+    expect(
+      DEFAULT_SAAS_PLANS.every(
+        (p) => p.priceInr > 0 && (p.billingCycleDays === 30 || p.billingCycleDays === 365),
+      ),
+    ).toBe(true);
+    expect(DEFAULT_SAAS_PLANS.some((p) => p.billingCycleDays === 365)).toBe(true);
 
     const seededRoles = new Set(DEFAULT_RBAC_ROLE_PERMISSIONS.map((r) => r.role));
     expect(seededRoles).toEqual(

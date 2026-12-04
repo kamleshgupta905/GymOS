@@ -64,6 +64,16 @@ export function OwnerBillingConsole({
   initialSelectedPlanSlug?: string;
 }) {
   const paidPlans = initialPlans.filter(plan => plan.slug !== "trial-pass-48h" && plan.priceInr > 1);
+  const monthlyPlans = React.useMemo(
+    () => paidPlans.filter((plan) => plan.billingCycleDays < 300),
+    [paidPlans],
+  );
+  const yearlyPlans = React.useMemo(
+    () => paidPlans.filter((plan) => plan.billingCycleDays >= 300),
+    [paidPlans],
+  );
+  const hasMonthlyPlans = monthlyPlans.length > 0;
+  const hasYearlyPlans = yearlyPlans.length > 0;
   const resolvedDefaultSlug = [
     initialSelectedPlanSlug,
     initialOverview.pendingSubscription?.planSlug,
@@ -71,11 +81,33 @@ export function OwnerBillingConsole({
     "growth-monthly",
   ].find(slug => paidPlans.some(plan => plan.slug === slug)) ?? paidPlans[0]?.slug ?? "";
 
+  const defaultIsYearly = yearlyPlans.some((p) => p.slug === resolvedDefaultSlug);
+  const [billingCycle, setBillingCycle] = React.useState<"monthly" | "yearly">(
+    defaultIsYearly && hasYearlyPlans ? "yearly" : "monthly",
+  );
+
+  const visiblePlans = React.useMemo(() => {
+    if (billingCycle === "yearly" && hasYearlyPlans) return yearlyPlans;
+    if (billingCycle === "monthly" && hasMonthlyPlans) return monthlyPlans;
+    return paidPlans;
+  }, [billingCycle, hasYearlyPlans, hasMonthlyPlans, yearlyPlans, monthlyPlans, paidPlans]);
+
   const [overview, setOverview] = React.useState(initialOverview);
   const paymentAvailability = usePaymentAvailability();
   const upiAvailable = paymentAvailability.data?.available === true && !paymentAvailability.error;
   const [tickets, setTickets] = React.useState(initialTickets);
   const [selectedPlanSlug, setSelectedPlanSlug] = React.useState(resolvedDefaultSlug);
+
+  function handleCycleChange(nextCycle: "monthly" | "yearly") {
+    setBillingCycle(nextCycle);
+    const targetList = nextCycle === "yearly" ? yearlyPlans : monthlyPlans;
+    if (targetList.length === 0) return;
+    const tierPrefix = selectedPlanSlug.split("-")[0];
+    const matchedTier = targetList.find((p) => p.slug.startsWith(`${tierPrefix}-`)) ?? targetList[0];
+    if (matchedTier) {
+      setSelectedPlanSlug(matchedTier.slug);
+    }
+  }
   const [order, setOrder] = React.useState<UpiOrderState>(null);
   const [utrNumber, setUtrNumber] = React.useState("");
   const [notes, setNotes] = React.useState("");
@@ -449,13 +481,78 @@ export function OwnerBillingConsole({
         </p>
       )}
 
+      {!isSuperAdmin && entitlement.state === "ACTIVE_TRIAL" && (
+        <p role="status" className="rounded-lg border border-primary/25 bg-primary/5 px-4 py-2.5 text-xs text-foreground">
+          48-hour free trial includes <strong>1 gym location</strong> and up to{" "}
+          <strong>10 members</strong>. Upgrade to a Monthly or 1-Year plan below to unlock higher capacity.
+        </p>
+      )}
+
+      {(hasMonthlyPlans || hasYearlyPlans) && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="group"
+            aria-label="Billing cycle"
+            className="inline-flex items-center rounded-full border border-border bg-card p-1 shadow-xs"
+          >
+            <button
+              type="button"
+              onClick={() => handleCycleChange("monthly")}
+              aria-pressed={billingCycle === "monthly"}
+              disabled={!hasMonthlyPlans}
+              className={`rounded-full px-4 py-1.5 text-xs font-semibold transition-all duration-200 disabled:opacity-50 ${
+                billingCycle === "monthly"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              Monthly (30 days)
+            </button>
+            <button
+              type="button"
+              onClick={() => handleCycleChange("yearly")}
+              aria-pressed={billingCycle === "yearly"}
+              disabled={!hasYearlyPlans}
+              className={`inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition-all duration-200 disabled:opacity-50 ${
+                billingCycle === "yearly"
+                  ? "bg-primary text-primary-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <span>1 Year (365 days)</span>
+              {hasYearlyPlans && (
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    billingCycle === "yearly"
+                      ? "bg-white/20 text-white"
+                      : "bg-emerald-500/15 text-emerald-700"
+                  }`}
+                >
+                  Save ~17%
+                </span>
+              )}
+            </button>
+          </div>
+          {billingCycle === "yearly" && hasYearlyPlans && (
+            <span className="text-xs font-medium text-emerald-700">
+              2 months free with annual billing
+            </span>
+          )}
+        </div>
+      )}
+
       <div className="grid gap-3 md:grid-cols-3">
-        {paidPlans.map((plan) => {
+        {visiblePlans.map((plan) => {
           const isCurrent =
             overview.currentSubscription?.planSlug === plan.slug &&
             overview.currentSubscription.status === "ACTIVE";
           const isSelected = selectedPlanSlug === plan.slug;
-          const isPopular = plan.slug === "growth-monthly";
+          const isPopular =
+            plan.slug === "growth-monthly" || plan.slug === "growth-yearly";
+          const isYearly = plan.billingCycleDays >= 300;
+          const equivalentMonthly = isYearly
+            ? Math.round(plan.priceInr / 12)
+            : null;
           return (
             <Card
               key={plan.slug}
@@ -476,13 +573,20 @@ export function OwnerBillingConsole({
                 <CardDescription>{plan.description}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-5">
-                <div className="flex items-baseline gap-1">
-                  <span className="text-3xl font-bold tracking-tight">
-                    ₹{plan.priceInr.toLocaleString("en-IN")}
-                  </span>
-                  <span className="text-xs font-normal text-muted-foreground">
-                    / {plan.billingCycleDays} days
-                  </span>
+                <div className="space-y-1">
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-3xl font-bold tracking-tight">
+                      ₹{plan.priceInr.toLocaleString("en-IN")}
+                    </span>
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {isYearly ? "/ 1 year (365 days)" : `/ ${plan.billingCycleDays} days`}
+                    </span>
+                  </div>
+                  {equivalentMonthly !== null && (
+                    <p className="text-[11px] font-medium text-emerald-700">
+                      ≈ ₹{equivalentMonthly.toLocaleString("en-IN")}/month billed annually
+                    </p>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-2 text-xs text-muted-foreground border-t border-border/70 pt-3">
                   <span>

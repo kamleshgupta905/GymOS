@@ -231,7 +231,9 @@ export function SuperAdminPlansTab({
                       ₹{Number(plan.priceInr).toLocaleString("en-IN")}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      / {plan.billingCycleDays}d
+                      {plan.billingCycleDays === 365
+                        ? "/ 1 year (365d)"
+                        : `/ ${plan.billingCycleDays}d`}
                     </span>
                   </div>
 
@@ -337,7 +339,28 @@ export function SuperAdminPlansTab({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="plan-days">Cycle (days)</Label>
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="plan-days">Cycle (days)</Label>
+                  <div className="flex items-center gap-1">
+                    {[
+                      { label: "30d", days: "30" },
+                      { label: "1 Yr", days: "365" },
+                    ].map((preset) => (
+                      <button
+                        key={preset.days}
+                        type="button"
+                        onClick={() => setForm((f) => ({ ...f, billingCycleDays: preset.days }))}
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-semibold transition-colors ${
+                          form.billingCycleDays === preset.days
+                            ? "bg-primary text-primary-foreground"
+                            : "bg-muted text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <Input
                   id="plan-days"
                   type="number"

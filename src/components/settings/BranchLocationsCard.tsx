@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Building2, Loader2, Plus } from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -175,15 +176,23 @@ export function BranchLocationsCard({ canCreate }: { canCreate: boolean }) {
             </div>
           </div>
           {feedback && (
-            <p
-              className={`text-xs ${
+            <div
+              className={`text-xs flex flex-wrap items-center gap-2 ${
                 feedback.type === "error"
                   ? "text-destructive"
                   : "text-emerald-600 dark:text-emerald-400"
               }`}
             >
-              {feedback.text}
-            </p>
+              <span>{feedback.text}</span>
+              {feedback.type === "error" && (
+                <Link
+                  href="/dashboard/billing"
+                  className="font-semibold underline text-primary hover:opacity-80"
+                >
+                  Upgrade plan →
+                </Link>
+              )}
+            </div>
           )}
           <Button type="submit" size="sm" disabled={submitting}>
             {submitting ? (

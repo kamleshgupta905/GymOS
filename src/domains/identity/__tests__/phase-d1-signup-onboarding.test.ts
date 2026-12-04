@@ -504,10 +504,10 @@ describe("Phase D1: owner signup onboarding, slug safety, OAuth compatibility, O
       slug: "trial-pro-48h",
       priceInr: 0,
       billingCycleDays: 2,
-      maxLocations: 5,
-      maxMembers: null,
+      maxLocations: 1,
+      maxMembers: 10,
       isActive: false,
-      features: ["Multi-Branch", "Unlimited Members", "Priority Support", "Full Audit Logs", "WhatsApp QR connection"],
+      features: ["1 Gym Location", "Up to 10 Members", "QR Attendance & Receipts", "Full Audit Logs", "WhatsApp QR connection"],
     });
 
     const publicCatalog = [...storedPlans.values()].filter((p) => p.isActive === true);

@@ -7,6 +7,8 @@ import { AccountMemberRole, PrismaClient } from "@prisma/client";
 
 export const TRIAL_PASS_48H_SLUG = "trial-pass-48h" as const;
 export const PREMIUM_UPGRADE_PLAN_SLUG = "pro-monthly" as const;
+export const TRIAL_MAX_MEMBERS = 10 as const;
+export const TRIAL_MAX_LOCATIONS = 1 as const;
 
 export const TRIAL_PASS_48H_PLAN = {
   slug: TRIAL_PASS_48H_SLUG,
@@ -14,14 +16,14 @@ export const TRIAL_PASS_48H_PLAN = {
   description: "Retired trial pass; retained for historical billing records",
   priceInr: 1,
   billingCycleDays: 2,
-  maxMembers: null,
-  maxLocations: 5,
+  maxMembers: TRIAL_MAX_MEMBERS,
+  maxLocations: TRIAL_MAX_LOCATIONS,
   sortOrder: 0,
   isActive: false,
   features: [
-    "Full Pro features (48 hours)",
-    "Up to 5 gym branches",
-    "Unlimited members",
+    "Full core features (48 hours)",
+    "1 gym location",
+    "Up to 10 members",
     "Instant YouPI-PG UPI activation",
   ],
 } as const;
@@ -60,21 +62,54 @@ export const DEFAULT_SAAS_PLANS = [
     sortOrder: 3,
     features: ["Multi-Branch", "Unlimited Members", "Priority Support", "Full Audit Logs"],
   },
+  {
+    slug: "starter-yearly",
+    name: "Starter Yearly",
+    description: "Single gym branch up to 150 active members — 1 year (2 months free)",
+    priceInr: 9990,
+    billingCycleDays: 365,
+    maxMembers: 150,
+    maxLocations: 1,
+    sortOrder: 4,
+    features: ["Members & Plans", "QR Attendance", "Bills & Receipts", "In-App & Android Push", "WhatsApp QR connection"],
+  },
+  {
+    slug: "growth-yearly",
+    name: "Growth Yearly",
+    description: "Single gym branch up to 500 active members — 1 year (2 months free)",
+    priceInr: 19990,
+    billingCycleDays: 365,
+    maxMembers: 500,
+    maxLocations: 1,
+    sortOrder: 5,
+    features: ["Everything in Starter", "Trainer Commissions", "Workouts & Diets", "Analytics"],
+  },
+  {
+    slug: "pro-yearly",
+    name: "Pro Multi-Branch Yearly",
+    description: "Up to 5 gym branches with unlimited members — 1 year (2 months free)",
+    priceInr: 34990,
+    billingCycleDays: 365,
+    maxMembers: null,
+    maxLocations: 5,
+    sortOrder: 6,
+    features: ["Multi-Branch", "Unlimited Members", "Priority Support", "Full Audit Logs"],
+  },
 ] as const;
 
 export const TRIAL_PRO_48H_SLUG = "trial-pro-48h" as const;
 
 export const INTERNAL_TRIAL_PLAN = {
   slug: TRIAL_PRO_48H_SLUG,
-  name: "Pro Trial (48 Hours)",
-  description: "Internal 48-hour Pro-feature trial plan (not displayed in public pricing catalog)",
+  name: "Free Trial (48 Hours)",
+  description: "Internal 48-hour trial plan (1 location, up to 10 members; not displayed in public pricing catalog)",
   priceInr: 0,
   billingCycleDays: 2,
-  maxMembers: null,
-  maxLocations: 5,
+  maxMembers: TRIAL_MAX_MEMBERS,
+  maxLocations: TRIAL_MAX_LOCATIONS,
   sortOrder: 0,
   isActive: false,
-  features: ["Multi-Branch", "Unlimited Members", "Priority Support", "Full Audit Logs", "WhatsApp QR connection"],
+  features: ["1 Gym Location", "Up to 10 Members", "QR Attendance & Receipts", "Full Audit Logs", "WhatsApp QR connection"],
 } as const;
 
 export const DEFAULT_RBAC_ROLE_PERMISSIONS: ReadonlyArray<{

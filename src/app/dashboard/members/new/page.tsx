@@ -44,6 +44,7 @@ function NewMemberForm() {
   const [loading, setLoading] = useState(false);
   const [blockedState, setBlockedState] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitErrorCode, setSubmitErrorCode] = useState<string | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const untouchedDefaultsRef = useRef<{
     admissionFee: boolean;
@@ -103,6 +104,7 @@ function NewMemberForm() {
     e.preventDefault();
     setLoading(true);
     setSubmitError(null);
+    setSubmitErrorCode(null);
 
     try {
       const response = await fetch("/api/members", {
@@ -133,6 +135,7 @@ function NewMemberForm() {
           setBlockedState(parsed.blockedState);
         }
         setSubmitError(parsed.message);
+        setSubmitErrorCode(parsed.code);
         toast.error(parsed.message);
         window.scrollTo({ top: 0, behavior: "smooth" });
       }
@@ -241,9 +244,17 @@ function NewMemberForm() {
       {submitError && !upgradeState && (
         <div
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800"
+          className="flex flex-col gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800 sm:flex-row sm:items-center sm:justify-between"
         >
-          {submitError}
+          <span>{submitError}</span>
+          {submitErrorCode === "PLAN_LIMIT_EXCEEDED" && (
+            <Link
+              href="/dashboard/billing"
+              className="inline-flex shrink-0 items-center justify-center rounded-lg bg-amber-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-amber-700 transition-colors"
+            >
+              Upgrade Plan →
+            </Link>
+          )}
         </div>
       )}
 

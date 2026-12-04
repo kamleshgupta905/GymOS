@@ -36,7 +36,7 @@ const FEATURE_GROUPS = [
     icon: BadgeCheck,
     heading: "Self-service lifecycle",
     points: [
-      "48-hour full-feature trial provisioned automatically on signup.",
+      "48-hour free trial (1 location, up to 10 members) provisioned automatically on signup.",
       "Live trial countdown and a guided workspace setup checklist.",
       "Server-authoritative expiry checks — data stays readable afterwards.",
       "Transparent UPI billing with UTR reference and manual verification.",

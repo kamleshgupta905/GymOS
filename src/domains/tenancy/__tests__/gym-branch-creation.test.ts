@@ -29,7 +29,7 @@ type MockGym = {
 
 const state = {
   currentUserId: "usr-owner",
-  accountStatus: "TRIAL" as "TRIAL" | "ACTIVE" | "SUSPENDED",
+  accountStatus: "ACTIVE" as "TRIAL" | "ACTIVE" | "SUSPENDED",
   trialExpired: false,
   maxLocations: 5 as number | null,
   users: new Map<string, MockUser>(),
@@ -40,7 +40,7 @@ const state = {
 
 function resetHarness() {
   state.currentUserId = "usr-owner";
-  state.accountStatus = "TRIAL";
+  state.accountStatus = "ACTIVE";
   state.trialExpired = false;
   state.maxLocations = 5;
   state.users = new Map([
@@ -257,7 +257,11 @@ jest.mock("@/lib/saas/entitlements", () => {
       accountId,
       accountStatus: state.accountStatus,
       isDemo: false,
-      state: state.trialExpired ? "TRIAL_EXPIRED" : "ACTIVE_TRIAL",
+      state: state.trialExpired
+        ? "TRIAL_EXPIRED"
+        : state.accountStatus === "TRIAL"
+          ? "ACTIVE_TRIAL"
+          : "ACTIVE_SUBSCRIPTION",
       canMutateWorkspace: !state.trialExpired && state.accountStatus !== "SUSPENDED",
       canAccessBilling: true,
       canSubmitPayment: true,
@@ -271,14 +275,14 @@ jest.mock("@/lib/saas/entitlements", () => {
       activeSubscription: state.trialExpired
         ? null
         : {
-            id: "sub-trial",
-            planId: "plan-trial",
-            planSlug: "trial-pro-48h",
-            planName: "Trial Pro",
+            id: state.accountStatus === "TRIAL" ? "sub-trial" : "sub-pro",
+            planId: state.accountStatus === "TRIAL" ? "plan-trial" : "plan-pro",
+            planSlug: state.accountStatus === "TRIAL" ? "trial-pro-48h" : "pro-monthly",
+            planName: state.accountStatus === "TRIAL" ? "Free Trial (48 Hours)" : "Pro Multi-Branch",
             status: "ACTIVE",
             currentPeriodStart: new Date("2026-11-25T08:00:00.000Z"),
             currentPeriodEnd: new Date("2026-11-27T10:00:00.000Z"),
-            maxMembers: null,
+            maxMembers: state.accountStatus === "TRIAL" ? 10 : null,
             maxLocations: state.maxLocations,
           },
     })),
@@ -326,11 +330,21 @@ describe("POST /api/gyms multi-branch creation", () => {
     expect(state.gyms).toHaveLength(5);
     expect(state.auditLogs).toHaveLength(4);
 
-    // 6th location exceeds trial-pro-48h / pro-monthly maxLocations=5
+    // 6th location exceeds pro-monthly maxLocations=5
     const sixth = await POST(postRequest({ name: "Branch 6", slug: "branch-6" }));
     expect(sixth.status).toBe(409);
     const err = await sixth.json();
     expect(err.code).toBe("PLAN_LIMIT_EXCEEDED");
+  });
+
+  it("blocks adding a 2nd branch during the 48-hour free trial (1 location limit)", async () => {
+    state.accountStatus = "TRIAL";
+    state.maxLocations = 1;
+    const second = await POST(postRequest({ name: "Trial Branch 2", slug: "trial-branch-2" }));
+    expect(second.status).toBe(409);
+    const err = await second.json();
+    expect(err.code).toBe("PLAN_LIMIT_EXCEEDED");
+    expect(err.error).toMatch(/48-hour free trial.*1 gym location/i);
   });
 
   it("enforces starter-monthly maxLocations=1 and prevents concurrent race creation past limit", async () => {

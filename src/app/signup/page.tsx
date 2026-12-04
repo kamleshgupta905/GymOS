@@ -261,7 +261,7 @@ function SignupForm() {
                   Create your workspace
                 </h1>
                 <p className="mt-2 text-[14px] text-muted-foreground">
-                  48 hours of full access. No card, no setup fee.
+                  48 hours free trial (1 location, up to 10 members). No card, no setup fee.
                 </p>
               </div>
 
@@ -532,7 +532,7 @@ function SignupForm() {
 
             <ul className="mt-8 space-y-3.5">
               {[
-                "48-hour full-feature trial, no card",
+                "48-hour free trial (1 location, 10 members), no card",
                 "Default membership plans ready to use",
                 "QR attendance and GST receipts",
                 "Export or preserve your data anytime",

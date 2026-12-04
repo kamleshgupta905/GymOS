@@ -314,6 +314,37 @@ export async function evaluateAccountEntitlement(params: {
 
   const policyOpts = params.isSuperAdmin ? { isSuperAdmin: true } : undefined;
 
+  const resolvedActiveSub = activeSub
+    ? (() => {
+        const isTrialCap =
+          state === "ACTIVE_TRIAL" &&
+          (activeSub.SaasPlan.slug === "trial-pro-48h" ||
+            activeSub.SaasPlan.slug === "trial-pass-48h");
+        const maxMembers = isTrialCap
+          ? typeof activeSub.SaasPlan.maxMembers === "number"
+            ? Math.min(activeSub.SaasPlan.maxMembers, 10)
+            : 10
+          : activeSub.SaasPlan.maxMembers;
+        const maxLocations = isTrialCap
+          ? typeof activeSub.SaasPlan.maxLocations === "number"
+            ? Math.min(activeSub.SaasPlan.maxLocations, 1)
+            : 1
+          : activeSub.SaasPlan.maxLocations;
+
+        return {
+          id: activeSub.id,
+          planId: activeSub.planId,
+          planSlug: activeSub.SaasPlan.slug,
+          planName: activeSub.SaasPlan.name,
+          status: activeSub.status,
+          currentPeriodStart: activeSub.currentPeriodStart,
+          currentPeriodEnd: activeSub.currentPeriodEnd,
+          maxMembers,
+          maxLocations,
+        };
+      })()
+    : null;
+
   return {
     accountId: accountRow.id,
     accountStatus: accountRow.status,
@@ -327,19 +358,7 @@ export async function evaluateAccountEntitlement(params: {
     trialStartedAt,
     trialExpiresAt,
     trialRemainingSeconds,
-    activeSubscription: activeSub
-      ? {
-          id: activeSub.id,
-          planId: activeSub.planId,
-          planSlug: activeSub.SaasPlan.slug,
-          planName: activeSub.SaasPlan.name,
-          status: activeSub.status,
-          currentPeriodStart: activeSub.currentPeriodStart,
-          currentPeriodEnd: activeSub.currentPeriodEnd,
-          maxMembers: activeSub.SaasPlan.maxMembers,
-          maxLocations: activeSub.SaasPlan.maxLocations,
-        }
-      : null,
+    activeSubscription: resolvedActiveSub,
   };
 }
 
