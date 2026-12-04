@@ -12,6 +12,7 @@ import { YoupiCheckoutButton } from "@/components/payments/YoupiCheckoutButton";
 import { PaymentMethod } from "@prisma/client";
 import { formatCurrency, formatDate } from "@/lib/utils";
 import { toast } from "sonner";
+import { extractApiError } from "@/components/saas/WorkspaceUpgradeNotice";
 
 interface Plan {
   id: string;
@@ -82,8 +83,12 @@ export default function MemberRenewPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.planId || !form.amount) {
-      toast.error("Plan and amount are required");
+    if (!form.amount || parseFloat(form.amount) <= 0) {
+      toast.error("Please enter a valid payment amount");
+      return;
+    }
+    if (!form.planId && plans.length > 0) {
+      toast.error("Please select a membership plan");
       return;
     }
     setSubmitting(true);
@@ -93,7 +98,7 @@ export default function MemberRenewPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           memberId,
-          planId: form.planId,
+          planId: form.planId || "monthly",
           amount: parseFloat(form.amount),
           paymentMethod: form.paymentMethod,
           paymentDate: form.paymentDate,
@@ -102,12 +107,12 @@ export default function MemberRenewPage() {
           notes: form.notes || null,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
         toast.success("Renewal payment recorded");
         router.push(`/dashboard/members/${memberId}`);
       } else {
-        toast.error(data.error || data.message || "Failed to record payment");
+        toast.error(extractApiError(data, "Failed to record payment", res.status).message);
       }
     } catch {
       toast.error("Failed to record payment");
@@ -156,14 +161,18 @@ export default function MemberRenewPage() {
 
       <form onSubmit={handleSubmit} className="bg-card rounded-2xl border border-border p-6 space-y-4">
         <div>
-          <label className="block text-sm font-medium mb-1">Plan *</label>
+          <label className="block text-sm font-medium mb-1">
+            Plan {plans.length > 0 ? "*" : "(Auto-created from amount if none)"}
+          </label>
           <SelectNative
-            required
+            required={plans.length > 0}
             value={form.planId}
             onChange={(e) => handlePlanChange(e.target.value)}
             className="w-full px-3 py-2 border rounded-lg"
           >
-            <option value="">Select plan</option>
+            <option value="">
+              {plans.length > 0 ? "Select plan" : "Default Monthly Plan"}
+            </option>
             {plans.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name} — {formatCurrency(p.price)}

@@ -32,4 +32,18 @@ describe("extractApiError", () => {
     expect(res.blockedState).toBeNull();
     expect(res.message).toBe("Phone already exists");
   });
+
+  it("extracts specific Zod issue messages from details instead of generic Validation failed", () => {
+    const res = extractApiError(
+      {
+        success: false,
+        error: "Validation failed",
+        code: "VALIDATION_ERROR",
+        details: [{ path: ["phone"], message: "Phone must be at least 10 digits" }],
+      },
+      "Failed to create member",
+      400,
+    );
+    expect(res.message).toBe("phone: Phone must be at least 10 digits");
+  });
 });

@@ -96,7 +96,20 @@ export function extractApiError(
     typeof obj.entitlementState === "string" ? obj.entitlementState : null;
 
   let rawMessage = fallback;
-  if (typeof obj.error === "string" && obj.error.trim()) {
+  if (
+    Array.isArray(obj.details) &&
+    obj.details.length > 0 &&
+    typeof obj.details[0] === "object" &&
+    obj.details[0] !== null &&
+    typeof (obj.details[0] as Record<string, unknown>).message === "string"
+  ) {
+    const firstIssue = obj.details[0] as { path?: unknown; message: string };
+    const field =
+      Array.isArray(firstIssue.path) && firstIssue.path.length > 0
+        ? `${String(firstIssue.path[firstIssue.path.length - 1])}: `
+        : "";
+    rawMessage = `${field}${firstIssue.message}`;
+  } else if (typeof obj.error === "string" && obj.error.trim()) {
     rawMessage = obj.error;
   } else if (
     obj.error &&

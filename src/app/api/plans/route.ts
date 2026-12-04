@@ -12,6 +12,7 @@ import {
 } from "@/lib/gym-scope";
 import { createLogger } from "@/lib/logger";
 import { ApiErrors } from "@/lib/api-handler";
+import { mapPrismaKnownError } from "@/lib/prisma-errors";
 import { enforceGymWriteEntitlement } from "@/lib/saas/entitlements";
 import { clearWorkspaceSampleDataIfActive } from "@/lib/demo/workspace-sample-data";
 
@@ -96,6 +97,8 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(plan);
   } catch (error) {
+    const prismaError = mapPrismaKnownError(error);
+    if (prismaError) return prismaError;
     logger.error("Plan POST error:", error as Error);
     return ApiErrors.internal("Failed to create plan");
   }

@@ -5,6 +5,7 @@ import { MemberStatus, Membership, Prisma } from "@prisma/client";
 import { todayIST, addDaysIST, toDateOnlyIST } from "@/lib/date-only";
 import { BUSINESS_RULES, getMembershipDuration } from "@/lib/business-rules";
 import { logAction } from "@/lib/audit-logger";
+import { resolveOrCreateGymPlan } from "./plan-resolution";
 
 type DbClient = Prisma.TransactionClient | typeof prisma;
 
@@ -76,24 +77,13 @@ export async function createOrExtendMembership(
       throw new Error("Member not found for membership");
     }
 
-    // Fetch plan and current membership in parallel for better performance
+    // Resolve an existing gym-scoped plan or safely auto-create one with a unique ID
     const [plan, currentMembership] = await Promise.all([
-      db.plan.findFirst({ where: { id: planId, gymId } }).then(async (p) => {
-        if (!p) {
-          // Auto-create the plan if it doesn't exist (especially for "monthly")
-          return db.plan.create({
-            data: {
-              id: planId,
-              gymId,
-              name: planId === "monthly" ? "Monthly" : planId,
-              durationDays: 30,
-              price: amount,
-              description: planId === "monthly" ? "Standard monthly membership" : `Auto-created plan: ${planId}`,
-              isActive: true,
-            },
-          });
-        }
-        return p;
+      resolveOrCreateGymPlan(db, {
+        gymId,
+        planId,
+        amount,
+        duration,
       }),
       db.membership.findFirst({
         where: { memberId, gymId },

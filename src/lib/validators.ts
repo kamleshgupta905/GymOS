@@ -4,8 +4,12 @@ import { MemberStatus, Gender, PaymentMethod, PaymentStatus, AttendanceMethod, W
 // ============ MEMBER VALIDATORS ============
 
 export const createMemberSchema = z.object({
-  name: z.string().min(1, "Name is required").max(100),
-  phone: z.string().min(10, "Phone must be at least 10 digits").max(15),
+  name: z.string().trim().min(1, "Name is required").max(100),
+  phone: z
+    .string()
+    .trim()
+    .min(10, "Phone must be at least 10 digits")
+    .max(20, "Phone number is too long"),
   email: z.string().email("Invalid email").optional().or(z.literal("")),
   // The UI sends "" when no gender is picked; treat that as "not provided".
   gender: z.nativeEnum(Gender).optional().or(z.literal("").transform(() => undefined)),
@@ -27,7 +31,16 @@ export const createMemberSchema = z.object({
   startDate: z
     .string()
     .refine((v) => !Number.isNaN(Date.parse(v)), "Invalid start date"),
-  amount: z.number().positive("Amount must be positive").or(z.string().transform((val) => parseFloat(val))),
+  amount: z.preprocess(
+    (val) => {
+      if (typeof val === "string") {
+        const trimmed = val.trim();
+        return trimmed === "" ? 0 : Number(trimmed);
+      }
+      return val;
+    },
+    z.number({ error: "Please enter a valid payment amount" }).finite().min(0, "Amount cannot be negative"),
+  ),
   
   // Payment
   paymentMethod: z.nativeEnum(PaymentMethod),
@@ -37,7 +50,13 @@ export const createMemberSchema = z.object({
   packageDuration: z.string().max(50).optional().or(z.literal("")),
   isPersonalTrainer: z.boolean().optional(),
   friendsFamilyDiscount: z.boolean().optional(),
-  monthlyRate: z.number().positive().optional().or(z.string().transform((val) => parseFloat(val)).optional()),
+  monthlyRate: z.preprocess(
+    (val) => {
+      if (val === "" || val === null || val === undefined) return undefined;
+      return typeof val === "string" ? Number(val) : val;
+    },
+    z.number().finite().positive("Monthly rate must be greater than 0").optional(),
+  ),
   studentOrGymfloPlan: z.boolean().optional(),
   /** @deprecated Use studentOrGymfloPlan; accepted for older clients */
   studentOrGymbroPlan: z.boolean().optional(),
@@ -48,8 +67,8 @@ export const createMemberSchema = z.object({
 }));
 
 export const updateMemberSchema = z.object({
-  name: z.string().min(1).max(100).optional(),
-  phone: z.string().min(10).max(15).optional(),
+  name: z.string().trim().min(1).max(100).optional(),
+  phone: z.string().trim().min(10).max(20).optional(),
   email: z.string().email().optional().or(z.literal("")),
   // The UI sends "" when no gender is picked; treat that as "not provided".
   gender: z.nativeEnum(Gender).optional().or(z.literal("").transform(() => undefined)),

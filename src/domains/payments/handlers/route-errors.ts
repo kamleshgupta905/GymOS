@@ -1,14 +1,26 @@
+import { z } from "zod";
 import { successResponse } from "@/lib/api-response";
 import { ApiErrors } from "@/lib/api-handler";
 import { BusinessRuleViolation } from "@/lib/crud-business-validation";
 import { PermissionError } from "@/lib/permissions";
 import { createLogger } from "@/lib/logger";
+import { mapPrismaKnownError } from "@/lib/prisma-errors";
+import { SaasSubscriptionError } from "@/lib/saas/subscriptions";
 
 const logger = createLogger("api-payments");
 
 export function mapCreatePaymentRouteError(error: unknown) {
   if (error instanceof PermissionError) {
     return ApiErrors.permissionDenied("canEditPayments");
+  }
+  if (error instanceof SaasSubscriptionError) {
+    return ApiErrors.validationError(error.message);
+  }
+  if (error instanceof z.ZodError) {
+    return ApiErrors.validationError(
+      error.issues[0]?.message || "Invalid payment details",
+      error.issues,
+    );
   }
   if (error instanceof BusinessRuleViolation && error.code === "PAYMENT_DUPLICATE") {
     try {
@@ -35,6 +47,10 @@ export function mapCreatePaymentRouteError(error: unknown) {
   }
   if (error instanceof BusinessRuleViolation) {
     return ApiErrors.businessRule(error.message, error.code);
+  }
+  const prismaError = mapPrismaKnownError(error);
+  if (prismaError) {
+    return prismaError;
   }
   logger.error("Error creating payment:", error as Error);
   return ApiErrors.internal("Failed to create payment");

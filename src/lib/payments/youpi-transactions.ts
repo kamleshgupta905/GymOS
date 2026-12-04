@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { createOrExtendMembership } from "@/lib/services/membership.service";
 import { toDateOnlyIST } from "@/lib/date-only";
 import { clearWorkspaceSampleDataIfActive } from "@/lib/demo/workspace-sample-data";
+import { resolveOrCreateGymPlan } from "@/lib/services/plan-resolution";
 import { createLogger } from "@/lib/logger";
 import { processYoupiPgLiveWebhook } from "@/lib/saas/payment-orders";
 import { SaasPaymentProviderError } from "@/lib/saas/payment-provider";
@@ -426,6 +427,12 @@ export async function settleYoupiTransaction(input: {
       const dateOnly = toDateOnlyIST(new Date());
       await clearWorkspaceSampleDataIfActive(existing.gymId, { excludeMemberId: existing.memberId });
 
+      const resolvedPlan = await resolveOrCreateGymPlan(tx, {
+        gymId: existing.gymId,
+        planId: existing.planId,
+        amount: Number(existing.amount),
+      });
+
       const payment = await tx.payment.create({
         data: {
           memberId: existing.memberId,
@@ -438,7 +445,7 @@ export async function settleYoupiTransaction(input: {
           receivedById: actorUserId,
           receivedAt: dateOnly,
           paymentDate: dateOnly,
-          planId: existing.planId,
+          planId: resolvedPlan.id,
           source: "MANUAL",
           month: dateOnly.getMonth() + 1,
           year: dateOnly.getFullYear(),
@@ -449,7 +456,7 @@ export async function settleYoupiTransaction(input: {
         {
           memberId: existing.memberId,
           gymId: existing.gymId,
-          planId: existing.planId,
+          planId: resolvedPlan.id,
           amount: Number(existing.amount),
           paymentDate: dateOnly,
           userId: actorUserId,

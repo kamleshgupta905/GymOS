@@ -13,7 +13,7 @@ import {
   resolveGymIdForUser,
 } from "@/lib/gym-scope";
 import { createLogger } from "@/lib/logger";
-import { inferPlanFromAmount } from "@/lib/services/plan-inference";
+import { resolveOrCreateGymPlan } from "@/lib/services/plan-resolution";
 import { createOrExtendMembership } from "@/lib/services/membership.service";
 import { addDaysIST, todayIST, toDateOnlyIST } from "@/lib/date-only";
 import { ApiErrors } from "@/lib/api-handler";
@@ -95,8 +95,13 @@ export async function fixMissingMembershipsHandler(request: NextRequest) {
       try {
         const paymentDate = toDateOnlyIST(payment.receivedAt);
         const amount = Number(payment.amount);
-        const inferred = inferPlanFromAmount(amount);
-        const durationDays = inferred.durationDays;
+        const plan = await resolveOrCreateGymPlan(prisma, {
+          gymId: payment.gymId,
+          planId: payment.planId,
+          amount,
+          duration: payment.duration,
+        });
+        const durationDays = plan.durationDays;
         const expectedEndDate = addDaysIST(paymentDate, durationDays - 1);
 
         if (expectedEndDate < today) {
@@ -112,16 +117,6 @@ export async function fixMissingMembershipsHandler(request: NextRequest) {
 
         if (existingMembership) {
           skipped++;
-          continue;
-        }
-
-        const plan = await prisma.plan.findFirst({
-          where: { id: inferred.planId, gymId: payment.gymId },
-        });
-
-        if (!plan) {
-          logger.error(`Plan not found: ${inferred.planId}`);
-          errors++;
           continue;
         }
 
@@ -141,7 +136,7 @@ export async function fixMissingMembershipsHandler(request: NextRequest) {
           member: payment.Member.name,
           amount: payment.amount,
           paymentDate: payment.receivedAt,
-          inferredPlan: inferred.planId,
+          inferredPlan: plan.name,
           membershipCreated: {
             startDate: membership.startDate,
             endDate: membership.endDate,

@@ -8,6 +8,7 @@ import { logAction } from "@/lib/audit-logger";
 import { createPayment } from "./payment.service";
 import { BUSINESS_RULES } from "@/lib/business-rules";
 import { inferPlanFromAmount } from "./plan-inference";
+import { resolveOrCreateGymPlan } from "./plan-resolution";
 import { assertAccountPlanLimitInTx } from "@/lib/saas/subscriptions";
 import {
   validateMemberDisplayName,
@@ -90,21 +91,14 @@ export async function createAdmission(
     throw new Error(`Phone ${phone} already belongs to ${existingPhone.name}. Use renewal for existing member.`);
   }
   
-  // Determine plan from amount paid (primary admission rule)
-  const activePlans = await prisma.plan.findMany({
-    where: { isActive: true, gymId },
-    select: { id: true, durationDays: true, price: true },
-  });
-  const selectedPlan = planId ? activePlans.find((p) => p.id === planId) : undefined;
-  const inferred = inferPlanFromAmount(
+  // Resolve a gym-scoped plan from selected ID or amount (never rely on hardcoded global "monthly").
+  const resolvedPlan = await resolveOrCreateGymPlan(prisma, {
+    gymId,
+    planId,
     amount,
-    activePlans.map((p) => ({
-      id: p.id,
-      durationDays: p.durationDays,
-      price: Number(p.price),
-    }))
-  );
-  const resolvedPlanId = selectedPlan?.id || inferred.planId || planId || BUSINESS_RULES.PLAN.DEFAULT_PLAN_ID;
+    duration,
+  });
+  const resolvedPlanId = resolvedPlan.id;
   
   const paymentDateOnly = toDateOnlyIST(paymentDate);
   validatePaymentCreateContext({ amount, paymentDate: paymentDateOnly });

@@ -15,7 +15,7 @@ import { createOrExtendMembership } from "./membership.service";
 import { resolveOverdueOnPayment } from "@/domains/collections/services/overdue.service";
 import { logAction } from "@/lib/audit-logger";
 import { createLogger } from "@/lib/logger";
-import { inferPlanFromAmount } from "./plan-inference";
+import { resolveOrCreateGymPlan } from "./plan-resolution";
 
 const logger = createLogger("lib-services");
 
@@ -177,6 +177,13 @@ export async function createPayment(
       );
     }
 
+    const resolvedPlan = await resolveOrCreateGymPlan(db, {
+      gymId,
+      planId,
+      amount,
+      duration,
+    });
+
     const payment = await db.payment.create({
       data: {
         memberId,
@@ -186,7 +193,7 @@ export async function createPayment(
         receivedById: userId,
         receivedAt: dateOnly,
         paymentDate: dateOnly,
-        planId,
+        planId: resolvedPlan.id,
         duration,
         notes,
         reference: reference ?? undefined,
@@ -224,34 +231,13 @@ export async function createPayment(
             : "Payment failed - needs investigation",
         });
       } else {
-        // Only COMPLETED/REFUNDED payments create memberships
-        // BUSINESS RULE: If planId is missing or invalid (duration string), infer from amount
-        // This ensures memberships are always created for payments
-        // Duration strings like "1 Month Renewal", "New Admission" are NOT valid planIds
-        const invalidPlanIdPatterns = [
-          /renewal/i, /admission/i, /month/i, /monthly/i, /quarterly/i, 
-          /yearly/i, /annual/i, /days?$/i
-        ];
-        const isInvalidPlanId = !planId || invalidPlanIdPatterns.some(p => p.test(planId));
-        
-        let resolvedPlanId = planId;
-        let resolvedDuration = duration;
-        
-        if (isInvalidPlanId) {
-          const inferred = inferPlanFromAmount(amount);
-          resolvedPlanId = inferred.planId;
-          resolvedDuration = duration || `${inferred.durationDays} days`;
-          
-          logger.info(
-            `[PAYMENT] planId "${planId}" is invalid/missing, inferred ${inferred.planId} from amount ₹${amount}`
-          );
-        }
+        const resolvedDuration = duration || `${resolvedPlan.durationDays} days`;
 
         const membershipResult = await createOrExtendMembership(
           {
             memberId,
             gymId,
-            planId: resolvedPlanId,
+            planId: resolvedPlan.id,
             amount,
             paymentDate: dateOnly,
             duration: resolvedDuration,

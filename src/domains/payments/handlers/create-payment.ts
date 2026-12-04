@@ -28,7 +28,7 @@ const createPaymentBodySchema = z.object({
   amount: z.coerce.number().positive(),
   paymentMethod: paymentMethodEnum.transform((v) => v as PaymentMethodValue),
   paymentDate: z.coerce.date(),
-  planId: z.string().min(1),
+  planId: z.string().optional().default(""),
   duration: z.string().max(100).optional().nullable(),
   notes: z.string().max(2000).optional().nullable(),
   reference: z.string().max(200).optional().nullable(),

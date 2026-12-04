@@ -8,6 +8,8 @@ import { createLogger } from "@/lib/logger";
 import { ApiErrors } from "@/lib/api-handler";
 import { successResponse } from "@/lib/api-response";
 import { requireAuthorizedGymContext } from "@/lib/rbac/route-guard";
+import { mapPrismaKnownError } from "@/lib/prisma-errors";
+import { BusinessRuleViolation } from "@/lib/crud-business-validation";
 
 const logger = createLogger("api-members");
 
@@ -48,6 +50,11 @@ export async function PUT(
     if (authCtx instanceof NextResponse) return authCtx;
     return updateMemberHandler(request, { id }, getMemberService());
   } catch (error) {
+    if (error instanceof BusinessRuleViolation) {
+      return ApiErrors.businessRule(error.message, error.code);
+    }
+    const prismaError = mapPrismaKnownError(error);
+    if (prismaError) return prismaError;
     logger.error("Error updating Member:", error as Error);
     return ApiErrors.internal("Failed to update member");
   }
@@ -68,6 +75,11 @@ export async function DELETE(
     if (authCtx instanceof NextResponse) return authCtx;
     return deleteMemberHandler(request, { id }, getMemberService());
   } catch (error) {
+    if (error instanceof BusinessRuleViolation) {
+      return ApiErrors.businessRule(error.message, error.code);
+    }
+    const prismaError = mapPrismaKnownError(error);
+    if (prismaError) return prismaError;
     logger.error("Error deleting Member:", error as Error);
     return ApiErrors.internal("Failed to delete member");
   }

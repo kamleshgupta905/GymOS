@@ -8,10 +8,11 @@ import { admitMemberWithPayment, AdmitMemberError } from "../services/admit-memb
 import type { MemberApiDetailDTO } from "../types";
 import { publishDomainEvent } from "@/lib/platform/outbox";
 import { SaasSubscriptionError } from "@/lib/saas/subscriptions";
+import { mapPrismaKnownError } from "@/lib/prisma-errors";
 
 export async function admitMemberHandler(
   req: NextRequest
-): Promise<NextResponse<MemberApiDetailDTO | { error: string; code?: string }>> {
+): Promise<NextResponse> {
   try {
     const { gymId, userId, isSuperAdmin } = await getGymContext(req);
     const json = await req.json().catch(() => null);
@@ -45,11 +46,13 @@ export async function admitMemberHandler(
       );
     }
     if (e instanceof z.ZodError) {
-      return ApiErrors.validationError("Validation failed", e.issues);
+      const firstIssue = e.issues[0];
+      const msg = firstIssue?.message || "Please check the highlighted form fields";
+      return ApiErrors.validationError(msg, e.issues);
     }
     if (e instanceof AdmitMemberError) {
       if (e.code === "DUPLICATE_PHONE") {
-        return ApiErrors.validationError(e.message);
+        return ApiErrors.duplicate(e.message);
       }
       return ApiErrors.validationError(e.message);
     }
@@ -78,6 +81,10 @@ export async function admitMemberHandler(
         }
       }
       return ApiErrors.businessRule(e.message, e.code);
+    }
+    const prismaError = mapPrismaKnownError(e);
+    if (prismaError) {
+      return prismaError;
     }
     throw e;
   }

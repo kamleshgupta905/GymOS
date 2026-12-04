@@ -3,7 +3,7 @@ import { MemberStatus } from "@prisma/client";
 import { allocateNewMemberIdentity } from "@/lib/member-protection";
 import { logAction } from "@/lib/audit-logger";
 import { createPayment } from "@/lib/services/payment.service";
-import { inferPlanFromAmount } from "@/lib/services/plan-inference";
+import { resolveOrCreateGymPlan } from "@/lib/services/plan-resolution";
 import {
   validateMemberDisplayName,
   validateMemberPhoneDigits,
@@ -82,24 +82,6 @@ export async function admitMemberWithPayment(
     throw new AdmitMemberError("Payment amount is required for new admissions", "VALIDATION");
   }
 
-  const activePlans = await prisma.plan.findMany({
-    where: { isActive: true, gymId: ctx.gymId },
-    select: { id: true, durationDays: true, price: true },
-  });
-  // Prefer explicitly selected plan when valid for this gym; otherwise infer from plan amount.
-  const selectedPlan = providedPlanId
-    ? activePlans.find((p) => p.id === providedPlanId)
-    : undefined;
-  const inferredPlan = inferPlanFromAmount(
-    planAmount > 0 ? planAmount : totalPaymentAmount,
-    activePlans.map((p) => ({
-      id: p.id,
-      durationDays: p.durationDays,
-      price: Number(p.price),
-    }))
-  );
-  const resolvedPlanId = selectedPlan?.id || inferredPlan.planId || providedPlanId || "monthly";
-
   const start = normalizeStorageCalendarDate(startDate);
   validatePaymentCreateContext({ amount: totalPaymentAmount, paymentDate: start });
 
@@ -123,6 +105,13 @@ export async function admitMemberWithPayment(
       target: "members",
       isSuperAdmin: ctx.isSuperAdmin,
       actorUserId: ctx.userId,
+    });
+
+    const resolvedPlan = await resolveOrCreateGymPlan(tx, {
+      gymId: ctx.gymId,
+      planId: providedPlanId,
+      amount: planAmount > 0 ? planAmount : totalPaymentAmount,
+      duration: packageDuration || null,
     });
 
     const identity = await allocateNewMemberIdentity(phone, ctx.gymId, tx);
@@ -151,7 +140,7 @@ export async function admitMemberWithPayment(
         amount: totalPaymentAmount,
         paymentMethod,
         paymentDate: start,
-        planId: resolvedPlanId,
+        planId: resolvedPlan.id,
         duration: packageDuration || null,
         userId: ctx.userId,
         notes: paymentNotes.length > 0 ? paymentNotes.join("; ") : undefined,

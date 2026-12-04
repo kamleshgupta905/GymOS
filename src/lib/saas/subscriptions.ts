@@ -22,6 +22,7 @@ import {
 import { emitSaasLifecycleNotification } from "./notifications";
 import { isSlugUniqueViolation } from "@/lib/tenancy/slug-service";
 import { validateExplicitGymSlug } from "@/lib/tenancy/slug-validation";
+import { ensureGymStarterPlans } from "@/lib/services/plan-resolution";
 
 export class SaasSubscriptionError extends Error {
   readonly statusCode: number;
@@ -605,6 +606,8 @@ export async function createGymBranchForAccount(params: {
       }
       throw error;
     }
+
+    await ensureGymStarterPlans(tx, created.id);
 
     if (params.actorUserId && typeof tx.auditLog?.create === "function") {
       await tx.auditLog.create({

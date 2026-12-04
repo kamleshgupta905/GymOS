@@ -8,11 +8,14 @@ import { MemberProtectionError, logMemberModification } from "@/lib/member-prote
 import { BusinessRuleViolation } from "@/lib/crud-business-validation";
 
 const updateMemberBodySchema = z.object({
-  name: z.string().min(1).max(100).optional(),
-  phone: z.string().min(10).max(15).optional(),
+  name: z.string().trim().min(1).max(100).optional(),
+  phone: z.string().trim().min(10).max(20).optional(),
   email: z.union([z.string().email(), z.literal("")]).optional().nullable(),
   gender: z.string().max(50).optional().nullable(),
-  dateOfBirth: z.coerce.date().optional().nullable(),
+  dateOfBirth: z
+    .union([z.literal("").transform(() => null), z.coerce.date()])
+    .optional()
+    .nullable(),
   address: z.string().max(500).optional().nullable(),
   emergencyContact: z.string().max(100).optional().nullable(),
   status: z.enum(["ACTIVE", "EXPIRED"]).optional(),

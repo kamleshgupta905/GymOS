@@ -11,6 +11,7 @@ import {
 import { TRIAL_PRO_48H_SLUG } from "../../../prisma/seed-gymos";
 import { emitSaasLifecycleNotification } from "@/lib/saas/notifications";
 import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal/content";
+import { ensureGymStarterPlans } from "@/lib/services/plan-resolution";
 
 export function normalizeAuthEmail(email: string): string {
   return email.trim().toLowerCase();
@@ -222,6 +223,8 @@ export async function provisionOwnerAccountWithWorkspace(
             publicBookSlug: resolvedSlug,
           },
         });
+
+        await ensureGymStarterPlans(tx, gym.id);
 
         const subscription = await tx.saasSubscription.create({
           data: {
