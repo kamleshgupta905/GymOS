@@ -361,17 +361,23 @@ export default function EmployeesPage() {
                     <div className="flex items-center justify-end gap-2">
                       <Button
                         type="button"
+                        variant="ghost"
+                        size="icon"
                         onClick={() => handleOpenForm(user)}
-                        className="text-blue-600 hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-200"
+                        className="text-blue-600 hover:bg-blue-50 hover:text-blue-800"
+                        title="Edit employee"
                       >
                         <Edit className="h-4 w-4" />
                       </Button>
                       {user.role !== "ADMIN" && user.id !== session?.user?.id && (
                         <Button
                           type="button"
+                          variant="ghost"
+                          size="icon"
                           onClick={() => handleDelete(user.id)}
                           disabled={isQueued(`delete-user:${user.id}`)}
-                          className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-200"
+                          className="text-red-600 hover:bg-red-50 hover:text-red-800"
+                          title="Delete employee"
                         >
                           {deletingUserId === user.id ? (
                             <Loader2 className="h-4 w-4 animate-spin" />
@@ -438,6 +444,8 @@ export default function EmployeesPage() {
               </h2>
               <Button
                 type="button"
+                variant="ghost"
+                size="icon"
                 onClick={handleCloseForm}
                 className="text-muted-foreground hover:text-foreground"
               >
@@ -549,8 +557,9 @@ export default function EmployeesPage() {
               <div className="flex items-center justify-end gap-3 pt-4 border-t border-border">
                 <Button
                   type="button"
+                  variant="outline"
                   onClick={handleCloseForm}
-                  className="px-4 py-2 text-foreground bg-muted rounded-lg hover:bg-muted/80 transition-colors"
+                  className="px-4 py-2"
                 >
                   Cancel
                 </Button>

@@ -59,13 +59,20 @@ export default function MemberRenewPage() {
       .then(([memberRes, plansData]) => {
         const data = memberRes.data ?? memberRes;
         setMember(data);
-        setPlans(plansData);
-        const current = data.Membership?.[0];
+        const safePlans: Plan[] = Array.isArray(plansData) ? plansData : [];
+        setPlans(safePlans);
+        const current = data?.Membership?.[0];
         if (current) {
           setForm((f) => ({
             ...f,
             planId: current.Plan.id,
-            amount: current.Plan.price,
+            amount: String(current.Plan.price),
+          }));
+        } else if (safePlans.length > 0) {
+          setForm((f) => ({
+            ...f,
+            planId: f.planId || safePlans[0].id,
+            amount: f.amount || String(safePlans[0].price),
           }));
         }
       })
@@ -77,7 +84,7 @@ export default function MemberRenewPage() {
     setForm({
       ...form,
       planId,
-      amount: plan ? plan.price : form.amount,
+      amount: plan ? String(plan.price) : form.amount,
     });
   };
 
@@ -98,7 +105,7 @@ export default function MemberRenewPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           memberId,
-          planId: form.planId || "monthly",
+          planId: form.planId || "",
           amount: parseFloat(form.amount),
           paymentMethod: form.paymentMethod,
           paymentDate: form.paymentDate,

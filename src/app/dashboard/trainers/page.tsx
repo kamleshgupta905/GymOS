@@ -48,8 +48,8 @@ export default function TrainersPage() {
   const [commissions, setCommissions] = useState<Commission[]>([]);
   const [summary, setSummary] = useState<CommissionSummary | null>(null);
   const [loading, setLoading] = useState(true);
-  const [selectedMonth, setSelectedMonth] = useState<number>(new Date().getMonth() + 1);
-  const [selectedYear, setSelectedYear] = useState<number>(new Date().getFullYear());
+  const [selectedMonth, setSelectedMonth] = useState<string>(String(new Date().getMonth() + 1));
+  const [selectedYear, setSelectedYear] = useState<string>(String(new Date().getFullYear()));
   const [filterPaid, setFilterPaid] = useState<string>('all');
   const [payingCommissionId, setPayingCommissionId] = useState<string | null>(null);
   const { enqueueAction, isQueued } = useActionQueue();
@@ -60,8 +60,8 @@ export default function TrainersPage() {
     try {
       setLoading(true);
       const params = new URLSearchParams();
-      if (selectedMonth) params.append('month', selectedMonth.toString());
-      if (selectedYear) params.append('year', selectedYear.toString());
+      if (selectedMonth) params.append('month', selectedMonth);
+      if (selectedYear) params.append('year', selectedYear);
       if (filterPaid !== 'all') params.append('isPaid', filterPaid);
 
       const response = await fetch(`/api/trainers/commissions?${params}`);
@@ -151,12 +151,12 @@ export default function TrainersPage() {
             <label className="block text-sm font-medium mb-2">Month</label>
             <SelectNative
               value={selectedMonth}
-              onChange={(e) => setSelectedMonth(parseInt(e.target.value))}
-              className="w-full p-2 border rounded"
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="w-full px-3 py-2 border border-border rounded-lg"
             >
               <option value="">All Months</option>
               {monthNames.map((month, index) => (
-                <option key={index} value={index + 1}>{month}</option>
+                <option key={index} value={String(index + 1)}>{month}</option>
               ))}
             </SelectNative>
           </div>
@@ -164,12 +164,12 @@ export default function TrainersPage() {
             <label className="block text-sm font-medium mb-2">Year</label>
             <SelectNative
               value={selectedYear}
-              onChange={(e) => setSelectedYear(parseInt(e.target.value))}
-              className="w-full p-2 border rounded"
+              onChange={(e) => setSelectedYear(e.target.value)}
+              className="w-full px-3 py-2 border border-border rounded-lg"
             >
               <option value="">All Years</option>
               {[2024, 2025, 2026, 2027].map(year => (
-                <option key={year} value={year}>{year}</option>
+                <option key={year} value={String(year)}>{year}</option>
               ))}
             </SelectNative>
           </div>
@@ -178,7 +178,7 @@ export default function TrainersPage() {
             <SelectNative
               value={filterPaid}
               onChange={(e) => setFilterPaid(e.target.value)}
-              className="w-full p-2 border rounded"
+              className="w-full px-3 py-2 border border-border rounded-lg"
             >
               <option value="all">All</option>
               <option value="true">Paid</option>
@@ -253,9 +253,12 @@ export default function TrainersPage() {
                   <td className="px-6 py-4">
                     {!commission.isPaid && (
                       <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
                         onClick={() => markAsPaid(commission.id)}
                         disabled={isQueued(`mark-commission-paid:${commission.id}`)}
-                        className="text-blue-600 hover:text-blue-800 text-sm font-medium"
+                        className="border-blue-200 text-blue-700 hover:bg-blue-50 hover:text-blue-800 text-sm font-medium"
                       >
                         {payingCommissionId === commission.id || isQueued(`mark-commission-paid:${commission.id}`) ? (
                           <span className="inline-flex items-center gap-1.5">

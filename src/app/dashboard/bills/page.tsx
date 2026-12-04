@@ -192,11 +192,11 @@ export default function BillsPage() {
             />
           </div>
           <div className="relative">
-            <Filter className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-muted-foreground" />
+            <Filter className="pointer-events-none absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-muted-foreground" />
             <SelectNative
               value={filterProgram}
               onChange={(e) => setFilterProgram(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 border border-input rounded-xl focus:ring-2 focus:ring-ring focus:border-ring transition-all duration-200 bg-background text-foreground font-medium appearance-none"
+              className="w-full pl-10 pr-4 py-2.5 border border-input rounded-xl focus:ring-2 focus:ring-ring focus:border-ring transition-all duration-200 bg-background text-foreground font-medium"
             >
               <option value="ALL">All Programs</option>
               <option value="MAINTENANCE">Maintenance</option>
@@ -351,6 +351,8 @@ export default function BillsPage() {
                         </Link>
                         <Button
                           type="button"
+                          variant="ghost"
+                          size="icon"
                           onClick={() => window.open(`/api/bills/${bill.id}/pdf`, "_blank")}
                           className="text-purple-600 hover:text-purple-700 font-semibold transition-colors p-2 hover:bg-purple-50 rounded-lg"
                           title="Download PDF"
@@ -359,6 +361,8 @@ export default function BillsPage() {
                         </Button>
                         <Button
                           type="button"
+                          variant="ghost"
+                          size="icon"
                           onClick={() => window.open(`/dashboard/bills/${bill.id}/print`, "_blank")}
                           className="text-green-600 hover:text-green-700 font-semibold transition-colors p-2 hover:bg-green-50 rounded-lg"
                           title="Print Bill"

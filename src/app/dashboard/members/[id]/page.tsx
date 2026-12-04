@@ -303,11 +303,13 @@ export default function MemberDetailPage() {
         ) : (
           <div className="flex gap-2">
             <Button
+              type="button"
+              variant="outline"
               onClick={() => {
                 setEditing(false);
                 fetchMember();
               }}
-              className="inline-flex items-center gap-2 bg-transparent border border-border text-foreground px-5 py-2.5 rounded-xl hover:bg-muted transition-colors font-semibold shadow-none"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl font-semibold shadow-none"
             >
               <X className="h-4 w-4" />
               Cancel
@@ -360,8 +362,11 @@ export default function MemberDetailPage() {
               </label>
               {!editing && editingField !== "name" && (
                 <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => handleStartEditField("name", member.name)}
-                  className="text-sm text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50/50 border border-blue-200/50 hover:bg-blue-100 hover:border-blue-300 transition-all"
+                  className="text-sm text-blue-700 hover:text-blue-800 font-semibold flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50/70 border-blue-200 hover:bg-blue-100 hover:border-blue-300 transition-all"
                   title="Edit field"
                 >
                   <Pencil className="h-4 w-4" />
@@ -375,7 +380,7 @@ export default function MemberDetailPage() {
                 required
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
+                className="w-full px-4 py-2.5 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
               />
             ) : editingField === "name" ? (
               <div className="flex items-center gap-2">
@@ -384,19 +389,22 @@ export default function MemberDetailPage() {
                   required
                   value={fieldValue}
                   onChange={(e) => setFieldValue(e.target.value)}
-                  className="flex-1 px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
+                  className="flex-1 px-4 py-2.5 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
                   autoFocus
                 />
                 <Button
+                  type="button"
                   onClick={() => handleSaveField("name")}
                   disabled={saving}
-                  className="px-3 py-3 bg-blue-600 text-primary-foreground rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-50 text-sm font-semibold"
+                  className="px-3 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-50 text-sm font-semibold"
                 >
                   <Save className="h-4 w-4" />
                 </Button>
                 <Button
+                  type="button"
+                  variant="outline"
                   onClick={handleCancelEditField}
-                  className="px-3 py-3 border border-border rounded-xl hover:bg-muted transition-colors text-sm font-semibold"
+                  className="px-3 py-2.5 rounded-xl text-sm font-semibold"
                 >
                   <X className="h-4 w-4" />
                 </Button>
@@ -413,8 +421,11 @@ export default function MemberDetailPage() {
               </label>
               {!editing && editingField !== "phone" && (
                 <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => handleStartEditField("phone", member.phone)}
-                  className="text-sm text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50/50 border border-blue-200/50 hover:bg-blue-100 hover:border-blue-300 transition-all"
+                  className="text-sm text-blue-700 hover:text-blue-800 font-semibold flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50/70 border-blue-200 hover:bg-blue-100 hover:border-blue-300 transition-all"
                   title="Edit field"
                 >
                   <Pencil className="h-4 w-4" />
@@ -428,7 +439,7 @@ export default function MemberDetailPage() {
                 required
                 value={formData.phone}
                 onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
+                className="w-full px-4 py-2.5 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
               />
             ) : editingField === "phone" ? (
               <div className="flex items-center gap-2">
@@ -437,19 +448,22 @@ export default function MemberDetailPage() {
                   required
                   value={fieldValue}
                   onChange={(e) => setFieldValue(e.target.value)}
-                  className="flex-1 px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
+                  className="flex-1 px-4 py-2.5 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
                   autoFocus
                 />
                 <Button
+                  type="button"
                   onClick={() => handleSaveField("phone")}
                   disabled={saving}
-                  className="px-3 py-3 bg-blue-600 text-primary-foreground rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-50 text-sm font-semibold"
+                  className="px-3 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-50 text-sm font-semibold"
                 >
                   <Save className="h-4 w-4" />
                 </Button>
                 <Button
+                  type="button"
+                  variant="outline"
                   onClick={handleCancelEditField}
-                  className="px-3 py-3 border border-border rounded-xl hover:bg-muted transition-colors text-sm font-semibold"
+                  className="px-3 py-2.5 rounded-xl text-sm font-semibold"
                 >
                   <X className="h-4 w-4" />
                 </Button>
@@ -464,8 +478,11 @@ export default function MemberDetailPage() {
               <label className="block text-sm font-semibold text-foreground">Gender</label>
               {!editing && editingField !== "gender" && (
                 <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => handleStartEditField("gender", member.gender || "")}
-                  className="text-sm text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50/50 border border-blue-200/50 hover:bg-blue-100 hover:border-blue-300 transition-all"
+                  className="text-sm text-blue-700 hover:text-blue-800 font-semibold flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50/70 border-blue-200 hover:bg-blue-100 hover:border-blue-300 transition-all"
                   title="Edit field"
                 >
                   <Pencil className="h-4 w-4" />
@@ -477,7 +494,7 @@ export default function MemberDetailPage() {
               <SelectNative
                 value={formData.gender}
                 onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
+                className="w-full px-3.5 py-2 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
               >
                 <option value="">Select Gender</option>
                 <option value="MALE">Male</option>
@@ -489,7 +506,7 @@ export default function MemberDetailPage() {
                 <SelectNative
                   value={fieldValue}
                   onChange={(e) => setFieldValue(e.target.value)}
-                  className="flex-1 px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
+                  className="flex-1 px-3.5 py-2 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
                   autoFocus
                 >
                   <option value="">Select Gender</option>
@@ -498,15 +515,18 @@ export default function MemberDetailPage() {
                   <option value="OTHER">Other</option>
                 </SelectNative>
                 <Button
+                  type="button"
                   onClick={() => handleSaveField("gender")}
                   disabled={saving}
-                  className="px-3 py-3 bg-blue-600 text-primary-foreground rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-50 text-sm font-semibold"
+                  className="px-3 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-50 text-sm font-semibold"
                 >
                   <Save className="h-4 w-4" />
                 </Button>
                 <Button
+                  type="button"
+                  variant="outline"
                   onClick={handleCancelEditField}
-                  className="px-3 py-3 border border-border rounded-xl hover:bg-muted transition-colors text-sm font-semibold"
+                  className="px-3 py-2.5 rounded-xl text-sm font-semibold"
                 >
                   <X className="h-4 w-4" />
                 </Button>
@@ -521,10 +541,13 @@ export default function MemberDetailPage() {
           <div>
             <div className="flex items-center justify-between mb-2">
               <label className="block text-sm font-semibold text-foreground">Date of Birth</label>
-              {!editing && editingField !== "dateOfBirth" && (
+            {!editing && editingField !== "dateOfBirth" && (
                 <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => handleStartEditField("dateOfBirth", member.dateOfBirth ? member.dateOfBirth.split("T")[0] : "")}
-                  className="text-sm text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50/50 border border-blue-200/50 hover:bg-blue-100 hover:border-blue-300 transition-all"
+                  className="text-sm text-blue-700 hover:text-blue-800 font-semibold flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50/70 border-blue-200 hover:bg-blue-100 hover:border-blue-300 transition-all"
                   title="Edit field"
                 >
                   <Pencil className="h-4 w-4" />
@@ -537,7 +560,7 @@ export default function MemberDetailPage() {
                 type="date"
                 value={formData.dateOfBirth}
                 onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
-                className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
+                className="w-full px-4 py-2.5 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
               />
             ) : editingField === "dateOfBirth" ? (
               <div className="flex items-center gap-2">
@@ -545,19 +568,22 @@ export default function MemberDetailPage() {
                   type="date"
                   value={fieldValue}
                   onChange={(e) => setFieldValue(e.target.value)}
-                  className="flex-1 px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
+                  className="flex-1 px-4 py-2.5 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
                   autoFocus
                 />
                 <Button
+                  type="button"
                   onClick={() => handleSaveField("dateOfBirth")}
                   disabled={saving}
-                  className="px-3 py-3 bg-blue-600 text-primary-foreground rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-50 text-sm font-semibold"
+                  className="px-3 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-50 text-sm font-semibold"
                 >
                   <Save className="h-4 w-4" />
                 </Button>
                 <Button
+                  type="button"
+                  variant="outline"
                   onClick={handleCancelEditField}
-                  className="px-3 py-3 border border-border rounded-xl hover:bg-muted transition-colors text-sm font-semibold"
+                  className="px-3 py-2.5 rounded-xl text-sm font-semibold"
                 >
                   <X className="h-4 w-4" />
                 </Button>
@@ -574,8 +600,11 @@ export default function MemberDetailPage() {
               <label className="block text-sm font-semibold text-foreground">Status</label>
               {!editing && editingField !== "status" && (
                 <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => handleStartEditField("status", member.status)}
-                  className="text-sm text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50/50 border border-blue-200/50 hover:bg-blue-100 hover:border-blue-300 transition-all"
+                  className="text-sm text-blue-700 hover:text-blue-800 font-semibold flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50/70 border-blue-200 hover:bg-blue-100 hover:border-blue-300 transition-all"
                   title="Edit field"
                 >
                   <Pencil className="h-4 w-4" />
@@ -589,7 +618,7 @@ export default function MemberDetailPage() {
                 onChange={(e) =>
                   setFormData({ ...formData, status: e.target.value as MemberStatus })
                 }
-                className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
+                className="w-full px-3.5 py-2 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
               >
                 <option value="ACTIVE">Active</option>
                 <option value="EXPIRED">Expired</option>
@@ -599,22 +628,25 @@ export default function MemberDetailPage() {
                 <SelectNative
                   value={fieldValue}
                   onChange={(e) => setFieldValue(e.target.value)}
-                  className="flex-1 px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
+                  className="flex-1 px-3.5 py-2 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
                   autoFocus
                 >
                   <option value="ACTIVE">Active</option>
                   <option value="EXPIRED">Expired</option>
                 </SelectNative>
                 <Button
+                  type="button"
                   onClick={() => handleSaveField("status")}
                   disabled={saving}
-                  className="px-3 py-3 bg-blue-600 text-primary-foreground rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-50 text-sm font-semibold"
+                  className="px-3 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-50 text-sm font-semibold"
                 >
                   <Save className="h-4 w-4" />
                 </Button>
                 <Button
+                  type="button"
+                  variant="outline"
                   onClick={handleCancelEditField}
-                  className="px-3 py-3 border border-border rounded-xl hover:bg-muted transition-colors text-sm font-semibold"
+                  className="px-3 py-2.5 rounded-xl text-sm font-semibold"
                 >
                   <X className="h-4 w-4" />
                 </Button>
@@ -637,8 +669,11 @@ export default function MemberDetailPage() {
               </label>
               {!editing && editingField !== "emergencyContact" && (
                 <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => handleStartEditField("emergencyContact", member.emergencyContact || "")}
-                  className="text-sm text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50/50 border border-blue-200/50 hover:bg-blue-100 hover:border-blue-300 transition-all"
+                  className="text-sm text-blue-700 hover:text-blue-800 font-semibold flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50/70 border-blue-200 hover:bg-blue-100 hover:border-blue-300 transition-all"
                   title="Edit field"
                 >
                   <Pencil className="h-4 w-4" />
@@ -653,7 +688,7 @@ export default function MemberDetailPage() {
                 onChange={(e) =>
                   setFormData({ ...formData, emergencyContact: e.target.value })
                 }
-                className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
+                className="w-full px-4 py-2.5 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
               />
             ) : editingField === "emergencyContact" ? (
               <div className="flex items-center gap-2">
@@ -661,19 +696,22 @@ export default function MemberDetailPage() {
                   type="tel"
                   value={fieldValue}
                   onChange={(e) => setFieldValue(e.target.value)}
-                  className="flex-1 px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
+                  className="flex-1 px-4 py-2.5 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
                   autoFocus
                 />
                 <Button
+                  type="button"
                   onClick={() => handleSaveField("emergencyContact")}
                   disabled={saving}
-                  className="px-3 py-3 bg-blue-600 text-primary-foreground rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-50 text-sm font-semibold"
+                  className="px-3 py-2.5 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-50 text-sm font-semibold"
                 >
                   <Save className="h-4 w-4" />
                 </Button>
                 <Button
+                  type="button"
+                  variant="outline"
                   onClick={handleCancelEditField}
-                  className="px-3 py-3 border border-border rounded-xl hover:bg-muted transition-colors text-sm font-semibold"
+                  className="px-3 py-2.5 rounded-xl text-sm font-semibold"
                 >
                   <X className="h-4 w-4" />
                 </Button>
@@ -690,11 +728,14 @@ export default function MemberDetailPage() {
               <label className="block text-sm font-semibold text-foreground">Join Date</label>
               {!editing && (
                 <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => {
                     setFixingDate("joinDate");
                     setDateToFix(member.joinDate.split("T")[0]);
                   }}
-                  className="text-xs text-blue-600 hover:text-blue-700 font-medium"
+                  className="h-7 px-2.5 text-xs border-blue-200 bg-blue-50/70 text-blue-700 hover:bg-blue-100 hover:text-blue-800 font-semibold"
                 >
                   Fix Date
                 </Button>
@@ -709,18 +750,21 @@ export default function MemberDetailPage() {
                   className="flex-1 px-3 py-2 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium text-sm"
                 />
                 <Button
+                  type="button"
                   onClick={() => handleFixDate("joinDate")}
                   disabled={saving}
-                  className="px-3 py-2 bg-blue-600 text-primary-foreground rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-50 text-sm font-semibold"
+                  className="px-3 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-50 text-sm font-semibold"
                 >
                   Save
                 </Button>
                 <Button
+                  type="button"
+                  variant="outline"
                   onClick={() => {
                     setFixingDate(null);
                     setDateToFix("");
                   }}
-                  className="px-3 py-2 border border-border rounded-xl hover:bg-muted transition-colors text-sm font-semibold"
+                  className="px-3 py-2 rounded-xl text-sm font-semibold"
                 >
                   Cancel
                 </Button>
@@ -735,8 +779,11 @@ export default function MemberDetailPage() {
               <label className="block text-sm font-semibold text-foreground">Address</label>
               {!editing && editingField !== "address" && (
                 <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => handleStartEditField("address", member.address || "")}
-                  className="text-sm text-blue-600 hover:text-blue-700 font-semibold flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50/50 border border-blue-200/50 hover:bg-blue-100 hover:border-blue-300 transition-all"
+                  className="text-sm text-blue-700 hover:text-blue-800 font-semibold flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50/70 border-blue-200 hover:bg-blue-100 hover:border-blue-300 transition-all"
                   title="Edit field"
                 >
                   <Pencil className="h-4 w-4" />
@@ -749,7 +796,7 @@ export default function MemberDetailPage() {
                 value={formData.address}
                 onChange={(e) => setFormData({ ...formData, address: e.target.value })}
                 rows={3}
-                className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
+                className="w-full px-4 py-2.5 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
               />
             ) : editingField === "address" ? (
               <div className="flex flex-col gap-2">
@@ -757,21 +804,24 @@ export default function MemberDetailPage() {
                   value={fieldValue}
                   onChange={(e) => setFieldValue(e.target.value)}
                   rows={3}
-                  className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
+                  className="w-full px-4 py-2.5 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
                   autoFocus
                 />
                 <div className="flex items-center gap-2">
                   <Button
+                    type="button"
                     onClick={() => handleSaveField("address")}
                     disabled={saving}
-                    className="px-3 py-2 bg-blue-600 text-primary-foreground rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-50 text-sm font-semibold"
+                    className="px-3 py-2 bg-blue-600 text-white rounded-xl hover:bg-blue-700 transition-colors disabled:opacity-50 text-sm font-semibold"
                   >
                     <Save className="h-4 w-4 inline mr-1" />
                     Save
                   </Button>
                   <Button
+                    type="button"
+                    variant="outline"
                     onClick={handleCancelEditField}
-                    className="px-3 py-2 border border-border rounded-xl hover:bg-muted transition-colors text-sm font-semibold"
+                    className="px-3 py-2 rounded-xl text-sm font-semibold"
                   >
                     <X className="h-4 w-4 inline mr-1" />
                     Cancel
@@ -877,11 +927,14 @@ export default function MemberDetailPage() {
               <div className="flex items-center justify-between mb-1">
                 <p className="text-sm text-muted-foreground font-medium">Start Date</p>
                 <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => {
                     setFixingDate("membershipStartDate");
                     setDateToFix(currentMembership.startDate.split("T")[0]);
                   }}
-                  className="text-xs text-blue-600 hover:text-blue-700 font-medium"
+                  className="h-7 px-2.5 text-xs border-blue-200 bg-blue-50/70 text-blue-700 hover:bg-blue-100 hover:text-blue-800 font-semibold"
                 >
                   Fix
                 </Button>
@@ -895,18 +948,23 @@ export default function MemberDetailPage() {
                     className="flex-1 px-2 py-1.5 border border-border rounded-lg focus:ring-2 focus:ring-blue-500 text-sm"
                   />
                   <Button
+                    type="button"
+                    size="sm"
                     onClick={() => handleFixDate("membershipStartDate")}
                     disabled={saving}
-                    className="px-2 py-1.5 bg-blue-600 text-primary-foreground rounded-lg hover:bg-blue-700 text-xs disabled:opacity-50"
+                    className="px-2.5 py-1.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-xs disabled:opacity-50"
                   >
                     Save
                   </Button>
                   <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
                     onClick={() => {
                       setFixingDate(null);
                       setDateToFix("");
                     }}
-                    className="px-2 py-1.5 border border-border rounded-lg hover:bg-muted text-xs"
+                    className="px-2.5 py-1.5 text-xs"
                   >
                     Cancel
                   </Button>
@@ -921,11 +979,14 @@ export default function MemberDetailPage() {
               <div className="flex items-center justify-between mb-1">
                 <p className="text-sm text-muted-foreground font-medium">Expiry Date</p>
                 <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => {
                     setFixingDate("membershipEndDate");
                     setDateToFix(currentMembership.endDate.split("T")[0]);
                   }}
-                  className="text-xs text-blue-600 hover:text-blue-700 font-medium"
+                  className="h-7 px-2.5 text-xs border-blue-200 bg-blue-50/70 text-blue-700 hover:bg-blue-100 hover:text-blue-800 font-semibold"
                 >
                   Fix
                 </Button>
@@ -939,18 +1000,23 @@ export default function MemberDetailPage() {
                     className="flex-1 px-2 py-1.5 border border-border rounded-lg focus:ring-2 focus:ring-blue-500 text-sm"
                   />
                   <Button
+                    type="button"
+                    size="sm"
                     onClick={() => handleFixDate("membershipEndDate")}
                     disabled={saving}
-                    className="px-2 py-1.5 bg-blue-600 text-primary-foreground rounded-lg hover:bg-blue-700 text-xs disabled:opacity-50"
+                    className="px-2.5 py-1.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 text-xs disabled:opacity-50"
                   >
                     Save
                   </Button>
                   <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
                     onClick={() => {
                       setFixingDate(null);
                       setDateToFix("");
                     }}
-                    className="px-2 py-1.5 border border-border rounded-lg hover:bg-muted text-xs"
+                    className="px-2.5 py-1.5 text-xs"
                   >
                     Cancel
                   </Button>

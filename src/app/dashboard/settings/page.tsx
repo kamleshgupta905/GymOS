@@ -379,8 +379,21 @@ export default function SettingsPage() {
       const url = planForm.id ? `/api/plans/${planForm.id}` : "/api/plans";
       const method = planForm.id ? "PUT" : "POST";
       const body = planForm.id
-        ? { name: planForm.name, durationDays: planForm.durationDays, price: planForm.price, description: planForm.description || null, isActive: planForm.isActive !== false }
-        : { name: planForm.name, durationDays: planForm.durationDays, price: planForm.price, description: planForm.description || null };
+        ? {
+            name: planForm.name,
+            durationDays: planForm.durationDays,
+            price: planForm.price,
+            description: planForm.description || null,
+            planType: planForm.planType ?? "GYM",
+            isActive: planForm.isActive !== false,
+          }
+        : {
+            name: planForm.name,
+            durationDays: planForm.durationDays,
+            price: planForm.price,
+            description: planForm.description || null,
+            planType: planForm.planType ?? "GYM",
+          };
       const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (res.ok) {
         setPlanForm(null);
@@ -895,7 +908,7 @@ export default function SettingsPage() {
                       <select
                         value={planForm.planType || 'GYM'}
                         onChange={(e) => setPlanForm({ ...planForm, planType: e.target.value as 'GYM' | 'PT' })}
-                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                        className="flex h-10 w-full cursor-pointer appearance-auto rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground ring-offset-background [&_option]:bg-card [&_option]:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                       >
                         <option value="GYM">💪 Gym</option>
                         <option value="PT">🏋️ Personal Training</option>
@@ -959,23 +972,30 @@ export default function SettingsPage() {
                     <span className="text-sm font-normal text-muted-foreground">({plans.filter(p => p.planType === 'GYM').length})</span>
                   </h3>
                   <div className="space-y-4">
-                    {[30, 90, 180, 365].map(duration => {
+                    {Array.from(
+                      new Set([
+                        30, 90, 180, 365,
+                        ...plans.filter(p => (p.planType ?? 'GYM') === 'GYM').map(p => p.durationDays),
+                      ])
+                    ).sort((a, b) => a - b).map(duration => {
                       const durationPlans = plans
-                        .filter(p => p.planType === 'GYM' && p.durationDays === duration)
+                        .filter(p => (p.planType ?? 'GYM') === 'GYM' && p.durationDays === duration)
                         .sort((a, b) => Number(a.price) - Number(b.price));
                       
                       if (durationPlans.length === 0) return null;
                       
                       const durationColor = 
-                        duration === 30 ? { bg: 'bg-purple-500/10', border: 'border-l-purple-400', text: 'text-purple-600 dark:text-purple-400' } :
-                        duration === 90 ? { bg: 'bg-purple-500/20', border: 'border-l-purple-500', text: 'text-purple-600 dark:text-purple-400' } :
-                        duration === 180 ? { bg: 'bg-purple-500/30', border: 'border-l-purple-600', text: 'text-purple-700 dark:text-purple-300' } :
+                        duration <= 30 ? { bg: 'bg-purple-500/10', border: 'border-l-purple-400', text: 'text-purple-600 dark:text-purple-400' } :
+                        duration <= 90 ? { bg: 'bg-purple-500/20', border: 'border-l-purple-500', text: 'text-purple-600 dark:text-purple-400' } :
+                        duration <= 180 ? { bg: 'bg-purple-500/30', border: 'border-l-purple-600', text: 'text-purple-700 dark:text-purple-300' } :
                         { bg: 'bg-purple-500/40', border: 'border-l-purple-700', text: 'text-purple-800 dark:text-purple-200' };
                       
                       const durationLabel = 
                         duration === 30 ? 'Monthly' :
                         duration === 90 ? '3 Months' :
-                        duration === 180 ? '6 Months' : '12 Months';
+                        duration === 180 ? '6 Months' :
+                        duration === 365 ? '12 Months' :
+                        `${duration} Days`;
                       
                       return (
                         <div key={duration} className={`rounded-lg border-l-4 ${durationColor.border} ${durationColor.bg} p-3`}>
@@ -1031,7 +1051,12 @@ export default function SettingsPage() {
                     <span className="text-sm font-normal text-muted-foreground">({plans.filter(p => p.planType === 'PT').length})</span>
                   </h3>
                   <div className="space-y-4">
-                    {[30, 90, 180, 365].map(duration => {
+                    {Array.from(
+                      new Set([
+                        30, 90, 180, 365,
+                        ...plans.filter(p => p.planType === 'PT').map(p => p.durationDays),
+                      ])
+                    ).sort((a, b) => a - b).map(duration => {
                       const durationPlans = plans
                         .filter(p => p.planType === 'PT' && p.durationDays === duration)
                         .sort((a, b) => Number(a.price) - Number(b.price));
@@ -1039,15 +1064,17 @@ export default function SettingsPage() {
                       if (durationPlans.length === 0) return null;
                       
                       const durationColor = 
-                        duration === 30 ? { bg: 'bg-amber-500/10', border: 'border-l-amber-400', text: 'text-amber-600 dark:text-amber-400' } :
-                        duration === 90 ? { bg: 'bg-amber-500/20', border: 'border-l-amber-500', text: 'text-amber-600 dark:text-amber-400' } :
-                        duration === 180 ? { bg: 'bg-amber-500/30', border: 'border-l-amber-600', text: 'text-amber-700 dark:text-amber-300' } :
+                        duration <= 30 ? { bg: 'bg-amber-500/10', border: 'border-l-amber-400', text: 'text-amber-600 dark:text-amber-400' } :
+                        duration <= 90 ? { bg: 'bg-amber-500/20', border: 'border-l-amber-500', text: 'text-amber-600 dark:text-amber-400' } :
+                        duration <= 180 ? { bg: 'bg-amber-500/30', border: 'border-l-amber-600', text: 'text-amber-700 dark:text-amber-300' } :
                         { bg: 'bg-amber-500/40', border: 'border-l-amber-700', text: 'text-amber-800 dark:text-amber-200' };
                       
                       const durationLabel = 
                         duration === 30 ? 'Monthly' :
                         duration === 90 ? '3 Months' :
-                        duration === 180 ? '6 Months' : '12 Months';
+                        duration === 180 ? '6 Months' :
+                        duration === 365 ? '12 Months' :
+                        `${duration} Days`;
                       
                       return (
                         <div key={duration} className={`rounded-lg border-l-4 ${durationColor.border} ${durationColor.bg} p-3`}>

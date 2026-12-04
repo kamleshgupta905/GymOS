@@ -239,7 +239,7 @@ export default function CommunicationsPage() {
         />
         <select
           aria-label="Member"
-          className="w-full rounded-md border border-input bg-background p-3 text-sm text-foreground"
+          className="w-full cursor-pointer appearance-auto rounded-md border border-input bg-background px-3 py-2.5 text-sm text-foreground [&_option]:bg-card [&_option]:text-foreground"
           value={memberId}
           onChange={(e) => setMemberId(e.target.value)}
         >

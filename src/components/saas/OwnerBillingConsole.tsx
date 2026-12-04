@@ -759,7 +759,7 @@ export function OwnerBillingConsole({
                   onChange={(e) =>
                     setTicketPriority(e.target.value as "LOW" | "MEDIUM" | "HIGH")
                   }
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                  className="h-9 w-full cursor-pointer appearance-auto rounded-md border border-input bg-background px-3 text-sm text-foreground [&_option]:bg-card [&_option]:text-foreground"
                 >
                   <option value="LOW">Low</option>
                   <option value="MEDIUM">Medium</option>

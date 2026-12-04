@@ -215,17 +215,18 @@ export default function GenerateBillPage() {
                 <p className="text-sm text-muted-foreground mt-2">Searching...</p>
               )}
               {!selectedMember && members.length > 0 && (
-                <div className="mt-2 border border-border rounded-xl overflow-hidden max-h-60 overflow-y-auto">
+                <div className="mt-2 border border-border rounded-xl overflow-hidden max-h-60 overflow-y-auto bg-card">
                   {members.map((member) => (
                     <Button
                       key={member.id}
                       type="button"
+                      variant="ghost"
                       onClick={() => {
                         setSelectedMember(member);
                         setSearchTerm("");
                         setMembers([]);
                       }}
-                      className="w-full text-left px-4 py-3 hover:bg-muted transition-colors border-b border-border last:border-b-0"
+                      className="h-auto w-full flex-col items-start justify-start rounded-none text-left px-4 py-3 hover:bg-muted transition-colors border-b border-border last:border-b-0"
                     >
                       <div className="font-semibold text-foreground">{member.name}</div>
                       <div className="text-sm text-muted-foreground">{member.phone}</div>
@@ -250,8 +251,10 @@ export default function GenerateBillPage() {
                   </div>
                   <Button
                     type="button"
+                    variant="ghost"
+                    size="sm"
                     onClick={() => setSelectedMember(null)}
-                    className="text-sm text-blue-600 hover:text-blue-700 font-semibold"
+                    className="text-sm text-blue-600 hover:bg-blue-100 hover:text-blue-700 font-semibold"
                   >
                     Change
                   </Button>
@@ -273,7 +276,7 @@ export default function GenerateBillPage() {
               <SelectNative
                 value={formData.programType}
                 onChange={(e) => setFormData({ ...formData, programType: e.target.value })}
-                className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
+                className="w-full px-4 py-2.5 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
               >
                 {PROGRAM_TYPES.map((type) => (
                   <option key={type.value} value={type.value}>
@@ -293,7 +296,7 @@ export default function GenerateBillPage() {
               <SelectNative
                 value={formData.paymentMethod}
                 onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value })}
-                className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
+                className="w-full px-4 py-2.5 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
               >
                 {PAYMENT_METHODS.map((method) => (
                   <option key={method.value} value={method.value}>
@@ -325,7 +328,7 @@ export default function GenerateBillPage() {
               <SelectNative
                 value={formData.month}
                 onChange={(e) => setFormData({ ...formData, month: e.target.value })}
-                className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
+                className="w-full px-4 py-2.5 border border-border rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all duration-200 bg-background font-medium"
               >
                 {MONTHS.map((month) => (
                   <option key={month} value={month}>

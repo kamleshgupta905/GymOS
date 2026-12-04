@@ -30,13 +30,13 @@ export async function listMembersHandler(
       maxLimit: 200,
     });
     const sp = req.nextUrl.searchParams;
-    const statusRaw = sp.get("status");
-    const statusParsed = statusQuerySchema.safeParse(statusRaw ?? undefined);
+    const statusRaw = sp.get("status") || undefined;
+    const statusParsed = statusQuerySchema.safeParse(statusRaw);
     if (!statusParsed.success) {
       return ApiErrors.validationError("Invalid query parameters", statusParsed.error.issues);
     }
     const expiryParsed = expiryFilterSchema.safeParse(
-      sp.get("expiryFilter") ?? undefined
+      sp.get("expiryFilter") || undefined
     );
     if (!expiryParsed.success) {
       return ApiErrors.validationError("Invalid query parameters", expiryParsed.error.issues);

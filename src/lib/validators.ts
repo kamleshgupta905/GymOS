@@ -69,18 +69,19 @@ export const createMemberSchema = z.object({
 export const updateMemberSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
   phone: z.string().trim().min(10).max(20).optional(),
-  email: z.string().email().optional().or(z.literal("")),
-  // The UI sends "" when no gender is picked; treat that as "not provided".
-  gender: z.nativeEnum(Gender).optional().or(z.literal("").transform(() => undefined)),
-  // Accept "" (not provided) or a calendar date / ISO datetime (the date input sends "YYYY-MM-DD").
+  email: z.string().email().nullable().optional().or(z.literal("")),
+  // Accept null / "" to clear or omit gender safely.
+  gender: z.nativeEnum(Gender).nullable().optional().or(z.literal("").transform(() => null)),
+  // Accept null / "" (not provided) or a calendar date / ISO datetime.
   dateOfBirth: z
     .union([
+      z.null(),
       z.literal(""),
       z.string().refine((v) => !Number.isNaN(Date.parse(v)), "Invalid date of birth"),
     ])
     .optional(),
-  address: z.string().max(500).optional().or(z.literal("")),
-  emergencyContact: z.string().max(100).optional().or(z.literal("")),
+  address: z.string().max(500).nullable().optional().or(z.literal("")),
+  emergencyContact: z.string().max(100).nullable().optional().or(z.literal("")),
   status: z.nativeEnum(MemberStatus).optional(),
 });
 

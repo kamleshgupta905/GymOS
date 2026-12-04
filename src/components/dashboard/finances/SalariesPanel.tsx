@@ -308,17 +308,23 @@ export const SalariesPanel = forwardRef<SalariesPanelHandle, SalariesPanelProps>
                         <div className="flex items-center justify-end gap-2">
                           <Button
                             type="button"
+                            variant="ghost"
+                            size="icon"
                             onClick={() => handleOpenSalaryForm(salary)}
-                            className="text-blue-600 hover:text-blue-900"
+                            className="text-blue-600 hover:bg-blue-50 hover:text-blue-800"
+                            title="Edit salary"
                           >
                             <Edit className="h-4 w-4" />
                           </Button>
                           {session?.user?.role === "ADMIN" && (
                             <Button
                               type="button"
+                              variant="ghost"
+                              size="icon"
                               onClick={() => handleDelete(salary.id)}
                               disabled={isQueued(`delete-salary:${salary.id}`)}
-                              className="text-red-600 hover:text-red-900"
+                              className="text-red-600 hover:bg-red-50 hover:text-red-800"
+                              title="Delete salary"
                             >
                               {deletingKey === `delete-salary:${salary.id}` ? (
                                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -344,7 +350,7 @@ export const SalariesPanel = forwardRef<SalariesPanelHandle, SalariesPanelProps>
                 <h2 className="text-xl font-bold text-foreground">
                   {editingItem ? "Edit Salary" : "Add Salary"}
                 </h2>
-                <Button type="button" onClick={handleCloseForm} className="text-muted-foreground hover:text-foreground">
+                <Button type="button" variant="ghost" size="icon" onClick={handleCloseForm} className="text-muted-foreground hover:text-foreground">
                   <X className="h-6 w-6" />
                 </Button>
               </div>
@@ -424,8 +430,9 @@ export const SalariesPanel = forwardRef<SalariesPanelHandle, SalariesPanelProps>
                 <div className="flex items-center justify-end gap-3 pt-4 border-t border-border border-border">
                   <Button
                     type="button"
+                    variant="outline"
                     onClick={handleCloseForm}
-                    className="px-4 py-2 text-foreground bg-muted rounded-lg hover:bg-muted/80 transition-colors"
+                    className="px-4 py-2"
                   >
                     Cancel
                   </Button>

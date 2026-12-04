@@ -255,8 +255,10 @@ export function DashboardQuickEntryPanel({
             </div>
             <Button
               type="button"
+              variant="ghost"
+              size="icon"
               onClick={dismissQuickEntryFull}
-              className="shrink-0 p-1 rounded hover:bg-green-200/50 dark:hover:bg-green-800/30 text-green-800 dark:text-green-200"
+              className="h-7 w-7 shrink-0 rounded hover:bg-green-200/50 text-green-800 hover:text-green-900"
               aria-label="Dismiss"
             >
               <X className="h-4 w-4" />
@@ -325,9 +327,11 @@ export function DashboardQuickEntryPanel({
                       (errorRow.similarNames && errorRow.similarNames.length > 0)) && (
                       <Button
                         type="button"
+                        variant="outline"
+                        size="sm"
                         onClick={() => handleFixBulkLine(errorRow.entry)}
                         disabled={quickEntryLoading}
-                        className="text-xs px-2 py-1 rounded border border-red-400 text-red-900 dark:text-red-100 hover:bg-red-200/40 dark:hover:bg-red-900/40 disabled:opacity-50"
+                        className="h-auto text-xs px-2 py-1 rounded border-red-400 bg-transparent text-red-900 hover:bg-red-200/40 disabled:opacity-50"
                       >
                         Open in single-line mode
                       </Button>
@@ -374,8 +378,10 @@ export function DashboardQuickEntryPanel({
               </Button>
               <Button
                 type="button"
+                variant="outline"
+                size="sm"
                 onClick={dismissQuickEntryFull}
-                className="text-xs px-2 py-1 rounded border border-amber-300 text-amber-800 dark:text-amber-200 hover:bg-amber-50 dark:hover:bg-amber-950/30"
+                className="h-auto text-xs px-2 py-1 rounded border-amber-300 bg-transparent text-amber-800 hover:bg-amber-50 hover:text-amber-900"
               >
                 Discard
               </Button>
@@ -465,8 +471,10 @@ export function DashboardQuickEntryPanel({
           )}
           <Button
             type="button"
+            variant="ghost"
+            size="sm"
             onClick={handleCancelVerifyOverlay}
-            className="text-xs text-red-700 dark:text-red-300 underline self-start pl-6"
+            className="h-auto px-0 py-1 text-xs text-red-700 hover:bg-transparent hover:text-red-900 underline self-start pl-6"
           >
             Cancel
           </Button>
@@ -542,8 +550,10 @@ export function DashboardQuickEntryPanel({
                       </Button>
                       <Button
                         type="button"
+                        variant="outline"
+                        size="sm"
                         onClick={() => setQuickEntryResult(null)}
-                        className="text-xs px-2 py-0.5 rounded border border-red-300 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/30"
+                        className="h-auto text-xs px-2 py-0.5 rounded border-red-300 bg-transparent text-red-700 hover:bg-red-50 hover:text-red-800"
                       >
                         Ignore
                       </Button>
@@ -571,8 +581,10 @@ export function DashboardQuickEntryPanel({
           <div className="flex items-center gap-2">
             <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => setIsBulkMode(!isBulkMode)}
-              className="text-xs px-2 py-1 rounded border border-purple-300 dark:border-purple-700 hover:bg-purple-100 dark:hover:bg-purple-900/30 transition-colors"
+              className="h-auto text-xs px-2.5 py-1 rounded border-purple-300 bg-card text-purple-800 hover:bg-purple-100 hover:text-purple-900 transition-colors"
             >
               {isBulkMode ? "Single Mode" : "Bulk Mode"}
             </Button>

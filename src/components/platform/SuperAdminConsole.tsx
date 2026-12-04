@@ -425,7 +425,7 @@ export function SuperAdminConsole({
                   setPage(1);
                 }}
                 aria-label="Filter payment status"
-                className="h-9 rounded-lg border border-input bg-card px-3 text-xs font-medium"
+                className="h-9 cursor-pointer appearance-auto rounded-lg border border-input bg-card px-3 text-xs font-medium text-foreground [&_option]:bg-card [&_option]:text-foreground"
               >
                 <option value="">All statuses</option>
                 <option value="PENDING">PENDING</option>
@@ -441,7 +441,7 @@ export function SuperAdminConsole({
                   setPage(1);
                 }}
                 aria-label="Filter tenant status"
-                className="h-9 rounded-lg border border-input bg-card px-3 text-xs font-medium"
+                className="h-9 cursor-pointer appearance-auto rounded-lg border border-input bg-card px-3 text-xs font-medium text-foreground [&_option]:bg-card [&_option]:text-foreground"
               >
                 <option value="">All statuses</option>
                 <option value="TRIAL">TRIAL</option>

@@ -52,7 +52,7 @@ export function LanguageSwitcher() {
   const { locale, setLocale } = useLocale();
   return (
     <select
-      className="rounded-md border border-border bg-background px-2 py-1 text-sm"
+      className="min-h-9 cursor-pointer appearance-auto rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-foreground [&_option]:bg-card [&_option]:text-foreground"
       value={locale}
       onChange={(e) => setLocale(e.target.value as Locale)}
       aria-label="Language"

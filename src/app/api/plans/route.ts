@@ -76,6 +76,7 @@ export async function POST(request: NextRequest) {
     const durationDays = typeof body.durationDays === "number" ? body.durationDays : 0;
     const price = typeof body.price === "number" ? body.price : 0;
     const description = body.description == null || body.description === "" ? null : String(body.description);
+    const planType = body.planType === "PT" ? "PT" : "GYM";
 
     if (!name || durationDays <= 0 || price < 0) {
       return ApiErrors.validationError("name, durationDays (>0), and price (>=0) required");
@@ -91,6 +92,7 @@ export async function POST(request: NextRequest) {
         durationDays,
         price,
         description,
+        planType,
         isActive: body.isActive !== false,
       },
     });

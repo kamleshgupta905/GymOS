@@ -24,7 +24,7 @@ interface Plan {
   id: string;
   name: string;
   durationDays: number;
-  price: string;
+  price: string | number;
   description: string | null;
 }
 
@@ -150,7 +150,7 @@ function NewMemberForm() {
     setFormData({ ...formData, planId });
     const plan = plans.find((p) => p.id === planId);
     if (plan) {
-      setFormData((prev) => ({ ...prev, planId, amount: plan.price }));
+      setFormData((prev) => ({ ...prev, planId, amount: String(plan.price) }));
     }
   };
 

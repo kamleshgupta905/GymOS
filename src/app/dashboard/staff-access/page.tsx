@@ -46,7 +46,7 @@ export default function StaffAccessPage() {
           <label className="block space-y-2">
             <span>Branch-scoped staff member</span>
             <select
-              className="w-full rounded-md border bg-background p-3"
+              className="w-full cursor-pointer appearance-auto rounded-md border border-input bg-background px-3 py-2.5 text-sm text-foreground [&_option]:bg-card [&_option]:text-foreground"
               value={selected}
               onChange={(e) => {
                 const m = data.memberships.find((m) => m.id === e.target.value);

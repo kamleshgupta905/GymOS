@@ -54,8 +54,9 @@ export default function DashboardError({
           </Button>
           
           <Button
+            variant="outline"
             onClick={() => router.back()}
-            className="inline-flex items-center justify-center gap-2 bg-muted text-foreground px-6 py-3 rounded-xl hover:bg-muted/80 transition-colors font-semibold"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-semibold"
           >
             <ArrowLeft className="h-5 w-5" />
             Go Back

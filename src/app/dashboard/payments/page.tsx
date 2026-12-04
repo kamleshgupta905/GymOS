@@ -140,8 +140,10 @@ function PaymentTagsCell({
       </div>
       <Button
         type="button"
+        variant="ghost"
+        size="icon"
         onClick={() => setEditing(!editing)}
-        className="p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground"
+        className="h-7 w-7 p-1 rounded hover:bg-muted text-muted-foreground hover:text-foreground"
         aria-label="Edit tags"
       >
         <Pencil className="h-3 w-3" />
@@ -149,7 +151,7 @@ function PaymentTagsCell({
       {editing && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setEditing(false)} aria-hidden />
-          <div ref={editRef} onClick={(e) => e.stopPropagation()} className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50 p-4 bg-card border border-border rounded-lg shadow-xl min-w-[200px] max-w-[90vw]">
+          <div ref={editRef} onClick={(e) => e.stopPropagation()} className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-50 p-4 bg-card border border-border rounded-lg shadow-xl min-w-[220px] max-w-[90vw]">
             <div className="space-y-3 text-sm">
               <div>
                 <label className="block font-semibold mb-1">Duration</label>
@@ -174,7 +176,7 @@ function PaymentTagsCell({
                 <Button type="button" onClick={handleSave} disabled={saving} className="flex-1 px-3 py-2 bg-primary text-primary-foreground rounded text-sm font-medium disabled:opacity-50">
                   {saving ? "..." : "Save"}
                 </Button>
-                <Button type="button" onClick={() => setEditing(false)} className="px-3 py-2 border rounded text-sm">Cancel</Button>
+                <Button type="button" variant="outline" onClick={() => setEditing(false)} className="px-3 py-2 text-sm">Cancel</Button>
               </div>
             </div>
           </div>
@@ -491,6 +493,8 @@ export default function PaymentsPage() {
           {hasActiveFilters && (
             <Button
               type="button"
+              variant="ghost"
+              size="sm"
               onClick={clearFilters}
               className="inline-flex items-center gap-1 sm:gap-2 text-xs sm:text-sm font-medium text-muted-foreground hover:text-card-foreground transition-colors"
             >
@@ -608,8 +612,10 @@ export default function PaymentsPage() {
             {hasActiveFilters && (
               <Button
                 type="button"
+                variant="ghost"
+                size="sm"
                 onClick={clearFilters}
-                className="mt-4 text-blue-600 hover:text-blue-700 font-medium text-sm"
+                className="mt-4 text-blue-600 hover:bg-blue-50 hover:text-blue-700 font-medium text-sm"
               >
                 Clear filters
               </Button>
@@ -718,9 +724,11 @@ export default function PaymentsPage() {
                         <td className="px-3 sm:px-4 lg:px-6 py-3 whitespace-nowrap">
                           <Button
                             type="button"
+                            variant="ghost"
+                            size="icon"
                             onClick={() => handleDeletePayment(payment.id, payment.Member.name)}
                             disabled={isQueued(`delete-payment:${payment.id}`)}
-                            className="p-2 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20 text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="p-2 rounded-lg hover:bg-red-50 text-red-600 hover:text-red-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                             title="Delete payment"
                           >
                             {deletingPaymentId === payment.id || isQueued(`delete-payment:${payment.id}`) ? (
@@ -760,6 +768,8 @@ export default function PaymentsPage() {
               </h2>
               <Button
                 type="button"
+                variant="ghost"
+                size="icon"
                 onClick={() => {
                   setShowWhatsAppImport(false);
                   setWhatsAppMessages("");
@@ -804,12 +814,13 @@ export default function PaymentsPage() {
               <div className="flex justify-end gap-3">
                 <Button
                   type="button"
+                  variant="outline"
                   onClick={() => {
                     setShowWhatsAppImport(false);
                     setWhatsAppMessages("");
                     setWhatsAppImportResult(null);
                   }}
-                  className="px-4 py-2 border border-border rounded-xl text-foreground hover:bg-muted"
+                  className="px-4 py-2 rounded-xl"
                 >
                   Cancel
                 </Button>

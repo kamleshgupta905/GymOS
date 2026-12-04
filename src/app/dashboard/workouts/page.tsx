@@ -61,7 +61,7 @@ export default function WorkoutsPage() {
 
   const fetchMembers = async () => {
     try {
-      const response = await fetch('/api/members');
+      const response = await fetch('/api/members?limit=200');
       if (!response.ok) throw new Error('Failed to fetch members');
       const data = await response.json();
       setMembers(data.members || []);
