@@ -1,7 +1,6 @@
 import NextAuth from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
-import GitHub from "next-auth/providers/github";
 import type { JWT } from "next-auth/jwt";
 import { encode as encodeJwt } from "@auth/core/jwt";
 import { compare } from "bcryptjs";
@@ -33,8 +32,7 @@ function jwtMaxAgeSeconds(token: unknown): number {
 
 function oauthConfigured(): boolean {
   return Boolean(
-    (process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) ||
-      (process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET),
+    process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET,
   );
 }
 
@@ -44,16 +42,6 @@ const googleProvider =
         clientId: process.env.GOOGLE_CLIENT_ID,
         clientSecret: process.env.GOOGLE_CLIENT_SECRET,
         // Keep disabled; email_verified linking runs exclusively through resolveOAuthSignInOutcome
-        allowDangerousEmailAccountLinking: false,
-      })
-    : null;
-
-const githubProvider =
-  process.env.GITHUB_CLIENT_ID && process.env.GITHUB_CLIENT_SECRET
-    ? GitHub({
-        clientId: process.env.GITHUB_CLIENT_ID,
-        clientSecret: process.env.GITHUB_CLIENT_SECRET,
-        // Do not auto-link by email without explicit email_verified enforcement
         allowDangerousEmailAccountLinking: false,
       })
     : null;
@@ -77,7 +65,6 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   },
   providers: [
     ...(googleProvider ? [googleProvider] : []),
-    ...(githubProvider ? [githubProvider] : []),
     CredentialsProvider({
       name: "credentials",
       credentials: {
@@ -109,7 +96,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         if (!user.passwordHash) {
           await recordFailedLogin(identifier);
-          throw new Error("Sign in with Google or GitHub for this account");
+          throw new Error("Sign in with Google for this account");
         }
 
         const isPasswordValid = await compare(
@@ -150,6 +137,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async signIn({ account, profile, user }) {
       if (!account || account.provider === "credentials") {
         return true;
+      }
+
+      if (account.provider !== "google") {
+        return "/login?error=OAuthProviderDisabled";
       }
 
       const rawProfile = profile as Record<string, unknown> | undefined;

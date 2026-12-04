@@ -783,5 +783,35 @@ describe("Phase D3: Google OAuth onboarding, cookie security, Turnstile, and CSP
       status: "REJECTED",
       reason: "PROVIDER_IDENTITY_CONFLICT",
     });
+
+    // GitHub signup / sign-in is rejected even if emailVerified is true
+    const githubAttempt = await resolveOAuthSignInOutcome({
+      provider: "github",
+      providerUserId: "gh-sub-blocked",
+      email: "new.github.owner@gymos.in",
+      emailVerified: true,
+      name: "GitHub User",
+    });
+    expect(githubAttempt).toMatchObject({
+      status: "REJECTED",
+      reason: "PROVIDER_DISABLED",
+    });
+    expect(state.users.some((u) => u.email === "new.github.owner@gymos.in")).toBe(false);
+
+    // Non-Google onboarding handoff token is rejected before reaching onboarding form
+    const githubHandoff = createOAuthOnboardingToken({
+      provider: "github",
+      providerUserId: "gh-sub-handoff",
+      email: "gh.handoff@gymos.in",
+      name: "GitHub Handoff",
+      purpose: OAUTH_ONBOARDING_HANDOFF_PURPOSE,
+    });
+    const ghHandoffRes = await getOAuthOnboardingHandoffHandler(
+      new NextRequest(
+        `https://app.gymos.in/api/auth/oauth-onboarding/handoff?code=${encodeURIComponent(githubHandoff)}`,
+      ),
+    );
+    expect(ghHandoffRes.status).toBe(307);
+    expect(ghHandoffRes.headers.get("location")).toContain("error=OAuthProviderDisabled");
   });
 });

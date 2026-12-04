@@ -4,6 +4,7 @@ import {
   processYoupiPgLiveWebhook,
   processYoupiPgSandboxWebhook,
 } from "@/lib/saas/payment-orders";
+import { processYoupiMemberWebhook } from "@/lib/payments/youpi-transactions";
 import {
   SaasPaymentProviderConfigError,
   SaasPaymentProviderError,
@@ -97,6 +98,12 @@ export async function youpiPgWebhookPostHandler(request: NextRequest) {
       );
     }
     if (err instanceof SaasPaymentProviderError) {
+      if (err.code === "UNKNOWN_ORDER") {
+        const memberResult = await processYoupiMemberWebhook(rawBody, request.headers);
+        if (memberResult.statusCode !== 404) {
+          return NextResponse.json(memberResult.body, { status: memberResult.statusCode });
+        }
+      }
       logger.warn("YouPI-PG webhook rejected", { code: err.code });
       return NextResponse.json(
         { success: false, error: err.message, code: err.code },

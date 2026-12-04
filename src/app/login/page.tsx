@@ -49,6 +49,9 @@ function mapAuthErrorCode(code: string | null): string {
       return "Your sign-in provider did not share an email address.";
     case "SIGNUP_DISABLED":
       return "New workspace signups are currently disabled. Existing owners and staff can sign in normally.";
+    case "PROVIDER_DISABLED":
+    case "OAuthProviderDisabled":
+      return "GitHub signup and login are disabled. Please continue with Google or email and password.";
     case "ACCOUNT_DEACTIVATED":
     case "deactivated":
       return "This account has been deactivated. Contact your gym administrator.";

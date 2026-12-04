@@ -33,6 +33,7 @@ export type OAuthSignInOutcome =
         | "UNVERIFIED_EMAIL"
         | "ACCOUNT_DEACTIVATED"
         | "SIGNUP_DISABLED"
+        | "PROVIDER_DISABLED"
         | "SUPER_ADMIN_LINK_BLOCKED"
         | "PROVIDER_IDENTITY_CONFLICT";
       message: string;
@@ -52,6 +53,14 @@ export async function resolveOAuthSignInOutcome(
   const email = normalizeAuthEmail(profile.email);
   const provider = profile.provider.trim().toLowerCase();
   const providerUserId = profile.providerUserId.trim();
+
+  if (provider !== "google") {
+    return {
+      status: "REJECTED",
+      reason: "PROVIDER_DISABLED",
+      message: "GitHub signup and sign-in are disabled. Continue with Google instead.",
+    };
+  }
 
   const linked = await prisma.userAuthProvider.findUnique({
     where: {

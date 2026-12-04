@@ -587,6 +587,30 @@ export function assertYoupiPgLiveConfig(
     .map((s) => s.trim())
     .filter(Boolean);
 
+  if (override === undefined && allowedReturnOrigins.length === 0) {
+    for (const candidate of [
+      readEnvVar("NEXTAUTH_URL"),
+      process.env.VERCEL_PROJECT_PRODUCTION_URL
+        ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+        : undefined,
+      process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
+    ]) {
+      if (!candidate) continue;
+      try {
+        const parsedOrigin = new URL(candidate.trim());
+        if (
+          parsedOrigin.protocol === "https:" &&
+          !isDisallowedHostnameLabel(parsedOrigin.hostname) &&
+          !allowedReturnOrigins.includes(parsedOrigin.origin)
+        ) {
+          allowedReturnOrigins.push(parsedOrigin.origin);
+        }
+      } catch {
+        // Ignore malformed optional runtime origin candidates
+      }
+    }
+  }
+
   return {
     liveEnabled: true,
     baseUrl,

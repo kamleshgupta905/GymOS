@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Script from "next/script";
-import { CheckCircle2, ExternalLink, Loader2, QrCode, RefreshCw } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, QrCode, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { usePaymentAvailability } from "@/components/saas/payment-availability";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 const DEFAULT_YOUPI_BASE_URL =
@@ -53,52 +54,80 @@ export function YoupiCheckoutButton({
   className?: string;
   onPaid?: (tx: YoupiTransactionResult) => void;
 }) {
+  const availability = usePaymentAvailability();
+  const isGatewayPaused = Boolean(availability.data && !availability.data.available);
   const [creating, setCreating] = useState(false);
+  const [checkingStatus, setCheckingStatus] = useState(false);
   const [activeOrderId, setActiveOrderId] = useState<string>("");
   const [tx, setTx] = useState<YoupiTransactionResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [popupNotice, setPopupNotice] = useState<string | null>(null);
+  const settledOrderRef = useRef<string | null>(null);
+  const onPaidRef = useRef(onPaid);
+
+  useEffect(() => {
+    onPaidRef.current = onPaid;
+  }, [onPaid]);
 
   const isSettled =
     tx?.status === "OBSERVED_SUCCESS" || tx?.status === "VERIFIED";
+
+  const pollOrderStatus = useCallback(async (orderId: string) => {
+    if (!orderId) return;
+    setCheckingStatus(true);
+    try {
+      const res = await fetch(`/api/payments/status/${encodeURIComponent(orderId)}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const latest = data.transaction as YoupiTransactionResult | undefined;
+      if (!latest) return;
+      setTx(latest);
+      if (
+        (latest.status === "OBSERVED_SUCCESS" || latest.status === "VERIFIED") &&
+        settledOrderRef.current !== latest.orderId
+      ) {
+        settledOrderRef.current = latest.orderId;
+        toast.success(
+          `Payment confirmed${latest.utrNumber ? ` (UTR ${latest.utrNumber})` : ""}. Pass unlocked!`,
+        );
+        onPaidRef.current?.(latest);
+      }
+    } catch {
+      // Retry cleanly on next interval
+    } finally {
+      setCheckingStatus(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (!activeOrderId || isSettled || tx?.status === "FAILED" || tx?.status === "EXPIRED") {
       return;
     }
 
-    const timer = setInterval(async () => {
-      try {
-        const res = await fetch(`/api/payments/status/${encodeURIComponent(activeOrderId)}`);
-        if (!res.ok) return;
-        const data = await res.json();
-        const latest = data.transaction as YoupiTransactionResult | undefined;
-        if (!latest) return;
-        setTx(latest);
-        if (latest.status === "OBSERVED_SUCCESS" || latest.status === "VERIFIED") {
-          clearInterval(timer);
-          toast.success(
-            `Payment confirmed${latest.utrNumber ? ` (UTR ${latest.utrNumber})` : ""}. Pass unlocked!`,
-          );
-          onPaid?.(latest);
-        } else if (latest.status === "FAILED" || latest.status === "EXPIRED") {
-          clearInterval(timer);
-        }
-      } catch {
-        // Retry cleanly on next 3s interval
-      }
+    const timer = setInterval(() => {
+      void pollOrderStatus(activeOrderId);
     }, 3000);
 
     return () => clearInterval(timer);
-  }, [activeOrderId, isSettled, tx?.status, onPaid]);
+  }, [activeOrderId, isSettled, tx?.status, pollOrderStatus]);
 
   const startCheckout = async () => {
     if (!memberId || !planId || !Number.isFinite(amount) || amount <= 0) {
       toast.error("Select a valid member, plan, and amount first.");
       return;
     }
+    if (isGatewayPaused) {
+      const msg = availability.data?.message || "UPI checkout is currently paused.";
+      setError(msg);
+      toast.error(msg);
+      return;
+    }
 
     setCreating(true);
     setError(null);
+    setPopupNotice(null);
 
     try {
       const res = await fetch("/api/payments/create-order", {
@@ -113,8 +142,11 @@ export function YoupiCheckoutButton({
           returnUrl: typeof window !== "undefined" ? window.location.href : undefined,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.transaction) {
+        if (data.code === "PAYMENT_VERIFICATION_OFFLINE") {
+          void availability.mutate();
+        }
         const msg = data.error || "Failed to initialize YouPI-PG order.";
         setError(msg);
         toast.error(msg);
@@ -141,9 +173,29 @@ export function YoupiCheckoutButton({
             name: customerName || created.memberName || "Member",
             phone: customerPhone || "",
           },
+          handler: () => {
+            void pollOrderStatus(created.orderId);
+          },
+          onSuccess: () => {
+            void pollOrderStatus(created.orderId);
+          },
+          onFailed: () => {
+            void pollOrderStatus(created.orderId);
+          },
+          onExpired: () => {
+            void pollOrderStatus(created.orderId);
+          },
+          onClose: () => {
+            void pollOrderStatus(created.orderId);
+          },
         });
       } else if (created.checkoutUrl && typeof window !== "undefined") {
-        window.open(created.checkoutUrl, "_blank", "noopener,noreferrer");
+        const popup = window.open(created.checkoutUrl, "_blank", "noopener,noreferrer");
+        if (!popup) {
+          setPopupNotice(
+            "Popup blocked by browser. Click 'Open YouPI Checkout Window' below to pay.",
+          );
+        }
       }
     } catch {
       setError("Network error contacting YouPI-PG checkout.");
@@ -163,15 +215,30 @@ export function YoupiCheckoutButton({
         data-name="Gym OS"
       />
 
+      {isGatewayPaused && (
+        <div
+          role="status"
+          className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 space-y-1.5"
+        >
+          <p className="font-semibold flex items-center gap-1.5">
+            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-700" />
+            UPI payments are currently paused
+          </p>
+          <p>{availability.data?.message}</p>
+          <button
+            type="button"
+            onClick={() => void availability.mutate()}
+            className="font-medium underline text-amber-900 hover:text-amber-700"
+          >
+            Check again
+          </button>
+        </div>
+      )}
+
       <Button
         type="button"
-        disabled={disabled || creating}
+        disabled={disabled || creating || isGatewayPaused}
         onClick={startCheckout}
-        data-youpi-pay="true"
-        data-amount={amount}
-        data-order-id={activeOrderId || "pending"}
-        data-customer-name={customerName || ""}
-        data-customer-phone={customerPhone || ""}
         className={className}
       >
         {creating ? (
@@ -186,14 +253,34 @@ export function YoupiCheckoutButton({
         <p className="text-xs text-destructive font-medium">{error}</p>
       )}
 
+      {popupNotice && (
+        <p className="text-xs text-amber-700 dark:text-amber-300 font-medium">{popupNotice}</p>
+      )}
+
       {tx && !isSettled && (
         <div className="rounded-lg border border-border bg-muted/40 p-3 text-xs space-y-2">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-semibold text-foreground flex items-center gap-1.5">
-              <RefreshCw className="h-3.5 w-3.5 animate-spin text-emerald-600" />
-              Awaiting live UPI confirmation ({tx.status})
+              <RefreshCw
+                className={`h-3.5 w-3.5 text-emerald-600 ${
+                  tx.status === "FAILED" || tx.status === "EXPIRED" ? "" : "animate-spin"
+                }`}
+              />
+              {tx.status === "FAILED" || tx.status === "EXPIRED"
+                ? `Payment ${tx.status.toLowerCase()} — click above to start a new order`
+                : `Awaiting live UPI confirmation (${tx.status})`}
             </span>
-            <span className="font-mono text-muted-foreground">{tx.orderId}</span>
+            <div className="flex items-center gap-2">
+              <span className="font-mono text-muted-foreground">{tx.orderId}</span>
+              <button
+                type="button"
+                disabled={checkingStatus}
+                onClick={() => void pollOrderStatus(tx.orderId)}
+                className="underline text-primary disabled:opacity-50"
+              >
+                {checkingStatus ? "Checking…" : "Refresh status"}
+              </button>
+            </div>
           </div>
           {tx.checkoutUrl && (
             <a

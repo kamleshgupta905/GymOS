@@ -23,6 +23,8 @@ jest.mock("@/lib/saas/payment-orders", () => ({
 import { prisma } from "@/lib/prisma";
 import { createOrExtendMembership } from "@/lib/services/membership.service";
 import {
+  createYoupiPaymentOrder,
+  getYoupiTransactionStatus,
   verifyYoupiWebhookHmac,
   processYoupiMemberWebhook,
   settleYoupiTransaction,
@@ -90,6 +92,12 @@ const mockPrismaClient: Record<string, unknown> = {
   },
   gym: {
     findUnique: jest.fn(async () => ({ accountId: "acc_1" })),
+  },
+  member: {
+    findFirst: jest.fn(async () => ({ id: "mem_1", name: "Amit Kumar", phone: "9876543210" })),
+  },
+  plan: {
+    findFirst: jest.fn(async () => ({ id: "plan_1", name: "Monthly Gym", durationDays: 30, price: 799 })),
   },
   accountMembership: {
     findFirst: jest.fn(async () => ({ userId: "admin_1" })),
@@ -224,5 +232,109 @@ describe("YouPI-PG member PaymentTransaction & webhook idempotency", () => {
     expect(res.transaction.status).toBe("VERIFIED");
     expect(res.transaction.utrNumber).toBe("UTRMANUAL7788");
     expect(mockCreateOrExtendMembership).toHaveBeenCalledTimes(1);
+  });
+
+  it("maps gateway OBSERVERS_UNHEALTHY 503 and network errors cleanly instead of crashing", async () => {
+    const prevBase = process.env.YOUPI_BASE_URL;
+    const prevKey = process.env.YOUPI_MERCHANT_API_KEY;
+    const prevFetch = global.fetch;
+    process.env.YOUPI_BASE_URL = "https://13-54-6-1.sslip.io";
+    process.env.YOUPI_MERCHANT_API_KEY = "live_test_key_123456";
+
+    try {
+      global.fetch = jest.fn(async () =>
+        new Response(
+          JSON.stringify({ code: "OBSERVERS_UNHEALTHY", error: "SMS offline" }),
+          { status: 503 },
+        ),
+      ) as typeof fetch;
+
+      await expect(
+        createYoupiPaymentOrder({
+          gymId: "00000000-0000-4000-8000-000000000001",
+          actorUserId: "admin_1",
+          memberId: "mem_1",
+          planId: "plan_1",
+        }),
+      ).rejects.toMatchObject({
+        code: "PAYMENT_VERIFICATION_OFFLINE",
+        statusCode: 503,
+      });
+
+      global.fetch = jest.fn(async () => {
+        throw new Error("network timeout");
+      }) as typeof fetch;
+
+      await expect(
+        createYoupiPaymentOrder({
+          gymId: "00000000-0000-4000-8000-000000000001",
+          actorUserId: "admin_1",
+          memberId: "mem_1",
+          planId: "plan_1",
+        }),
+      ).rejects.toMatchObject({
+        code: "YOUPI_UNREACHABLE",
+        statusCode: 502,
+      });
+    } finally {
+      global.fetch = prevFetch;
+      process.env.YOUPI_BASE_URL = prevBase;
+      process.env.YOUPI_MERCHANT_API_KEY = prevKey;
+    }
+  });
+
+  it("syncs pending member transaction status from YouPI-PG and verifies live webhook secret fallback", async () => {
+    seedOrder("gym_ord_sync", { youpiPaymentId: "yp_mem_sync_1" });
+    const liveSecret = "live_secret_fallback_99887766554433221100";
+    process.env.YOUPI_PG_LIVE_WEBHOOK_SECRET = liveSecret;
+    process.env.YOUPI_BASE_URL = "https://13-54-6-1.sslip.io";
+    process.env.YOUPI_MERCHANT_API_KEY = "live_test_key_123456";
+
+    const rawBody = JSON.stringify({ event: "OBSERVED_SUCCESS", orderId: "gym_ord_sync" });
+    const ts = "1795830001000";
+    const sigV2 = crypto
+      .createHmac("sha256", liveSecret)
+      .update(`${ts}.${rawBody}`, "utf8")
+      .digest("hex");
+    expect(
+      verifyYoupiWebhookHmac(
+        rawBody,
+        new Headers({
+          "x-gateway-timestamp": ts,
+          "x-gateway-signature-v2": `sha256=${sigV2}`,
+        }),
+      ),
+    ).toBe(true);
+
+    const prevFetch = global.fetch;
+    global.fetch = jest.fn(async () =>
+      new Response(
+        JSON.stringify({
+          paymentId: "yp_mem_sync_1",
+          orderId: "gym_ord_sync",
+          amountPaise: 79900,
+          currency: "INR",
+          status: "OBSERVED_SUCCESS",
+          method: "UPI",
+          utr: "431900112233",
+        }),
+        { status: 200 },
+      ),
+    ) as typeof fetch;
+
+    try {
+      const synced = await getYoupiTransactionStatus({
+        gymId: "00000000-0000-4000-8000-000000000001",
+        orderId: "gym_ord_sync",
+      });
+      expect(synced.status).toBe("OBSERVED_SUCCESS");
+      expect(synced.utrNumber).toBe("431900112233");
+      expect(mockCreateOrExtendMembership).toHaveBeenCalledTimes(1);
+    } finally {
+      global.fetch = prevFetch;
+      delete process.env.YOUPI_PG_LIVE_WEBHOOK_SECRET;
+      delete process.env.YOUPI_BASE_URL;
+      delete process.env.YOUPI_MERCHANT_API_KEY;
+    }
   });
 });

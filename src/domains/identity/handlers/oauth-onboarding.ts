@@ -189,6 +189,9 @@ export async function getOAuthOnboardingHandoffHandler(request: NextRequest) {
   }
 
   const { payload } = verified;
+  if (payload.provider.toLowerCase() !== "google") {
+    return NextResponse.redirect(new URL("/login?error=OAuthProviderDisabled", request.url));
+  }
   if (isOnboardingTokenConsumed(payload.jti)) {
     return NextResponse.redirect(
       new URL("/onboarding?error=already_used", request.url),
@@ -250,6 +253,13 @@ export async function getOAuthOnboardingPreviewHandler(request: NextRequest) {
   }
 
   const { payload } = verified;
+  if (payload.provider.toLowerCase() !== "google") {
+    const res = ApiErrors.forbidden(
+      "GitHub signup is disabled. Please continue with Google or email signup.",
+    );
+    clearOAuthOnboardingCookie(request, res);
+    return res;
+  }
   if (isOnboardingTokenConsumed(payload.jti)) {
     const res = ApiErrors.conflict(
       "This onboarding session has already been completed. Please sign in to your workspace.",
@@ -338,6 +348,14 @@ export async function postOAuthOnboardingHandler(request: NextRequest) {
   }
 
   const { payload } = verified;
+
+  if (payload.provider.toLowerCase() !== "google") {
+    const res = ApiErrors.forbidden(
+      "GitHub signup is disabled. Please continue with Google or email signup.",
+    );
+    clearOAuthOnboardingCookie(request, res);
+    return res;
+  }
 
   if (readiness.required || Boolean(parsed.data.turnstileToken)) {
     const expectedHostnames = resolveTurnstileExpectedHostnames({

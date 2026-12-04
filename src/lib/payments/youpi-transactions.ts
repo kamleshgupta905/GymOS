@@ -65,34 +65,53 @@ function constantTimeHexMatch(a: string, b: string): boolean {
   }
 }
 
+function getYoupiWebhookSecrets(secretOverride?: string): string[] {
+  if (secretOverride !== undefined) {
+    const trimmed = secretOverride.trim();
+    return trimmed ? [trimmed] : [];
+  }
+  const unique = new Set<string>();
+  for (const raw of [
+    process.env.YOUPI_WEBHOOK_SECRET,
+    process.env.YOUPI_PG_LIVE_WEBHOOK_SECRET,
+  ]) {
+    const trimmed = (raw ?? "").trim();
+    if (trimmed) unique.add(trimmed);
+  }
+  return Array.from(unique);
+}
+
 export function verifyYoupiWebhookHmac(
   rawBody: string,
   headers: Headers,
   secretOverride?: string,
 ): boolean {
-  const secret = (secretOverride ?? getYoupiServerConfig().webhookSecret).trim();
-  if (!secret || !rawBody) return false;
+  const secrets = getYoupiWebhookSecrets(secretOverride);
+  if (secrets.length === 0 || !rawBody) return false;
 
   const v2Sig = headers.get("x-gateway-signature-v2");
   const ts = headers.get("x-gateway-timestamp");
-  if (v2Sig && ts) {
-    const expectedV2 = crypto
-      .createHmac("sha256", secret)
-      .update(`${ts}.${rawBody}`, "utf8")
-      .digest("hex");
-    if (constantTimeHexMatch(v2Sig, expectedV2)) return true;
-  }
-
   const v1Sig =
     headers.get("x-gateway-signature") ||
     headers.get("x-youpi-signature") ||
     headers.get("x-webhook-signature");
-  if (v1Sig) {
-    const expectedV1 = crypto
-      .createHmac("sha256", secret)
-      .update(rawBody, "utf8")
-      .digest("hex");
-    if (constantTimeHexMatch(v1Sig, expectedV1)) return true;
+
+  for (const secret of secrets) {
+    if (v2Sig && ts) {
+      const expectedV2 = crypto
+        .createHmac("sha256", secret)
+        .update(`${ts}.${rawBody}`, "utf8")
+        .digest("hex");
+      if (constantTimeHexMatch(v2Sig, expectedV2)) return true;
+    }
+
+    if (v1Sig) {
+      const expectedV1 = crypto
+        .createHmac("sha256", secret)
+        .update(rawBody, "utf8")
+        .digest("hex");
+      if (constantTimeHexMatch(v1Sig, expectedV1)) return true;
+    }
   }
 
   return false;
@@ -200,42 +219,66 @@ export async function createYoupiPaymentOrder(input: {
   const customerName = input.customerName?.trim() || member.name;
   const customerPhone = input.customerPhone?.trim() || member.phone;
 
-  const gatewayRes = await fetch(`${cfg.baseUrl}/api/v1/payments`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Merchant-Id": cfg.merchantId,
-      "X-Merchant-Key": cfg.apiKey,
-      "Idempotency-Key": orderId,
-    },
-    body: JSON.stringify({
-      orderId,
-      amount: resolvedAmount,
-      currency: "INR",
-      description: `${plan.name} — ${member.name}`,
-      customer: {
-        name: customerName,
-        phone: customerPhone,
+  let gatewayRes: Response;
+  try {
+    gatewayRes = await fetch(`${cfg.baseUrl}/api/v1/payments`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Merchant-Id": cfg.merchantId,
+        "X-Merchant-Key": cfg.apiKey,
+        "Idempotency-Key": orderId,
       },
-      ...(input.returnUrl ? { returnUrl: input.returnUrl } : {}),
-      metadata: {
-        source: "gym_member_checkout",
-        gymId: input.gymId,
-        memberId: member.id,
-        planId: plan.id,
+      body: JSON.stringify({
         orderId,
-      },
-    }),
-    signal: AbortSignal.timeout(15000),
-  });
+        amount: resolvedAmount.toFixed(2),
+        currency: "INR",
+        method: "UPI",
+        description: `${plan.name} — ${member.name}`,
+        customer: {
+          name: customerName,
+          phone: customerPhone,
+        },
+        ...(input.returnUrl ? { returnUrl: input.returnUrl } : {}),
+        metadata: {
+          source: "gym_member_checkout",
+          gymId: input.gymId,
+          memberId: member.id,
+          planId: plan.id,
+          orderId,
+        },
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch (err) {
+    logger.warn("YouPI-PG member order request failed", {
+      error: err instanceof Error ? err.message : String(err),
+    });
+    throw new YoupiTransactionError(
+      "YOUPI_UNREACHABLE",
+      "Could not connect to YouPI-PG gateway. Please try again shortly.",
+      502,
+    );
+  }
 
   const gatewayJson = (await gatewayRes.json().catch(() => ({}))) as Record<string, unknown>;
   if (!gatewayRes.ok) {
+    if (gatewayRes.status === 503 && gatewayJson.code === "OBSERVERS_UNHEALTHY") {
+      throw new YoupiTransactionError(
+        "PAYMENT_VERIFICATION_OFFLINE",
+        "UPI payments are paused because bank payment verification is disconnected. Please contact GymOS support. No payment was started.",
+        503,
+      );
+    }
     const errMsg =
       typeof gatewayJson.error === "string"
         ? gatewayJson.error
         : `YouPI-PG returned HTTP ${gatewayRes.status}`;
-    throw new YoupiTransactionError("YOUPI_ORDER_FAILED", errMsg, 502);
+    throw new YoupiTransactionError(
+      "YOUPI_ORDER_FAILED",
+      errMsg,
+      gatewayRes.status >= 400 && gatewayRes.status < 500 ? 400 : 502,
+    );
   }
 
   const youpiPaymentId =
@@ -281,8 +324,123 @@ export async function createYoupiPaymentOrder(input: {
   return serializeTransaction(txRow);
 }
 
+async function syncPendingMemberTransaction(row: {
+  id: string;
+  gymId: string;
+  orderId: string;
+  amount: Prisma.Decimal | number | string;
+  status: PaymentTransactionStatus;
+  youpiPaymentId: string | null;
+  appliedPaymentId: string | null;
+}): Promise<boolean> {
+  if (row.status !== PaymentTransactionStatus.PENDING || row.appliedPaymentId || !row.youpiPaymentId) {
+    return false;
+  }
+
+  const cfg = getYoupiServerConfig();
+  if (!cfg.baseUrl || !cfg.apiKey || !cfg.merchantId) {
+    return false;
+  }
+
+  try {
+    const res = await fetch(
+      `${cfg.baseUrl}/api/v1/payments/${encodeURIComponent(row.youpiPaymentId)}`,
+      {
+        method: "GET",
+        headers: {
+          Accept: "application/json",
+          "X-Merchant-Id": cfg.merchantId,
+          "X-Merchant-Key": cfg.apiKey,
+          "X-Api-Key": cfg.apiKey,
+          Authorization: `Bearer ${cfg.apiKey}`,
+        },
+        signal: AbortSignal.timeout(5000),
+      },
+    );
+    if (!res.ok) return false;
+    const remote = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!remote || typeof remote !== "object") return false;
+
+    const remoteOrderId = typeof remote.orderId === "string" ? remote.orderId.trim() : "";
+    const remotePaymentId = typeof remote.paymentId === "string" ? remote.paymentId.trim() : "";
+    if (
+      remoteOrderId !== row.orderId ||
+      (remotePaymentId && remotePaymentId !== row.youpiPaymentId)
+    ) {
+      return false;
+    }
+
+    if (remote.currency && String(remote.currency).toUpperCase() !== "INR") {
+      return false;
+    }
+
+    const expectedPaise = Math.round(Number(row.amount) * 100);
+    const remotePaise =
+      remote.amountPaise !== undefined && remote.amountPaise !== null
+        ? Number(remote.amountPaise)
+        : remote.amount !== undefined && remote.amount !== null
+          ? Math.round(Number(remote.amount) * 100)
+          : NaN;
+    if (!Number.isSafeInteger(remotePaise) || remotePaise !== expectedPaise) {
+      return false;
+    }
+
+    const rawEvent = String(remote.status || remote.event || "")
+      .trim()
+      .toUpperCase();
+    const method = String(remote.method || "UPI").trim().toUpperCase();
+    const utrCandidate =
+      (typeof remote.utr === "string" && remote.utr) ||
+      (typeof remote.utrNumber === "string" && remote.utrNumber) ||
+      null;
+
+    if (
+      rawEvent === "OBSERVED_SUCCESS" ||
+      rawEvent === "RECONCILED" ||
+      rawEvent === "VERIFIED" ||
+      ((rawEvent === "SUCCESS" || rawEvent === "PAYMENT_SUCCESS") &&
+        (method === "UPI" || method === "MANUAL_UPI"))
+    ) {
+      await settleYoupiTransaction({
+        orderId: row.orderId,
+        targetStatus: "OBSERVED_SUCCESS",
+        utrNumber: utrCandidate,
+        rawPayload: remote as Prisma.InputJsonValue,
+        expectedGymId: row.gymId,
+      });
+      return true;
+    }
+
+    if (["EXPIRED", "CANCELLED", "TIMED_OUT"].includes(rawEvent)) {
+      const updated = await prisma.paymentTransaction.updateMany({
+        where: { id: row.id, appliedPaymentId: null, status: PaymentTransactionStatus.PENDING },
+        data: {
+          status: PaymentTransactionStatus.EXPIRED,
+          rawPayload: remote as Prisma.InputJsonValue,
+        },
+      });
+      return updated.count > 0;
+    }
+
+    if (["FAILED", "PAYMENT_FAILED", "REJECTED"].includes(rawEvent)) {
+      const updated = await prisma.paymentTransaction.updateMany({
+        where: { id: row.id, appliedPaymentId: null, status: PaymentTransactionStatus.PENDING },
+        data: {
+          status: PaymentTransactionStatus.FAILED,
+          rawPayload: remote as Prisma.InputJsonValue,
+        },
+      });
+      return updated.count > 0;
+    }
+
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 export async function getYoupiTransactionStatus(input: { gymId: string; orderId: string }) {
-  const row = await prisma.paymentTransaction.findFirst({
+  let row = await prisma.paymentTransaction.findFirst({
     where: { orderId: input.orderId, gymId: input.gymId },
     include: {
       Member: { select: { id: true, name: true, phone: true, nextRenewalDate: true, status: true } },
@@ -292,6 +450,17 @@ export async function getYoupiTransactionStatus(input: { gymId: string; orderId:
   if (!row) {
     throw new YoupiTransactionError("ORDER_NOT_FOUND", "Payment transaction not found.", 404);
   }
+  const synced = await syncPendingMemberTransaction(row);
+  if (synced) {
+    const refreshed = await prisma.paymentTransaction.findFirst({
+      where: { orderId: input.orderId, gymId: input.gymId },
+      include: {
+        Member: { select: { id: true, name: true, phone: true, nextRenewalDate: true, status: true } },
+        Plan: { select: { id: true, name: true, durationDays: true, price: true } },
+      },
+    });
+    if (refreshed) row = refreshed;
+  }
   return serializeTransaction(row);
 }
 
@@ -300,7 +469,7 @@ export async function listYoupiTransactionsForGym(input: {
   status?: PaymentTransactionStatus;
   limit?: number;
 }) {
-  const rows = await prisma.paymentTransaction.findMany({
+  let rows = await prisma.paymentTransaction.findMany({
     where: {
       gymId: input.gymId,
       ...(input.status ? { status: input.status } : {}),
@@ -312,6 +481,33 @@ export async function listYoupiTransactionsForGym(input: {
       Plan: { select: { id: true, name: true, durationDays: true, price: true } },
     },
   });
+
+  const pendingToSync = rows
+    .filter((r) => r.status === PaymentTransactionStatus.PENDING && Boolean(r.youpiPaymentId))
+    .slice(0, 3);
+  if (pendingToSync.length > 0) {
+    let anyChanged = false;
+    for (const row of pendingToSync) {
+      if (await syncPendingMemberTransaction(row)) {
+        anyChanged = true;
+      }
+    }
+    if (anyChanged) {
+      rows = await prisma.paymentTransaction.findMany({
+        where: {
+          gymId: input.gymId,
+          ...(input.status ? { status: input.status } : {}),
+        },
+        orderBy: { createdAt: "desc" },
+        take: Math.min(Math.max(input.limit ?? 50, 1), 200),
+        include: {
+          Member: { select: { id: true, name: true, phone: true, nextRenewalDate: true, status: true } },
+          Plan: { select: { id: true, name: true, durationDays: true, price: true } },
+        },
+      });
+    }
+  }
+
   return rows.map(serializeTransaction);
 }
 

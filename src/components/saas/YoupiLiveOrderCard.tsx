@@ -140,12 +140,19 @@ export function YoupiLiveOrderCard({
         return;
       }
       if (data.order?.checkoutUrl && typeof window !== "undefined") {
-        window.open(String(data.order.checkoutUrl), "_blank", "noopener,noreferrer");
+        const popup = window.open(String(data.order.checkoutUrl), "_blank", "noopener,noreferrer");
+        setFeedback({
+          type: "ok",
+          text: popup
+            ? "YouPI-PG checkout ready. Complete payment with your UPI PIN — subscription activates automatically without UTR or screenshot."
+            : "YouPI-PG checkout created (browser blocked popup). Click 'Open YouPI-PG Checkout' below to pay.",
+        });
+      } else {
+        setFeedback({
+          type: "ok",
+          text: "YouPI-PG checkout ready. Complete payment with your UPI PIN — subscription activates automatically without UTR or screenshot.",
+        });
       }
-      setFeedback({
-        type: "ok",
-        text: "YouPI-PG checkout ready. Complete payment with your UPI PIN — subscription activates automatically without UTR or screenshot.",
-      });
       await loadOrders();
     } catch {
       setFeedback({ type: "err", text: "Could not connect to the payment service. Please retry or contact GymOS support." });
@@ -182,6 +189,12 @@ export function YoupiLiveOrderCard({
           >
             {feedback.text}
           </div>
+        )}
+
+        {!upiAvailable && availability.data?.message && (
+          <p className="rounded-lg border border-amber-300/70 bg-amber-50/70 px-3 py-2 text-xs text-amber-950">
+            {availability.data.message}
+          </p>
         )}
 
         <div className="flex flex-wrap items-center gap-2">

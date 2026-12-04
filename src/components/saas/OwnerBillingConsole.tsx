@@ -408,7 +408,7 @@ export function OwnerBillingConsole({
   return (
     <div className="space-y-6">
       <p className="text-sm"><a className="text-primary underline" href="https://wa.me/919315515700" target="_blank" rel="noopener noreferrer">WhatsApp support: +91 93155 15700</a> · <a className="text-primary underline" href="mailto:kamleshg9569@gmail.com">kamleshg9569@gmail.com</a></p>
-      <PaymentAvailabilityNotice />
+      <PaymentAvailabilityNotice isSuperAdmin={isSuperAdmin} />
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-border/80 bg-card/80 p-5 shadow-sm">
         <div className="space-y-1.5">
           <h1 className="text-2xl font-bold tracking-tight">Subscription</h1>

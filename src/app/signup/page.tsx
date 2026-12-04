@@ -268,7 +268,7 @@ function SignupForm() {
               <div className="animate-rise tile mt-8 p-6 shadow-[0_20px_60px_-40px_rgba(16,24,40,0.35)] [animation-delay:80ms] sm:p-7">
                 <OAuthButtons callbackUrl={callbackUrl} disabled={isLoading} />
                 <p className="mt-2 text-center text-[11px] leading-relaxed text-muted-foreground">
-                  Existing owners can continue with Google or GitHub. New gyms should complete the
+                  Existing owners can continue with Google. New gyms should complete the
                   email form below.
                 </p>
                 <AuthDivider label="or sign up with email" />

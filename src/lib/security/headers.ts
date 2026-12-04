@@ -51,6 +51,8 @@ export function buildContentSecurityPolicy(): string {
 
 export function applySecurityHeaders(response: NextResponse): NextResponse {
   const headers = response.headers;
+  const youpiOrigin = getConfiguredYoupiOrigin();
+  const paymentPolicy = youpiOrigin ? `payment=(self "${youpiOrigin}")` : "payment=(self)";
 
   headers.set("Content-Security-Policy", buildContentSecurityPolicy());
   headers.set("X-Content-Type-Options", "nosniff");
@@ -58,7 +60,7 @@ export function applySecurityHeaders(response: NextResponse): NextResponse {
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   headers.set(
     "Permissions-Policy",
-    "camera=(self), microphone=(), geolocation=(), payment=()"
+    `camera=(self), microphone=(), geolocation=(), ${paymentPolicy}`
   );
   headers.set("X-DNS-Prefetch-Control", "off");
 

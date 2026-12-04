@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import useSWR from "swr";
 import type { YoupiPaymentAvailability } from "@/lib/saas/youpi-pg/provider";
 import { SUPPORT_WHATSAPP_URL } from "@/lib/site-config";
@@ -21,7 +22,11 @@ export function usePaymentAvailability() {
     revalidateOnFocus: true,
   });
 }
-export function PaymentAvailabilityNotice() {
+export function PaymentAvailabilityNotice({
+  isSuperAdmin = false,
+}: {
+  isSuperAdmin?: boolean;
+}) {
   const { data, error, isLoading, isValidating, mutate } =
     usePaymentAvailability();
   if (data?.available && !error) return null;
@@ -52,6 +57,14 @@ export function PaymentAvailabilityNotice() {
             >
               Check again
             </Button>
+            {isSuperAdmin && (
+              <Link
+                href="/super-admin?tab=payments"
+                className="font-medium underline"
+              >
+                Pair verification phone →
+              </Link>
+            )}
             <a
               className="underline"
               href={SUPPORT_WHATSAPP_URL}
