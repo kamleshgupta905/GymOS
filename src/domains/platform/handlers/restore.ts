@@ -94,6 +94,7 @@ export async function restoreEntityHandler(
           tx,
           gymId,
           target: "members",
+          isSuperAdmin: session.user.isSuperAdmin === true,
         });
 
         const updated = await tx.member.updateMany({

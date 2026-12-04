@@ -46,7 +46,11 @@ export async function POST(
 
   const gymId = await resolveGymIdForUser(session.user.id, readRequestedGymIdFromRequest(request));
   if (!gymId) return ApiErrors.badRequest("No gym selected");
-  const blocked = await enforceGymWriteEntitlement({ gymId, method: "POST" });
+  const blocked = await enforceGymWriteEntitlement({
+    gymId,
+    method: "POST",
+    isSuperAdmin: session.user.isSuperAdmin === true,
+  });
   if (blocked) return blocked;
 
   const parsed = await parseJsonBody(request, createRecordSchema);

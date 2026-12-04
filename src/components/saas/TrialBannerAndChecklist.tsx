@@ -18,9 +18,11 @@ const stateLabels = {
 export function TrialBannerAndChecklist({
   entitlement,
   checklist,
+  isSuperAdmin = false,
 }: {
   entitlement: AccountEntitlementSnapshot;
   checklist: OnboardingChecklistItem[];
+  isSuperAdmin?: boolean;
 }) {
   const { preferences } = useGymMenu();
   const activeTrial = entitlement.state === "ACTIVE_TRIAL";
@@ -46,8 +48,9 @@ export function TrialBannerAndChecklist({
   const pending = checklist.filter(
     (item) => !item.completed && menuUrlVisible(item.href, preferences),
   );
-  const label =
-    activeTrial && minutes > 0
+  const label = isSuperAdmin
+    ? null
+    : activeTrial && minutes > 0
       ? `Free trial · ${minutes >= 60 ? `${Math.floor(minutes / 60)}h ` : ""}${minutes % 60}m left`
       : (stateLabels[entitlement.state as keyof typeof stateLabels] ??
         (activeTrial ? "Free trial ended" : null));

@@ -43,48 +43,70 @@ export function PaymentGatewaySetup() {
     }
   }
   return (
-    <section className="space-y-4 rounded-lg border bg-card p-5">
-      <h2 className="text-lg font-semibold">
-        Connect the payment verification phone
-      </h2>
-      <p className="text-sm">
+    <section className="space-y-4 rounded-xl border bg-card p-5 shadow-xs transition-all">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <span
+            className={`size-2.5 rounded-full ${
+              availability?.available
+                ? "bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.65)]"
+                : "bg-amber-500"
+            }`}
+          />
+          <h2 className="text-base font-semibold">
+            Connect the payment verification phone
+          </h2>
+        </div>
+        <span
+          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+            availability?.available
+              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700"
+              : "border-amber-500/35 bg-amber-500/10 text-amber-700"
+          }`}
+        >
+          {availability?.available ? "Online" : "Offline"}
+        </span>
+      </div>
+      <p className="text-sm text-muted-foreground">
         {availability?.available
           ? "Bank verification is online. UPI checkout is available."
           : "Bank verification is offline. Pair the Android phone that receives credit notifications for the platform’s receiving bank account."}
       </p>
-      <label className="flex items-start gap-2 text-sm">
+      <label className="flex items-start gap-2.5 rounded-lg border bg-muted/30 p-3 text-xs sm:text-sm cursor-pointer">
         <input
           type="checkbox"
           checked={acknowledged}
           onChange={(e) => setAcknowledged(e.target.checked)}
-          className="mt-1"
+          className="mt-0.5 h-4 w-4 shrink-0"
         />
-        I authorize this phone to send bank payment notifications to the GymOS
-        payment gateway for payment verification.
+        <span>
+          I authorize this phone to send bank payment notifications to the GymOS
+          payment gateway for payment verification.
+        </span>
       </label>
       <div className="flex flex-wrap gap-2">
-        <Button disabled={!acknowledged || busy} onClick={() => void prepare()}>
+        <Button size="sm" disabled={!acknowledged || busy} onClick={() => void prepare()}>
           {busy ? "Preparing…" : "Show phone pairing QR"}
         </Button>
-        <Button variant="outline" onClick={() => void mutate()}>
+        <Button size="sm" variant="outline" onClick={() => void mutate()}>
           Check connection
         </Button>
       </div>
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
           {error}
         </p>
       )}
       {pairing && (
-        <div className="space-y-3 text-sm">
-          <ol className="list-inside list-decimal space-y-2">
+        <div className="grid gap-5 rounded-xl border bg-muted/20 p-4 md:grid-cols-2 md:items-center motion-safe:animate-[dashboard-enter_200ms_ease-out]">
+          <ol className="list-inside list-decimal space-y-2 text-xs sm:text-sm text-muted-foreground">
             <li>
               On the receiving Android phone, install{" "}
               <a
                 href={pairing.downloadUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="underline"
+                className="font-medium text-primary underline"
               >
                 YouPI Observer
               </a>
@@ -95,25 +117,27 @@ export function PaymentGatewaySetup() {
               Android settings.
             </li>
             <li>
-              Open the observer, choose Scan QR, and scan the private QR below.
+              Open the observer, choose Scan QR, and scan the private QR.
             </li>
             <li>
-              Keep the phone online. Check connection here; billing resumes when
-              a real heartbeat arrives.
+              Keep the phone online. Billing resumes when a real heartbeat arrives.
             </li>
           </ol>
-          <Image
-            src={pairing.qrImage}
-            alt="Private payment phone pairing QR"
-            width={600}
-            height={600}
-            unoptimized
-            className="mx-auto h-auto max-w-full"
-          />
-          <p>
-            Keep this QR private. It grants phone enrollment access. This view
-            closes after ten minutes.
-          </p>
+          <div className="space-y-2 text-center">
+            <div className="mx-auto inline-block rounded-xl border bg-white p-3 shadow-xs">
+              <Image
+                src={pairing.qrImage}
+                alt="Private payment phone pairing QR"
+                width={260}
+                height={260}
+                unoptimized
+                className="mx-auto h-auto max-w-[220px] sm:max-w-[260px]"
+              />
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Private enrollment QR · closes automatically after 10 minutes.
+            </p>
+          </div>
         </div>
       )}
     </section>

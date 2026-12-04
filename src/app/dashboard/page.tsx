@@ -145,7 +145,13 @@ export default async function DashboardPage() {
     getSummary(),
     isWorkspaceSampleDataActive(gymId).catch(() => false),
     resolveAccountIdForUser(session.user.id, null)
-      .then((id) => (id ? getWorkspaceTrialAndChecklist(id) : null))
+      .then((id) =>
+        id
+          ? getWorkspaceTrialAndChecklist(id, undefined, {
+              isSuperAdmin: session.user.isSuperAdmin === true,
+            })
+          : null,
+      )
       .catch(() => null),
   ]);
   const firstName = session.user.name?.trim().split(/\s+/)[0];
@@ -196,6 +202,7 @@ export default async function DashboardPage() {
         <TrialBannerAndChecklist
           entitlement={setup.entitlement}
           checklist={setup.checklist}
+          isSuperAdmin={session.user.isSuperAdmin === true}
         />
       )}
       <SampleDataBanner initialActive={sampleDataActive} />
@@ -208,7 +215,7 @@ export default async function DashboardPage() {
           <MenuFeatureVisible key={feature} feature={feature}>
             <Link
               href={href}
-              className="rounded-xl border bg-card p-3 shadow-xs transition-colors hover:border-primary/40 hover:bg-primary/5 sm:p-4"
+              className="rounded-xl border bg-card p-3 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary/5 hover:shadow-sm sm:p-4"
             >
               <div className="flex items-center gap-2">
                 <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">

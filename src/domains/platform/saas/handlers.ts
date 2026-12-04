@@ -148,7 +148,9 @@ export async function getSubscriptionOverviewHandler(request: NextRequest) {
   );
   if (!accountId) return ApiErrors.badRequest("No workspace account found");
 
-  const overview = await getAccountSubscriptionOverview(accountId);
+  const overview = await getAccountSubscriptionOverview(accountId, undefined, {
+    isSuperAdmin: session.user.isSuperAdmin === true,
+  });
   if (!overview) return ApiErrors.notFound("Workspace account");
 
   return NextResponse.json({ success: true, ...overview });

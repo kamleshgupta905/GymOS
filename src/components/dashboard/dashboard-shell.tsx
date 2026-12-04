@@ -43,7 +43,7 @@ export function DashboardShell({
       <SidebarInset className="min-h-screen overflow-x-hidden border-l border-border bg-muted/40 pb-[calc(4.25rem+env(safe-area-inset-bottom))] dark:bg-background md:pb-0">
         <MobileSidebarCloseOnNavigate />
         <SiteHeader initialGyms={initialGyms} initialGymId={initialGymId} />
-        <div className="flex flex-1 flex-col gap-3 p-3 md:p-5">
+        <div className="flex flex-1 flex-col gap-3 p-3 md:p-5 motion-safe:animate-[dashboard-enter_180ms_ease-out]">
           <AssumeEmployeeViewBanner />
           {children}
         </div>

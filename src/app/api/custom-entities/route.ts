@@ -23,7 +23,11 @@ export async function GET(request: NextRequest) {
 
   const gymId = await resolveGymIdForUser(session.user.id, readRequestedGymIdFromRequest(request));
   if (!gymId) return ApiErrors.badRequest("No gym selected");
-  const blocked = await enforceGymWriteEntitlement({ gymId, method: request.method });
+  const blocked = await enforceGymWriteEntitlement({
+    gymId,
+    method: request.method,
+    isSuperAdmin: session.user.isSuperAdmin === true,
+  });
   if (blocked) return blocked;
 
   const entities = await listCustomEntities(gymId);
@@ -40,7 +44,11 @@ export async function POST(request: NextRequest) {
 
   const gymId = await resolveGymIdForUser(session.user.id, readRequestedGymIdFromRequest(request));
   if (!gymId) return ApiErrors.badRequest("No gym selected");
-  const blocked = await enforceGymWriteEntitlement({ gymId, method: request.method });
+  const blocked = await enforceGymWriteEntitlement({
+    gymId,
+    method: request.method,
+    isSuperAdmin: session.user.isSuperAdmin === true,
+  });
   if (blocked) return blocked;
 
   const parsed = await parseJsonBody(request, createEntitySchema);

@@ -1,11 +1,16 @@
 "use client";
 
 import * as React from "react";
-import { CheckCircle2, ShieldAlert, XCircle } from "lucide-react";
+import { CheckCircle2, ChevronDown, ShieldAlert, XCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import {
+  formatRelativeTime,
+  getStatusDotClasses,
+  getStatusPillClasses,
+} from "./super-admin-types";
 
 type SandboxOrderEventRow = {
   id: string;
@@ -133,32 +138,40 @@ export function SuperAdminSandboxOrdersTab({
           order.status === "RECONCILED";
 
         return (
-          <Card key={order.id}>
-            <CardContent className="p-4 space-y-3 text-xs">
+          <Card key={order.id} className="gap-3 py-4 transition-all hover:border-primary/35">
+            <CardContent className="px-5 space-y-3 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
                   <span>{order.account?.name ?? order.account?.id ?? "Workspace"}</span>
-                  <Badge variant="outline">{order.provider} SANDBOX</Badge>
-                  <Badge variant={order.status === "REJECTED" ? "destructive" : "secondary"}>
+                  <Badge variant="outline" className="text-[10px]">
+                    {order.isSandbox ? `${order.provider} SANDBOX` : `${order.provider} LIVE`}
+                  </Badge>
+                  <Badge
+                    variant="outline"
+                    className={`gap-1.5 text-[10px] ${getStatusPillClasses(order.status)}`}
+                  >
+                    <span className={`size-1.5 rounded-full ${getStatusDotClasses(order.status)}`} />
                     {order.status}
                   </Badge>
-                  <span>₹{order.expectedAmountInr} {order.currency}</span>
-                  <span className="text-muted-foreground">({order.planName || order.planSlug})</span>
                 </div>
-                <span className="font-mono text-[11px] text-muted-foreground">
-                  Settlement: {order.settlementState}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold tabular-nums">
+                    ₹{order.expectedAmountInr.toLocaleString("en-IN")}
+                  </span>
+                  <span className="rounded-md bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                    {order.planName || order.planSlug}
+                  </span>
+                </div>
               </div>
 
-              <div className="font-mono text-[11px] text-muted-foreground space-y-0.5">
-                <p>
-                  Order ID: {order.id} | Provider Ref: {order.providerSessionId ?? "none"} | UTR: {order.utrReference ?? "none"}
-                </p>
-                {order.reconciliationNotes && (
-                  <p>Reconciled ({order.reconciledAt?.slice(0, 19)}): {order.reconciliationNotes}</p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+                <span>{formatRelativeTime(order.createdAt)}</span>
+                <span>Settlement: <strong className="text-foreground">{order.settlementState}</strong></span>
+                {order.utrReference && (
+                  <span className="font-mono">UTR: {order.utrReference}</span>
                 )}
                 {order.decisionReason && (
-                  <p>Decision ({order.verifiedAt?.slice(0, 19)}): {order.decisionReason}</p>
+                  <span className="text-foreground">{order.decisionReason}</span>
                 )}
               </div>
 
@@ -179,8 +192,8 @@ export function SuperAdminSandboxOrdersTab({
                     onChange={(e) =>
                       setReasonMap((prev) => ({ ...prev, [order.id]: e.target.value }))
                     }
-                    placeholder="Required audit / bank-check reason"
-                    className="w-64 h-8 text-xs"
+                    placeholder="Audit / bank-check reason"
+                    className="w-60 h-8 text-xs"
                   />
                   {canReconcile && (
                     <Button
@@ -189,7 +202,7 @@ export function SuperAdminSandboxOrdersTab({
                       disabled={busyOrderId === order.id}
                       onClick={() => void runAction(order.id, "RECONCILE")}
                     >
-                      Mark Independently Reconciled
+                      Mark Reconciled
                     </Button>
                   )}
                   {canVerifySandbox && (
@@ -199,7 +212,7 @@ export function SuperAdminSandboxOrdersTab({
                       onClick={() => void runAction(order.id, "VERIFY_SANDBOX")}
                     >
                       <CheckCircle2 className="h-3.5 w-3.5 mr-1" />
-                      Verify Sandbox Order
+                      Verify Sandbox
                     </Button>
                   )}
                   {canReject && (
@@ -217,15 +230,21 @@ export function SuperAdminSandboxOrdersTab({
               )}
 
               {order.events?.length > 0 && (
-                <div className="border-t pt-2 space-y-1 font-mono text-[11px] text-muted-foreground">
-                  {order.events.slice(0, 4).map((ev) => (
-                    <div key={ev.id}>
-                      {ev.createdAt.slice(0, 19)} • {ev.eventType} ({ev.fromStatus ?? "INIT"} → {ev.toStatus ?? "-"})
-                      {ev.signatureVerified ? " [HMAC OK]" : ""}
-                      {ev.reason ? ` — ${ev.reason}` : ""}
-                    </div>
-                  ))}
-                </div>
+                <details className="group border-t pt-2">
+                  <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+                    <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" />
+                    {order.events.length} gateway event{order.events.length === 1 ? "" : "s"}
+                  </summary>
+                  <div className="mt-2 space-y-1 font-mono text-[11px] text-muted-foreground">
+                    {order.events.slice(0, 5).map((ev) => (
+                      <div key={ev.id}>
+                        {formatRelativeTime(ev.createdAt)} · {ev.eventType} ({ev.fromStatus ?? "INIT"} → {ev.toStatus ?? "-"})
+                        {ev.signatureVerified ? " [HMAC OK]" : ""}
+                        {ev.reason ? ` — ${ev.reason}` : ""}
+                      </div>
+                    ))}
+                  </div>
+                </details>
               )}
             </CardContent>
           </Card>

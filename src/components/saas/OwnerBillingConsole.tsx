@@ -52,6 +52,7 @@ export function OwnerBillingConsole({
   initialPlans,
   initialTickets,
   canManageBilling,
+  isSuperAdmin = false,
   initialSelectedPlanSlug,
 }: {
   accountName: string;
@@ -59,6 +60,7 @@ export function OwnerBillingConsole({
   initialPlans: CommercialPlanDTO[];
   initialTickets: SupportTicketItem[];
   canManageBilling: boolean;
+  isSuperAdmin?: boolean;
   initialSelectedPlanSlug?: string;
 }) {
   const paidPlans = initialPlans.filter(plan => plan.slug !== "trial-pass-48h" && plan.priceInr > 1);
@@ -385,7 +387,7 @@ export function OwnerBillingConsole({
             <span aria-hidden="true">•</span>
             <span>Status:</span>
             <Badge variant={entitlement.canMutateWorkspace ? "default" : "destructive"}>
-              {entitlement.state}
+              {isSuperAdmin ? "SUPER_ADMIN · FULL_ACCESS" : entitlement.state}
             </Badge>
           </div>
         </div>
@@ -441,7 +443,7 @@ export function OwnerBillingConsole({
         </div>
       )}
 
-      {!entitlement.canMutateWorkspace && entitlement.state !== "SUSPENDED" && (
+      {!isSuperAdmin && !entitlement.canMutateWorkspace && entitlement.state !== "SUSPENDED" && (
         <p role="status" className="rounded-lg border bg-muted/40 px-4 py-3 text-sm">
           Choose a plan to restore access to member and payment updates.
         </p>

@@ -107,7 +107,7 @@ export default function CommunicationsPage() {
     sender.connectionStatus === "CONNECTED";
   const consent = data?.consents.find((c) => c.memberId === memberId)?.optedIn;
   return (
-    <div className="mx-auto max-w-3xl space-y-6 p-4 md:p-8">
+    <div className="mx-auto max-w-3xl space-y-6 p-4 md:p-8 motion-safe:animate-[dashboard-enter_180ms_ease-out]">
       <header>
         <h1 className="text-2xl font-semibold">WhatsApp messages</h1>
         <p className="mt-2 text-muted-foreground">
@@ -239,7 +239,7 @@ export default function CommunicationsPage() {
         />
         <select
           aria-label="Member"
-          className="w-full rounded-md border bg-white p-3"
+          className="w-full rounded-md border border-input bg-background p-3 text-sm text-foreground"
           value={memberId}
           onChange={(e) => setMemberId(e.target.value)}
         >

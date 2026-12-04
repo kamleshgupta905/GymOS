@@ -44,7 +44,9 @@ export default async function DashboardBillingPage({
       where: { id: accountId },
       select: { name: true },
     }),
-    getAccountSubscriptionOverview(accountId),
+    getAccountSubscriptionOverview(accountId, undefined, {
+      isSuperAdmin: session.user.isSuperAdmin === true,
+    }),
     getPublicCommercialPlans(),
     listSupportTicketsForAccount({ accountId }),
     prisma.accountMembership.findFirst({
@@ -82,6 +84,7 @@ export default async function DashboardBillingPage({
       initialPlans={plans}
       initialTickets={tickets}
       canManageBilling={canManageBilling}
+      isSuperAdmin={session.user.isSuperAdmin === true}
       initialSelectedPlanSlug={requestedPlanSlug}
     />
   );

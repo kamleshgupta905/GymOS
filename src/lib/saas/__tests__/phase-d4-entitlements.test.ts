@@ -333,4 +333,55 @@ describe("Phase D4 Trial Lifecycle & Access Enforcement", () => {
     expect(classifyApiRouteCategory("/api/members", "GET")).toBe("READ_ONLY");
     expect(classifyApiRouteCategory("/api/members", "POST")).toBe("GYM_OPERATIONAL_WRITE");
   });
+
+  it("grants Super Admin unrestricted operational/billing access on expired or suspended non-demo workspaces without loosening non-SuperAdmin gates", async () => {
+    state.dbNow = new Date("2026-11-28T13:00:00.000Z"); // past trial expiry
+
+    const saSnap = await evaluateAccountEntitlement({
+      accountId: ACC_A,
+      isSuperAdmin: true,
+    });
+    expect(saSnap?.state).toBe("TRIAL_EXPIRED");
+    expect(saSnap?.canMutateWorkspace).toBe(true);
+    expect(saSnap?.canAccessBilling).toBe(true);
+
+    expect(
+      await enforceAccountOperation({
+        accountId: ACC_A,
+        category: "GYM_OPERATIONAL_WRITE",
+        isSuperAdmin: true,
+      }),
+    ).toBeNull();
+    expect(
+      await enforceGymWriteEntitlement({
+        gymId: GYM_A,
+        method: "POST",
+        isSuperAdmin: true,
+      }),
+    ).toBeNull();
+
+    state.accounts.get(ACC_A)!.status = "SUSPENDED";
+    expect(
+      evaluateOperationPolicy("GYM_OPERATIONAL_WRITE", "SUSPENDED", { isSuperAdmin: true }),
+    ).toMatchObject({ allowed: true, statusCode: 200 });
+    expect(
+      evaluateOperationPolicy("GYM_OPERATIONAL_WRITE", "DEMO_READ_ONLY", { isSuperAdmin: true }),
+    ).toMatchObject({ allowed: false, statusCode: 403, code: "DEMO_READ_ONLY" });
+
+    // Authenticated Super Admin member route request passes on expired workspace
+    state.accounts.get(ACC_A)!.status = "EXPIRED";
+    state.session = {
+      user: {
+        id: "owner-a",
+        role: "ADMIN",
+        isSuperAdmin: true,
+        mustChangePassword: false,
+      },
+    } as Session;
+    const req = new NextRequest(`https://gymos-staging.vercel.app/api/members?gymId=${GYM_A}`, {
+      method: "POST",
+    });
+    const ctx = await requireAuthorizedGymContext(req, { permission: "canEditMembers" });
+    expect("gymId" in ctx ? ctx.gymId : null).toBe(GYM_A);
+  });
 });

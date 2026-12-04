@@ -127,6 +127,8 @@ describe("Phase D7 Super Admin Platform Authorization & Governance", () => {
     const overview = await overviewRes.json();
     expect(overview.stats.totalGyms).toBe(4);
     expect(overview.health.database).toBe("healthy");
+    expect(overview.insights).toBeDefined();
+    expect(typeof overview.insights.verifiedRevenueInr).toBe("number");
 
     // Protect internal trial plan from public catalog conversion
     const lockedPlanReq = new NextRequest("https://gymos.test/api/platform/plans", {

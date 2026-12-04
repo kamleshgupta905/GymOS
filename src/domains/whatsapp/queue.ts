@@ -17,6 +17,7 @@ export async function enqueueWhatsApp(
     scheduledAt?: Date;
     expiresAt: Date;
     campaignId?: string;
+    bypassEntitlement?: boolean;
   },
   db: PrismaClient = prisma,
 ) {
@@ -25,7 +26,7 @@ export async function enqueueWhatsApp(
       where: { id: input.gymId },
       select: { accountId: true },
     });
-    if (!gym || !(await hasWhatsAppAccess(gym.accountId, tx)))
+    if (!gym || (!input.bypassEntitlement && !(await hasWhatsAppAccess(gym.accountId, tx))))
       throw new Error(
         "An active 48-hour free trial or paid subscription is required for WhatsApp automation",
       );

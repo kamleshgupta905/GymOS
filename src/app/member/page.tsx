@@ -174,7 +174,7 @@ export default function MemberHomePage() {
       </div>
     );
   return (
-    <div className="space-y-6 pb-24 pt-6">
+    <div className="space-y-6 pb-24 pt-6 motion-safe:animate-[dashboard-enter_180ms_ease-out]">
       <header>
         <p className="text-sm text-muted-foreground">{profile.Gym.name}</p>
         <h1 className="text-3xl font-semibold">

@@ -32,7 +32,11 @@ export async function POST(request: NextRequest) {
       return ApiErrors.badRequest("No gym selected or account has no locations.");
     }
 
-    const blocked = await enforceGymWriteEntitlement({ gymId, method: "POST" });
+    const blocked = await enforceGymWriteEntitlement({
+      gymId,
+      method: "POST",
+      isSuperAdmin: session.user.isSuperAdmin === true,
+    });
     if (blocked) return blocked;
 
     const result = await generateOpportunitiesForGym(gymId);

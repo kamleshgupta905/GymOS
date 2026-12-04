@@ -13,7 +13,7 @@ export async function admitMemberHandler(
   req: NextRequest
 ): Promise<NextResponse<MemberApiDetailDTO | { error: string; code?: string }>> {
   try {
-    const { gymId, userId } = await getGymContext(req);
+    const { gymId, userId, isSuperAdmin } = await getGymContext(req);
     const json = await req.json().catch(() => null);
     const validated = createMemberSchema.parse(json);
     const body = json && typeof json === "object" ? (json as Record<string, unknown>) : {};
@@ -23,7 +23,7 @@ export async function admitMemberHandler(
         admissionFee: body.admissionFee as number | string | undefined,
         personalTrainingFee: body.personalTrainingFee as number | string | undefined,
       },
-      { gymId, userId }
+      { gymId, userId, isSuperAdmin }
     );
     await publishDomainEvent(
       "member.created",

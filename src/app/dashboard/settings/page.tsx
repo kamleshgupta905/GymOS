@@ -439,7 +439,7 @@ export default function SettingsPage() {
         }}
         className="space-y-4"
       >
-        <TabsList className={`grid w-full ${isManagerOnly || isOversightOnly ? "grid-cols-1 max-w-[200px]" : "grid-cols-2 md:grid-cols-3 lg:grid-cols-5 h-auto"}`}>
+        <TabsList className={`w-full ${isManagerOnly || isOversightOnly ? "grid grid-cols-1 max-w-[200px]" : "grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-wrap lg:w-fit h-auto gap-1"}`}>
           {!isManagerOnly && !isOversightOnly ? (
             <TabsTrigger value="users">Users & RBAC</TabsTrigger>
           ) : null}

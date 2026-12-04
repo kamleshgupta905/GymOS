@@ -249,9 +249,11 @@ export async function requireAccountOwnerOrSuperAdmin(params: {
 export async function getAccountSubscriptionOverview(
   accountId: string,
   prismaClient: PrismaClient = defaultPrisma,
+  opts?: { isSuperAdmin?: boolean },
 ): Promise<AccountSubscriptionOverview | null> {
   const entitlement = await evaluateAccountEntitlement({
     accountId,
+    isSuperAdmin: opts?.isSuperAdmin,
     prismaClient,
   });
   if (!entitlement) return null;
@@ -372,11 +374,13 @@ export function classifySubscriptionTransition(params: {
 export async function validateAccountPlanLimits(params: {
   accountId: string;
   target: "locations" | "members";
+  isSuperAdmin?: boolean;
   prismaClient?: PrismaClient;
 }): Promise<{ allowed: boolean; current: number; limit: number | null; message?: string }> {
   const db = params.prismaClient ?? defaultPrisma;
   const entitlement = await evaluateAccountEntitlement({
     accountId: params.accountId,
+    isSuperAdmin: params.isSuperAdmin,
     prismaClient: db,
   });
   if (!entitlement || !entitlement.canMutateWorkspace) {
@@ -393,7 +397,7 @@ export async function validateAccountPlanLimits(params: {
 
   if (params.target === "locations") {
     const count = await db.gym.count({ where: { accountId: params.accountId } });
-    if (maxLocations !== null && count >= maxLocations) {
+    if (!params.isSuperAdmin && maxLocations !== null && count >= maxLocations) {
       return {
         allowed: false,
         current: count,
@@ -407,7 +411,7 @@ export async function validateAccountPlanLimits(params: {
   const count = await db.member.count({
     where: { Gym: { accountId: params.accountId }, deletedAt: null },
   });
-  if (maxMembers !== null && count >= maxMembers) {
+  if (!params.isSuperAdmin && maxMembers !== null && count >= maxMembers) {
     return {
       allowed: false,
       current: count,
@@ -448,6 +452,7 @@ export async function assertAccountPlanLimitInTx(params: {
   accountId?: string | null;
   gymId?: string | null;
   target: "members" | "locations";
+  isSuperAdmin?: boolean;
 }): Promise<void> {
   const { tx, target } = params;
   let accountId = params.accountId ?? null;
@@ -468,6 +473,7 @@ export async function assertAccountPlanLimitInTx(params: {
 
   const entitlement = await evaluateAccountEntitlement({
     accountId,
+    isSuperAdmin: params.isSuperAdmin,
     prismaClient: tx as PrismaClient,
   });
   if (!entitlement) {
@@ -479,6 +485,10 @@ export async function assertAccountPlanLimitInTx(params: {
       "Active trial or subscription is required before adding resources.",
       402,
     );
+  }
+
+  if (params.isSuperAdmin) {
+    return;
   }
 
   const maxLocations = entitlement.activeSubscription?.maxLocations ?? null;
@@ -520,6 +530,7 @@ export async function createGymBranchForAccount(params: {
   address?: string | null;
   phone?: string | null;
   actorUserId?: string;
+  isSuperAdmin?: boolean;
   prismaClient?: PrismaClient;
 }) {
   const db = params.prismaClient ?? defaultPrisma;
@@ -543,6 +554,7 @@ export async function createGymBranchForAccount(params: {
       tx,
       accountId: params.accountId,
       target: "locations",
+      isSuperAdmin: params.isSuperAdmin,
     });
 
     if (typeof tx.gym?.findFirst === "function") {

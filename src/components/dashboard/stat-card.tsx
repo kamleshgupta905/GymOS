@@ -31,13 +31,17 @@ export function StatCard({
 
   return (
     <Card
-      className={cn("min-w-0 shadow-sm ring-1 ring-border", variantStyles[variant], compact && "gap-0 py-3")}
+      className={cn(
+        "min-w-0 shadow-xs ring-1 ring-border transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-sm",
+        variantStyles[variant],
+        compact && "gap-0 py-3",
+      )}
     >
       <CardContent className={compact ? "px-3" : "pt-6"}>
         <div className={cn("flex min-w-0 items-start justify-between gap-3", compact && "flex-col gap-2 sm:flex-row-reverse")}>
           <div className="min-w-0 flex-1 space-y-1">
             <p className={cn("font-medium text-muted-foreground", compact ? "text-xs" : "text-sm")}>{title}</p>
-            <p className="break-words text-2xl font-bold leading-tight tracking-tight">
+            <p className="break-words text-2xl font-bold leading-tight tracking-tight tabular-nums">
               {value}
             </p>
             {trend !== undefined && trendLabel && (

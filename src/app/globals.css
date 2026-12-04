@@ -520,8 +520,14 @@ input[type="radio"] {
 }
 
 @keyframes dashboard-enter {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -558,6 +564,13 @@ input[type="radio"] {
   background: hsl(var(--muted-foreground) / 0.5);
 }
 
-/* Plain, stable marketing cards; no floating hover effects. */
-.tile, .tile-flat, .frame { border-radius: 12px; box-shadow: none; }
-.tile-hover:hover { transform: none; box-shadow: none; }
+/* Crisp marketing cards with subtle, hardware-accelerated hover polish */
+.tile, .tile-flat, .frame {
+  border-radius: 14px;
+  box-shadow: 0 1px 2px hsl(240 15% 12% / 0.04);
+}
+.tile-hover:hover {
+  transform: translateY(-2px);
+  border-color: hsl(var(--primary) / 0.35);
+  box-shadow: 0 14px 30px -20px hsl(240 20% 12% / 0.18);
+}

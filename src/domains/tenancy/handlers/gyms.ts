@@ -90,6 +90,7 @@ export async function createGymBranchHandler(request: NextRequest) {
     select: {
       id: true,
       isActive: true,
+      isSuperAdmin: true,
       role: true,
       accountId: true,
     },
@@ -152,7 +153,7 @@ export async function createGymBranchHandler(request: NextRequest) {
   const blocked = await enforceAccountOperation({
     accountId,
     category: "GYM_OPERATIONAL_WRITE",
-    isSuperAdmin: false,
+    isSuperAdmin: user.isSuperAdmin === true,
     accountMemberRole: authorizedRole,
   });
   if (blocked) return blocked;
@@ -169,6 +170,7 @@ export async function createGymBranchHandler(request: NextRequest) {
       address: parsed.data.address ?? null,
       phone: parsed.data.phone ?? null,
       actorUserId: user.id,
+      isSuperAdmin: user.isSuperAdmin === true,
     });
 
     return NextResponse.json(

@@ -80,7 +80,11 @@ export async function GET(request: NextRequest) {
     if (!gymId) {
       return ApiErrors.validationError("No gym selected or account has no locations.");
     }
-    const blocked = await enforceGymWriteEntitlement({ gymId, method: request.method });
+    const blocked = await enforceGymWriteEntitlement({
+      gymId,
+      method: request.method,
+      isSuperAdmin: session.user.isSuperAdmin === true,
+    });
     if (blocked) return blocked;
 
     const config = await getNotificationSettings(gymId);
@@ -116,7 +120,11 @@ export async function PUT(request: NextRequest) {
     if (!gymId) {
       return ApiErrors.validationError("No gym selected or account has no locations.");
     }
-    const blocked = await enforceGymWriteEntitlement({ gymId, method: request.method });
+    const blocked = await enforceGymWriteEntitlement({
+      gymId,
+      method: request.method,
+      isSuperAdmin: session.user.isSuperAdmin === true,
+    });
     if (blocked) return blocked;
 
     const parsedBody = await parseJsonBody(request, mutatingBodySchema);

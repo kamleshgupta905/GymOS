@@ -26,6 +26,7 @@ export type AdmitMemberInput = z.infer<typeof createMemberSchema> & {
 export type AdmitMemberContext = {
   gymId: string;
   userId: string;
+  isSuperAdmin?: boolean;
 };
 
 export async function admitMemberWithPayment(
@@ -119,6 +120,7 @@ export async function admitMemberWithPayment(
       tx,
       gymId: ctx.gymId,
       target: "members",
+      isSuperAdmin: ctx.isSuperAdmin,
     });
 
     const newMember = await tx.member.create({

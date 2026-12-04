@@ -110,7 +110,8 @@ export async function GET(request: NextRequest) {
     where: { id: gymId },
     select: { accountId: true },
   });
-  const accessAvailable = await hasWhatsAppAccess(gym.accountId);
+  const isSuperAdmin = context.session.user.isSuperAdmin === true;
+  const accessAvailable = isSuperAdmin || (await hasWhatsAppAccess(gym.accountId));
   const search = request.nextUrl.searchParams
     .get("search")
     ?.trim()
@@ -220,11 +221,13 @@ export async function POST(request: NextRequest) {
       where: { id: gymId },
       select: { accountId: true },
     });
+    const isSuperAdmin = context.session.user.isSuperAdmin === true;
     if (
       (data.action === "connect-qr" ||
         data.action === "configure" ||
         data.action === "queue" ||
         (data.action === "control" && data.command === "resume")) &&
+      !isSuperAdmin &&
       !(await hasWhatsAppAccess(gym.accountId))
     ) {
       return NextResponse.json(
@@ -375,6 +378,7 @@ export async function POST(request: NextRequest) {
         gymId,
         scheduledAt: data.scheduledAt ? new Date(data.scheduledAt) : undefined,
         expiresAt: new Date(data.expiresAt),
+        bypassEntitlement: isSuperAdmin,
       });
       result = { id: message.id, status: message.status };
     } else {

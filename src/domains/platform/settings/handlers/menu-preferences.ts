@@ -63,6 +63,7 @@ export async function gymMenuPreferencesHandler(request: NextRequest) {
       const blocked = await enforceGymWriteEntitlement({
         gymId,
         method: request.method,
+        isSuperAdmin: session.user.isSuperAdmin === true,
       });
       if (blocked) return blocked;
       const parsed = await parseJsonBody(request, schema);

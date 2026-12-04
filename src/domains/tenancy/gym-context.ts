@@ -27,6 +27,7 @@ export class GymContextError extends Error {
 export type AuthenticatedGymContext = {
   gymId: string;
   userId: string;
+  isSuperAdmin: boolean;
 };
 
 const READ_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
@@ -91,5 +92,5 @@ export async function getGymContext(req: NextRequest): Promise<AuthenticatedGymC
     }
   }
 
-  return { gymId, userId: session.user.id };
+  return { gymId, userId: session.user.id, isSuperAdmin: session.user.isSuperAdmin === true };
 }

@@ -89,6 +89,15 @@ export function evaluateOperationPolicy(
     };
   }
 
+  if (opts?.isSuperAdmin && state !== "DEMO_READ_ONLY") {
+    return {
+      allowed: true,
+      statusCode: 200,
+      code: "ALLOWED",
+      message: "Permitted",
+    };
+  }
+
   const allowedStates = SAAS_OPERATION_POLICY[category];
   if (allowedStates.has(state)) {
     return {

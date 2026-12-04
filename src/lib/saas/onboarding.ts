@@ -30,9 +30,11 @@ export type WorkspaceTrialAndChecklist = {
 export async function getWorkspaceTrialAndChecklist(
   accountId: string,
   prismaClient: PrismaClient = defaultPrisma,
+  opts?: { isSuperAdmin?: boolean },
 ): Promise<WorkspaceTrialAndChecklist | null> {
   const entitlement = await evaluateAccountEntitlement({
     accountId,
+    isSuperAdmin: opts?.isSuperAdmin,
     prismaClient,
   });
   if (!entitlement) return null;

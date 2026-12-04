@@ -155,6 +155,7 @@ function deriveEntitlementState(params: {
 
 export async function evaluateAccountEntitlement(params: {
   accountId: string;
+  isSuperAdmin?: boolean;
   prismaClient?: PrismaClient;
   nowOverrideForTest?: Date;
   strictPgClock?: boolean;
@@ -311,15 +312,17 @@ export async function evaluateAccountEntitlement(params: {
       ? Math.max(0, Math.floor((trialExpiresAt.getTime() - dbNow.getTime()) / 1000))
       : 0;
 
+  const policyOpts = params.isSuperAdmin ? { isSuperAdmin: true } : undefined;
+
   return {
     accountId: accountRow.id,
     accountStatus: accountRow.status,
     isDemo: accountRow.isDemo,
     state,
-    canMutateWorkspace: evaluateOperationPolicy("GYM_OPERATIONAL_WRITE", state).allowed,
-    canAccessBilling: evaluateOperationPolicy("BILLING", state).allowed,
-    canSubmitPayment: evaluateOperationPolicy("PAYMENT_SUBMISSION", state).allowed,
-    canAccessSupport: evaluateOperationPolicy("SUPPORT", state).allowed,
+    canMutateWorkspace: evaluateOperationPolicy("GYM_OPERATIONAL_WRITE", state, policyOpts).allowed,
+    canAccessBilling: evaluateOperationPolicy("BILLING", state, policyOpts).allowed,
+    canSubmitPayment: evaluateOperationPolicy("PAYMENT_SUBMISSION", state, policyOpts).allowed,
+    canAccessSupport: evaluateOperationPolicy("SUPPORT", state, policyOpts).allowed,
     dbNow,
     trialStartedAt,
     trialExpiresAt,
@@ -342,6 +345,7 @@ export async function evaluateAccountEntitlement(params: {
 
 export async function evaluateGymEntitlement(params: {
   gymId: string;
+  isSuperAdmin?: boolean;
   prismaClient?: PrismaClient;
   nowOverrideForTest?: Date;
   strictPgClock?: boolean;
@@ -355,6 +359,7 @@ export async function evaluateGymEntitlement(params: {
 
   return evaluateAccountEntitlement({
     accountId: gym.accountId,
+    isSuperAdmin: params.isSuperAdmin,
     prismaClient: db,
     nowOverrideForTest: params.nowOverrideForTest,
     strictPgClock: params.strictPgClock,
