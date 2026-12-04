@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { AppSidebar } from "@/components/app-sidebar";
 import { SiteHeader } from "@/components/site-header";
 import type { GymOption } from "@/components/gym-selector";
@@ -13,12 +14,30 @@ import { AssumeEmployeeViewBanner } from "@/components/dashboard/assume-employee
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar";
 import { LocaleProvider } from "@/components/i18n/locale-provider";
 import { registerServiceWorker } from "@/lib/sw-register";
+import {
+  WorkspaceUpgradeNotice,
+  useWorkspaceAccess,
+} from "@/components/saas/WorkspaceUpgradeNotice";
 
 function PwaBootstrap() {
   React.useEffect(() => {
     void registerServiceWorker();
   }, []);
   return null;
+}
+
+function DashboardWorkspaceBanner() {
+  const pathname = usePathname();
+  const access = useWorkspaceAccess();
+  if (
+    !access.loaded ||
+    access.canMutateWorkspace ||
+    pathname?.startsWith("/dashboard/billing") ||
+    pathname?.startsWith("/dashboard/members/new")
+  ) {
+    return null;
+  }
+  return <WorkspaceUpgradeNotice state={access.state} />;
 }
 
 export function DashboardShell({
@@ -45,6 +64,7 @@ export function DashboardShell({
         <SiteHeader initialGyms={initialGyms} initialGymId={initialGymId} />
         <div className="flex flex-1 flex-col gap-3 p-3 md:p-5 motion-safe:animate-[dashboard-enter_180ms_ease-out]">
           <AssumeEmployeeViewBanner />
+          <DashboardWorkspaceBanner />
           {children}
         </div>
         <footer className="mt-auto flex flex-wrap justify-end gap-4 border-t px-4 py-3 text-xs text-muted-foreground">

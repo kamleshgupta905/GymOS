@@ -33,7 +33,12 @@ import {
   SuperAdminOwnersTab,
   SuperAdminSubscriptionsTab,
   SuperAdminSupportTab,
+  type PlatformAccountAction,
 } from "@/components/platform/SuperAdminDirectoryTabs";
+import {
+  GrantFreeAccessDialog,
+  type ComplimentaryTarget,
+} from "@/components/platform/GrantFreeAccessDialog";
 import {
   formatRelativeTime,
   getStatusDotClasses,
@@ -63,6 +68,7 @@ export function SuperAdminConsole({
   const [proofPreviewUrl, setProofPreviewUrl] = React.useState<string | null>(null);
   const [rejectReasonMap, setRejectReasonMap] = React.useState<Record<string, string>>({});
   const [actionReason, setActionReason] = React.useState("");
+  const [grantTarget, setGrantTarget] = React.useState<ComplimentaryTarget | null>(null);
 
   const loadOverview = React.useCallback(async () => {
     try {
@@ -77,7 +83,6 @@ export function SuperAdminConsole({
 
   const loadData = React.useCallback(async () => {
     setLoading(true);
-    setFeedback(null);
     try {
       const qs = new URLSearchParams({
         page: String(page),
@@ -147,6 +152,7 @@ export function SuperAdminConsole({
   }, [loadData]);
 
   const navigateTab = React.useCallback((nextTab: SuperAdminTabId, nextFilter = "") => {
+    setFeedback(null);
     setTab(nextTab);
     setPage(1);
     setStatusFilter(nextFilter);
@@ -192,24 +198,62 @@ export function SuperAdminConsole({
 
   const handleAccountAction = async (
     accountId: string,
-    action: "EXTEND_TRIAL" | "SUSPEND" | "UNSUSPEND",
+    action: PlatformAccountAction,
+    opts?: { extraHours?: number; reason?: string },
   ) => {
-    const reason = actionReason.trim() || `Super Admin ${action.toLowerCase()}`;
+    const reason =
+      opts?.reason?.trim() ||
+      actionReason.trim() ||
+      `Super Admin ${action.toLowerCase().replaceAll("_", " ")}`;
+    const payload =
+      action === "EXTEND_TRIAL"
+        ? { action, accountId, extraHours: opts?.extraHours ?? 48, reason }
+        : { action, accountId, reason };
     const res = await fetch("/api/platform/subscriptions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(
-        action === "EXTEND_TRIAL"
-          ? { action, accountId, extraHours: 48, reason }
-          : { action, accountId, reason },
-      ),
+      body: JSON.stringify(payload),
     });
     const d = await res.json().catch(() => ({}));
     if (!res.ok) {
       setFeedback({ type: "err", text: d.error || "Action failed" });
       return;
     }
-    setFeedback({ type: "ok", text: `Account status updated to ${d.account?.status ?? "updated"}.` });
+    setFeedback({
+      type: "ok",
+      text:
+        action === "REVOKE_ACCESS"
+          ? "Workspace access revoked and set to EXPIRED."
+          : action === "EXTEND_TRIAL"
+            ? `Extended trial (+${Math.round((opts?.extraHours ?? 48) / 24)}d / ${opts?.extraHours ?? 48}h).`
+            : `Account status updated to ${d.account?.status ?? "updated"}.`,
+    });
+    await handleRefreshAll();
+  };
+
+  const handleToggleUserActive = async (userId: string, nextActive: boolean, label: string) => {
+    const reason =
+      actionReason.trim() ||
+      `Super Admin ${nextActive ? "enabled" : "disabled"} owner login for ${label}`;
+    const res = await fetch("/api/platform/subscriptions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "SET_USER_ACTIVE",
+        userId,
+        isActive: nextActive,
+        reason,
+      }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setFeedback({ type: "err", text: d.error || "Could not update user status" });
+      return;
+    }
+    setFeedback({
+      type: "ok",
+      text: `${label} login ${nextActive ? "enabled" : "disabled"}.`,
+    });
     await handleRefreshAll();
   };
 
@@ -544,14 +588,28 @@ export function SuperAdminConsole({
           />
         )}
 
-        {tab === "gyms" && <SuperAdminGymsTab rows={rows} />}
-        {tab === "owners" && <SuperAdminOwnersTab rows={rows} />}
+        {tab === "gyms" && (
+          <SuperAdminGymsTab
+            rows={rows}
+            onOpenGrantModal={setGrantTarget}
+            onAccountAction={handleAccountAction}
+          />
+        )}
+        {tab === "owners" && (
+          <SuperAdminOwnersTab
+            rows={rows}
+            onOpenGrantModal={setGrantTarget}
+            onAccountAction={handleAccountAction}
+            onToggleUserActive={handleToggleUserActive}
+          />
+        )}
         {tab === "subscriptions" && (
           <SuperAdminSubscriptionsTab
             rows={rows}
             actionReason={actionReason}
             onActionReasonChange={setActionReason}
             onAccountAction={handleAccountAction}
+            onOpenGrantModal={setGrantTarget}
           />
         )}
         {tab === "plans" && (
@@ -567,6 +625,16 @@ export function SuperAdminConsole({
         {tab === "audit" && (
           <SuperAdminAuditTab rows={rows} securityEvents={securityEvents} />
         )}
+
+        <GrantFreeAccessDialog
+          target={grantTarget}
+          open={grantTarget !== null}
+          onOpenChange={(open) => {
+            if (!open) setGrantTarget(null);
+          }}
+          onGranted={handleRefreshAll}
+          onFeedback={setFeedback}
+        />
 
         {totalPages > 1 && tab !== "overview" && tab !== "plans" && (
           <div className="flex items-center justify-between rounded-xl border bg-card px-4 py-2.5">

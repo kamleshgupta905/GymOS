@@ -137,7 +137,9 @@ export default async function PricingPage() {
                         <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
                         {plan.maxLocations === null
                           ? "Unlimited locations"
-                          : `${plan.maxLocations} locations`}
+                          : plan.maxLocations === 1
+                            ? "1 location"
+                            : `${plan.maxLocations} locations`}
                       </span>
                     </div>
 

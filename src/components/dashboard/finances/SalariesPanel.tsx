@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SelectNative } from "@/components/ui/select-native";
 import { useActionQueue } from "@/hooks/use-action-queue";
 import { toast } from "sonner";
+import { extractApiError } from "@/components/saas/WorkspaceUpgradeNotice";
 import { Edit, Filter, Loader2, Save, Trash2, User, X } from "lucide-react";
 import { getMethodBadge } from "./finances-badges";
 import type {
@@ -107,13 +108,14 @@ export const SalariesPanel = forwardRef<SalariesPanelHandle, SalariesPanelProps>
         if (response.ok) {
           await fetchSalaries();
           handleCloseForm();
+          toast.success(editingItem ? "Salary updated." : "Salary recorded.");
         } else {
-          const error = await response.json();
-          alert(error.error || "Failed to save salary");
+          const error = await response.json().catch(() => ({}));
+          toast.error(extractApiError(error, "Failed to save salary", response.status).message);
         }
       } catch (error) {
         logger.error("Error saving salary:", error as Error);
-        alert("Failed to save salary");
+        toast.error("Failed to save salary");
       } finally {
         setSubmitting(false);
       }

@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { FileText, Search, Filter, Eye, Download, MessageSquare, Send, Loader2, Bell } from "lucide-react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { formatDate, formatCurrency } from "@/lib/utils";
+import { extractApiError } from "@/components/saas/WorkspaceUpgradeNotice";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 import { Button } from "@/components/ui/button";
@@ -72,14 +74,15 @@ export default function BillsPage() {
       setSendingBillId(paymentId);
       try {
         const res = await fetch(`/api/payments/${paymentId}/send-bill`, { method: "POST" });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (res.ok && data.success) {
+          toast.success("Bill sent successfully.");
           await mutatePaymentsNotSent();
         } else {
-          alert(data.error || data.message || "Failed to send bill");
+          toast.error(extractApiError(data, "Failed to send bill", res.status).message);
         }
-      } catch (e) {
-        alert("Failed to send bill");
+      } catch {
+        toast.error("Failed to send bill");
       } finally {
         setSendingBillId((current) => (current === paymentId ? null : current));
       }
@@ -97,12 +100,12 @@ export default function BillsPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ memberIds }),
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => ({}));
         if (res.ok) {
-          alert(`Sent: ${data.sent}, Failed: ${data.failed}`);
+          toast.success(`Sent: ${data.sent}, Failed: ${data.failed}`);
           await mutateReminderCandidates();
         } else {
-          alert(data.error || "Failed to send reminders");
+          toast.error(extractApiError(data, "Failed to send reminders", res.status).message);
         }
       } finally {
         setSendingReminders(false);

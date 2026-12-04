@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { toast } from "sonner";
 import { createLogger } from "@/lib/logger";
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
@@ -84,7 +85,7 @@ export default function WorkoutsPage() {
       setStats(payload?.stats ?? null);
     } catch (error) {
       logger.error('Error fetching workouts:', error as Error);
-      alert('Failed to load workouts');
+      toast.error('Failed to load workouts');
     } finally {
       setLoading(false);
     }

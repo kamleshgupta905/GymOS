@@ -4,11 +4,13 @@ import { useState, useEffect, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Printer, Download, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { formatDate, formatCurrency } from "@/lib/utils";
 import { BillTemplate } from "@/components/bills/bill-template";
 import { createLogger } from "@/lib/logger";
 import { Button } from "@/components/ui/button";
 import { useActionQueue } from "@/hooks/use-action-queue";
+import { extractApiError } from "@/components/saas/WorkspaceUpgradeNotice";
 
 const logger = createLogger("dashboard-bills");
 
@@ -58,12 +60,12 @@ export default function BillDetailPage() {
         const data = await response.json();
         setBill(data);
       } else {
-        alert("Bill not found");
+        toast.error("Bill not found");
         router.push("/dashboard/bills");
       }
     } catch (error) {
       logger.error("Error fetching bill:", error as Error);
-      alert("Failed to load bill");
+      toast.error("Failed to load bill");
     } finally {
       setLoading(false);
     }
@@ -88,13 +90,15 @@ export default function BillDetailPage() {
         });
 
         if (response.ok) {
+          toast.success("Bill deleted.");
           router.push("/dashboard/bills");
         } else {
-          alert("Failed to delete bill");
+          const raw = await response.json().catch(() => ({}));
+          toast.error(extractApiError(raw, "Failed to delete bill", response.status).message);
         }
       } catch (error) {
         logger.error("Error deleting bill:", error as Error);
-        alert("Failed to delete bill");
+        toast.error("Failed to delete bill");
       } finally {
         setDeleting(false);
       }

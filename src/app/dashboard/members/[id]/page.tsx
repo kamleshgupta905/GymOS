@@ -4,10 +4,12 @@ import { useState, useEffect, useCallback } from "react";
 import { useRouter, useParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Edit2, Save, X, Plus, CreditCard, Calendar, AlertCircle, Pencil } from "lucide-react";
+import { toast } from "sonner";
 import { formatDate, formatCurrency, getDaysUntil, calculateMembershipValidity } from "@/lib/utils";
 import { MemberStatus } from "@prisma/client";
 import { createLogger } from "@/lib/logger";
 import { Button } from "@/components/ui/button";
+import { extractApiError } from "@/components/saas/WorkspaceUpgradeNotice";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { SelectNative } from "@/components/ui/select-native";
@@ -103,12 +105,12 @@ export default function MemberDetailPage() {
           status: data.status,
         });
       } else {
-        alert("Member not found");
+        toast.error("Member not found");
         router.push("/dashboard/members");
       }
     } catch (error) {
       logger.error("Error fetching member:", error as Error);
-      alert("Failed to load member details");
+      toast.error("Failed to load member details");
     } finally {
       setLoading(false);
     }
@@ -130,13 +132,14 @@ export default function MemberDetailPage() {
       if (response.ok) {
         await fetchMember();
         setEditing(false);
+        toast.success("Member updated.");
       } else {
-        const error = await response.json();
-        alert(error.error || "Failed to update member");
+        const error = await response.json().catch(() => ({}));
+        toast.error(extractApiError(error, "Failed to update member", response.status).message);
       }
     } catch (error) {
       logger.error("Error updating member:", error as Error);
-      alert("Failed to update member");
+      toast.error("Failed to update member");
     } finally {
       setSaving(false);
     }
@@ -144,7 +147,7 @@ export default function MemberDetailPage() {
 
   const handleFixDate = async (dateType: string) => {
     if (!dateToFix) {
-      alert("Please enter a date");
+      toast.error("Please enter a date");
       return;
     }
 
@@ -164,17 +167,17 @@ export default function MemberDetailPage() {
 
       if (response.ok) {
         const data = await response.json();
-        alert(`Date fixed successfully! ${data.message}`);
+        toast.success(`Date fixed! ${data.message ?? ""}`.trim());
         await fetchMember();
         setFixingDate(null);
         setDateToFix("");
       } else {
-        const error = await response.json();
-        alert(error.error || "Failed to fix date");
+        const error = await response.json().catch(() => ({}));
+        toast.error(extractApiError(error, "Failed to fix date", response.status).message);
       }
     } catch (error) {
       logger.error("Error fixing date:", error as Error);
-      alert("Failed to fix date");
+      toast.error("Failed to fix date");
     } finally {
       setSaving(false);
     }
@@ -192,7 +195,7 @@ export default function MemberDetailPage() {
 
   const handleSaveField = async (fieldName: string) => {
     if (!fieldValue && fieldName !== "address" && fieldName !== "emergencyContact" && fieldName !== "dateOfBirth" && fieldName !== "gender") {
-      alert("This field is required");
+      toast.error("This field is required");
       return;
     }
 
@@ -226,13 +229,14 @@ export default function MemberDetailPage() {
         await fetchMember();
         setEditingField(null);
         setFieldValue("");
+        toast.success("Member field updated.");
       } else {
-        const error = await response.json();
-        alert(error.error || "Failed to update field");
+        const error = await response.json().catch(() => ({}));
+        toast.error(extractApiError(error, "Failed to update field", response.status).message);
       }
     } catch (error) {
       logger.error("Error updating field:", error as Error);
-      alert("Failed to update field");
+      toast.error("Failed to update field");
     } finally {
       setSaving(false);
     }
@@ -816,15 +820,17 @@ export default function MemberDetailPage() {
                                 headers: { "Content-Type": "application/json" },
                                 body: JSON.stringify({ memberId }),
                               });
-                              const data = await response.json();
+                              const data = await response.json().catch(() => ({}));
                               if (response.ok) {
-                                alert(`Fixed! New expiry: ${formatDate(data.newEndDate)}`);
+                                toast.success(`Fixed! New expiry: ${formatDate(data.newEndDate)}`);
                                 fetchMember();
                               } else {
-                                alert(data.error || "Failed to fix expiry date");
+                                toast.error(
+                                  extractApiError(data, "Failed to fix expiry date", response.status).message,
+                                );
                               }
-                            } catch (error) {
-                              alert("Failed to fix expiry date");
+                            } catch {
+                              toast.error("Failed to fix expiry date");
                             }
                           }
                         }}

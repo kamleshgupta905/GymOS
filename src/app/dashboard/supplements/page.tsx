@@ -3,6 +3,8 @@
 import { useState } from "react";
 import useSWR from "swr";
 import Link from "next/link";
+import { toast } from "sonner";
+import { extractApiError } from "@/components/saas/WorkspaceUpgradeNotice";
 import {
   Package,
   FileText,
@@ -148,7 +150,7 @@ export default function SupplementsPage() {
           window.open(`/dashboard/supplements/invoices/${invId}/print`, "_blank");
         }
       } else {
-        alert(json.error?.message ?? "Could not issue invoice");
+        toast.error(extractApiError(json, "Could not issue invoice", res.status).message);
       }
     } finally {
       setBusy(false);

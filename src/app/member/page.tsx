@@ -3,8 +3,19 @@ import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import QRCode from "qrcode";
+import {
+  BadgeCheck,
+  CalendarCheck2,
+  CreditCard,
+  Dumbbell,
+  Inbox,
+  LogOut,
+  QrCode,
+  Sparkles,
+} from "lucide-react";
 import { MemberCheckIn } from "@/components/member/member-checkin";
 import { MemberInbox } from "@/components/member/member-inbox";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 type Profile = {
@@ -174,145 +185,234 @@ export default function MemberHomePage() {
       </div>
     );
   return (
-    <div className="space-y-6 pb-24 pt-6 motion-safe:animate-[dashboard-enter_180ms_ease-out]">
-      <header>
-        <p className="text-sm text-muted-foreground">{profile.Gym.name}</p>
-        <h1 className="text-3xl font-semibold">
-          Hello, {profile.name.split(" ")[0]}
-        </h1>
+    <div className="space-y-5 pb-24 pt-6">
+      <header className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-xs font-semibold uppercase tracking-wider text-primary">
+            {profile.Gym.name}
+          </p>
+          <h1 className="truncate text-2xl font-bold tracking-tight">
+            Hi, {profile.name.split(" ")[0]}
+          </h1>
+        </div>
+        <Button
+          variant="outline"
+          size="sm"
+          className="shrink-0 gap-1.5"
+          onClick={async () => {
+            await fetch("/api/member/session", { method: "DELETE" });
+            setProfile(null);
+            setQr("");
+          }}
+        >
+          <LogOut className="size-3.5" />
+          Sign out
+        </Button>
       </header>
-      {error && <p role="alert">{error}</p>}
-      {tab === "Membership" && (
-        <>
-          <section className="rounded-2xl bg-slate-900 p-6 text-white">
-            <p className="text-sm uppercase tracking-widest">Your membership</p>
-            <p className="mt-3 text-4xl font-semibold">
-              {profile.remainingDays}{" "}
-              <span className="text-base font-normal">days remaining</span>
-            </p>
-            <p className="mt-4">
-              {profile.status} ·{" "}
-              {profile.nextRenewalDate
-                ? `Renews ${new Date(profile.nextRenewalDate).toLocaleDateString()}`
-                : "No renewal date recorded"}
-            </p>
-            <p className="mt-2 text-sm text-slate-300">ID: {profile.id}</p>
-          </section>
-          <section className="rounded-2xl border p-5 text-center">
-            <h2 className="font-semibold">Attendance QR</h2>
-            {qr && (
-              <Image
-                src={qr}
-                  unoptimized
-                alt="Your personal attendance QR"
-                width={256}
-                height={256}
-                className="mx-auto mt-3"
-              />
-            )}
-            <p className="text-sm text-muted-foreground">
-              Show this to your gym scanner. Refreshes every minute.
-            </p>
-          </section>
-          <Link
-            className="block rounded-xl border p-4 font-medium"
-            href="/member/classes"
-          >
-            Browse and book classes
-          </Link>
-        </>
+
+      {error && (
+        <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+          {error}
+        </p>
       )}
-      {(tab === "Membership" || tab === "Attendance") && <MemberCheckIn onRecorded={refresh} />}
-      {tab === "Attendance" && (
-        <section>
-          <h2 className="mb-4 text-xl font-semibold">Recent attendance</h2>
-          {profile.Attendance.length ? (
-            profile.Attendance.map((a) => (
-              <p key={a.id} className="border-b py-3">
-                {new Date(a.checkIn).toLocaleString()} ·{" "}
-                {a.checkOut ? "Completed" : "Checked in"}
-              </p>
-            ))
-          ) : (
-            <p>No attendance recorded yet.</p>
-          )}
-        </section>
-      )}
-      {tab === "Training" && (
-        <section className="space-y-4">
-          <h2 className="text-xl font-semibold">Your training</h2>
-          {!profile.Workout.length && (
-            <p>No workout assigned. Ask your trainer.</p>
-          )}
-          {profile.Workout.map((w) => (
-            <article key={w.id} className="rounded-xl border p-4">
-              <h3 className="font-semibold">{w.name}</h3>
-              <p>{w.description}</p>
-            </article>
-          ))}
-          <h2 className="text-xl font-semibold">Diet plans</h2>
-          {!profile.DietPlanAssignment.length && <p>No diet plan assigned.</p>}
-          {profile.DietPlanAssignment.map((d) => (
-            <article key={d.id} className="rounded-xl border p-4">
-              <h3>{d.title}</h3>
-              <p className="whitespace-pre-wrap">{d.notes}</p>
-            </article>
-          ))}
-        </section>
-      )}
-      {tab === "Payments" && (
-        <section>
-          <h2 className="text-xl font-semibold">Payment history</h2>
-          <p className="mt-3">Pending dues: ₹{profile.pendingDues}</p>
-          {!profile.Payment.length && <p>No payments recorded.</p>}
-          {profile.Payment.map((p) => (
-            <article key={p.id} className="flex justify-between border-b py-4">
-              <div>
-                <p>{new Date(p.receivedAt).toLocaleDateString()}</p>
-                <p className="text-sm text-muted-foreground">
-                  {p.method} · {p.status}
+
+      <div key={tab} className="space-y-5 motion-safe:animate-[dashboard-enter_160ms_ease-out]">
+        {tab === "Membership" && (
+          <>
+            <section className="rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-50 via-card to-card p-5 shadow-xs">
+              <div className="flex items-center justify-between gap-2">
+                <p className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-700">
+                  <Sparkles className="size-3.5" />
+                  Your Membership
                 </p>
-              </div>
-              <div className="text-right">
-                <strong>₹{p.amount}</strong>
-                <a
-                  className="mt-2 block text-sm underline"
-                  href={`/api/member/receipts/${encodeURIComponent(p.id)}`}
+                <Badge
+                  variant="outline"
+                  className={
+                    profile.status === "ACTIVE"
+                      ? "border-emerald-300 bg-emerald-500/10 text-emerald-700"
+                      : "border-amber-300 bg-amber-500/10 text-amber-800"
+                  }
                 >
-                  Download receipt
-                </a>
+                  {profile.status}
+                </Badge>
               </div>
-            </article>
-          ))}
-        </section>
-      )}
-      {tab === "Inbox" && <MemberInbox />}
-      <Button
-        variant="outline"
-        onClick={async () => {
-          await fetch("/api/member/session", { method: "DELETE" });
-          setProfile(null);
-          setQr("");
-        }}
-      >
-        Sign out on all devices
-      </Button>
+              <p className="mt-3 text-4xl font-bold tracking-tight tabular-nums text-foreground">
+                {profile.remainingDays}{" "}
+                <span className="text-sm font-medium text-muted-foreground">days left</span>
+              </p>
+              <p className="mt-2 text-xs text-muted-foreground">
+                {profile.nextRenewalDate
+                  ? `Renews on ${new Date(profile.nextRenewalDate).toLocaleDateString()}`
+                  : "Ask the front desk to set your renewal date"}
+                {" · "}
+                <span className="font-mono">ID: {profile.id}</span>
+              </p>
+            </section>
+
+            <section className="rounded-2xl border bg-card p-5 text-center shadow-xs">
+              <h2 className="flex items-center justify-center gap-1.5 text-sm font-semibold">
+                <QrCode className="size-4 text-primary" />
+                Attendance QR Pass
+              </h2>
+              {qr && (
+                <Image
+                  src={qr}
+                  unoptimized
+                  alt="Your personal attendance QR"
+                  width={220}
+                  height={220}
+                  className="mx-auto mt-3 rounded-xl border bg-white p-2"
+                />
+              )}
+              <p className="mt-2 text-xs text-muted-foreground">
+                Show this QR at reception. Refreshes automatically every minute.
+              </p>
+            </section>
+
+            <Link
+              className="flex items-center justify-between rounded-2xl border bg-card p-4 text-sm font-semibold shadow-xs transition-all hover:border-primary/40 hover:-translate-y-0.5"
+              href="/member/classes"
+            >
+              <span>Browse and book gym classes</span>
+              <span className="text-xs font-medium text-primary">Open →</span>
+            </Link>
+          </>
+        )}
+
+        {(tab === "Membership" || tab === "Attendance") && (
+          <MemberCheckIn onRecorded={refresh} />
+        )}
+
+        {tab === "Attendance" && (
+          <section className="rounded-2xl border bg-card p-5 shadow-xs">
+            <h2 className="mb-3 text-base font-semibold">Recent Attendance</h2>
+            {profile.Attendance.length ? (
+              <div className="divide-y">
+                {profile.Attendance.map((a) => (
+                  <div key={a.id} className="flex items-center justify-between py-2.5 text-xs">
+                    <span className="font-medium text-foreground">
+                      {new Date(a.checkIn).toLocaleString()}
+                    </span>
+                    <Badge variant="outline" className="text-[10px]">
+                      {a.checkOut ? "Completed" : "Checked in"}
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-muted-foreground">No attendance recorded yet.</p>
+            )}
+          </section>
+        )}
+
+        {tab === "Training" && (
+          <section className="space-y-3">
+            <h2 className="text-base font-semibold">Workouts</h2>
+            {!profile.Workout.length && (
+              <p className="rounded-2xl border bg-card p-4 text-xs text-muted-foreground">
+                No workout assigned yet. Ask your trainer.
+              </p>
+            )}
+            {profile.Workout.map((w) => (
+              <article key={w.id} className="rounded-2xl border bg-card p-4 shadow-xs">
+                <h3 className="text-sm font-semibold">{w.name}</h3>
+                {w.description && (
+                  <p className="mt-1 text-xs text-muted-foreground">{w.description}</p>
+                )}
+              </article>
+            ))}
+            <h2 className="pt-2 text-base font-semibold">Diet Plans</h2>
+            {!profile.DietPlanAssignment.length && (
+              <p className="rounded-2xl border bg-card p-4 text-xs text-muted-foreground">
+                No diet plan assigned yet.
+              </p>
+            )}
+            {profile.DietPlanAssignment.map((d) => (
+              <article key={d.id} className="rounded-2xl border bg-card p-4 shadow-xs">
+                <h3 className="text-sm font-semibold">{d.title}</h3>
+                {d.notes && (
+                  <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">
+                    {d.notes}
+                  </p>
+                )}
+              </article>
+            ))}
+          </section>
+        )}
+
+        {tab === "Payments" && (
+          <section className="space-y-3">
+            <div className="flex items-center justify-between rounded-2xl border bg-card p-4 shadow-xs">
+              <span className="text-xs font-medium text-muted-foreground">Pending Dues</span>
+              <strong className="text-lg font-bold tabular-nums">₹{profile.pendingDues}</strong>
+            </div>
+            <div className="rounded-2xl border bg-card p-4 shadow-xs">
+              <h2 className="mb-2 text-base font-semibold">Payment History</h2>
+              {!profile.Payment.length && (
+                <p className="text-xs text-muted-foreground">No payments recorded.</p>
+              )}
+              <div className="divide-y">
+                {profile.Payment.map((p) => (
+                  <article key={p.id} className="flex items-center justify-between py-3">
+                    <div>
+                      <p className="text-sm font-medium">
+                        {new Date(p.receivedAt).toLocaleDateString()}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {p.method} · {p.status}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <strong className="text-sm tabular-nums">₹{p.amount}</strong>
+                      <a
+                        className="mt-1 block text-xs font-medium text-primary hover:underline"
+                        href={`/api/member/receipts/${encodeURIComponent(p.id)}`}
+                      >
+                        Receipt PDF
+                      </a>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {tab === "Inbox" && <MemberInbox />}
+      </div>
+
       <nav
         aria-label="Member navigation"
-        className="fixed inset-x-0 bottom-0 z-10 mx-auto flex max-w-lg justify-around border-t bg-background p-3"
+        className="fixed inset-x-0 bottom-0 z-20 mx-auto grid max-w-lg grid-cols-5 border-t bg-background/95 px-1 py-1.5 backdrop-blur-md"
       >
-        {["Membership", "Attendance", "Training", "Payments", "Inbox"].map(
-          (label) => (
+        {(
+          [
+            { id: "Membership", label: "Pass", icon: BadgeCheck },
+            { id: "Attendance", label: "Check-in", icon: CalendarCheck2 },
+            { id: "Training", label: "Plan", icon: Dumbbell },
+            { id: "Payments", label: "Dues", icon: CreditCard },
+            { id: "Inbox", label: "Inbox", icon: Inbox },
+          ] as const
+        ).map((item) => {
+          const Icon = item.icon;
+          const active = item.id === tab;
+          return (
             <button
-              key={label}
-              onClick={() => setTab(label)}
-              aria-current={label === tab ? "page" : undefined}
-              className={`min-h-11 px-2 text-sm ${label === tab ? "font-bold text-primary" : "text-muted-foreground"}`}
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              aria-current={active ? "page" : undefined}
+              className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-medium transition-colors ${
+                active
+                  ? "bg-primary/10 font-semibold text-primary"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
             >
-              {label}
+              <Icon className="size-4" />
+              <span>{item.label}</span>
             </button>
-          ),
-        )}
+          );
+        })}
       </nav>
     </div>
   );

@@ -153,7 +153,11 @@ export async function getSubscriptionOverviewHandler(request: NextRequest) {
   });
   if (!overview) return ApiErrors.notFound("Workspace account");
 
-  return NextResponse.json({ success: true, ...overview });
+  return NextResponse.json({
+    success: true,
+    isSuperAdmin: session.user.isSuperAdmin === true,
+    ...overview,
+  });
 }
 
 export async function selectPlanOrderHandler(request: NextRequest) {

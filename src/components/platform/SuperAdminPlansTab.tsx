@@ -69,6 +69,41 @@ export function SuperAdminPlansTab({
   const [editingSlug, setEditingSlug] = React.useState<string | null>(null);
   const [form, setForm] = React.useState<PlanFormState>(EMPTY_FORM);
   const [saving, setSaving] = React.useState(false);
+  const [togglingSlug, setTogglingSlug] = React.useState<string | null>(null);
+
+  async function togglePlanVisibility(plan: PlatformPlanRow) {
+    setTogglingSlug(plan.slug);
+    try {
+      const res = await fetch("/api/platform/plans", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          slug: plan.slug,
+          name: plan.name,
+          description: plan.description ?? null,
+          priceInr: Number(plan.priceInr),
+          billingCycleDays: plan.billingCycleDays,
+          maxMembers: plan.maxMembers,
+          maxLocations: plan.maxLocations,
+          features: Array.isArray(plan.features) ? plan.features : undefined,
+          sortOrder: plan.sortOrder ?? 10,
+          isActive: !plan.isActive,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        onFeedback({ type: "err", text: data.error || "Could not update plan status" });
+        return;
+      }
+      onFeedback({
+        type: "ok",
+        text: `${plan.name} is now ${!plan.isActive ? "active in billing" : "hidden from billing"}.`,
+      });
+      await onCompleted();
+    } finally {
+      setTogglingSlug(null);
+    }
+  }
 
   function openCreate() {
     setEditingSlug(null);
@@ -219,7 +254,20 @@ export function SuperAdminPlansTab({
                   </div>
 
                   {!isLocked && (
-                    <div className="border-t pt-3 flex justify-end">
+                    <div className="border-t pt-3 flex items-center justify-between gap-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 px-2.5 text-xs"
+                        disabled={togglingSlug === plan.slug}
+                        onClick={() => void togglePlanVisibility(plan)}
+                      >
+                        {togglingSlug === plan.slug
+                          ? "Updating…"
+                          : plan.isActive
+                            ? "Hide Plan"
+                            : "Activate Plan"}
+                      </Button>
                       <Button variant="outline" size="sm" onClick={() => openEdit(plan)}>
                         <Pencil className="size-3.5" />
                         Edit

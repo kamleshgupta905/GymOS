@@ -26,6 +26,8 @@ import { WhatsAppLifecycleTemplatesCard } from "@/components/settings/WhatsAppLi
 import { BranchLocationsCard } from "@/components/settings/BranchLocationsCard";
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 import { useActionQueue } from "@/hooks/use-action-queue";
+import { toast } from "sonner";
+import { extractApiError } from "@/components/saas/WorkspaceUpgradeNotice";
 
 const logger = createLogger("dashboard-settings");
 
@@ -212,8 +214,13 @@ export default function SettingsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      if (res.ok) await fetchGymProfile();
-      else alert("Failed to save gym profile");
+      if (res.ok) {
+        await fetchGymProfile();
+        toast.success("Gym profile saved.");
+      } else {
+        const raw = await res.json().catch(() => ({}));
+        toast.error(extractApiError(raw, "Failed to save gym profile", res.status).message);
+      }
     } finally {
       setSaving(false);
     }
@@ -238,7 +245,7 @@ export default function SettingsPage() {
       } else {
         setSlugMessage({
           type: "err",
-          text: data.error || "Failed to update workspace slug",
+          text: extractApiError(data, "Failed to update workspace slug", res.status).message,
         });
       }
     } finally {
@@ -258,9 +265,10 @@ export default function SettingsPage() {
       });
       if (res.ok) {
         await fetchGymProfile();
+        toast.success("Gym logo uploaded.");
       } else {
         const data = await res.json().catch(() => ({}));
-        alert(data.error || "Failed to upload gym logo");
+        toast.error(extractApiError(data, "Failed to upload gym logo", res.status).message);
       }
     } finally {
       setUploadingLogo(false);
@@ -273,9 +281,10 @@ export default function SettingsPage() {
       const res = await fetch("/api/gym/logo", { method: "DELETE" });
       if (res.ok) {
         await fetchGymProfile();
+        toast.success("Gym logo removed.");
       } else {
         const data = await res.json().catch(() => ({}));
-        alert(data.error || "Failed to remove gym logo");
+        toast.error(extractApiError(data, "Failed to remove gym logo", res.status).message);
       }
     } finally {
       setUploadingLogo(false);
@@ -331,8 +340,13 @@ export default function SettingsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(sessionConfig),
       });
-      if (res.ok) await fetchSessionConfig();
-      else alert("Failed to save");
+      if (res.ok) {
+        await fetchSessionConfig();
+        toast.success("Session settings saved.");
+      } else {
+        const raw = await res.json().catch(() => ({}));
+        toast.error(extractApiError(raw, "Failed to save session settings", res.status).message);
+      }
     } finally {
       setSaving(false);
     }
@@ -346,8 +360,13 @@ export default function SettingsPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(notifConfig),
       });
-      if (res.ok) await fetchNotifConfig();
-      else alert("Failed to save");
+      if (res.ok) {
+        await fetchNotifConfig();
+        toast.success("Notification settings saved.");
+      } else {
+        const raw = await res.json().catch(() => ({}));
+        toast.error(extractApiError(raw, "Failed to save notifications", res.status).message);
+      }
     } finally {
       setSaving(false);
     }
@@ -366,9 +385,10 @@ export default function SettingsPage() {
       if (res.ok) {
         setPlanForm(null);
         await fetchPlans();
+        toast.success("Membership plan saved.");
       } else {
-        const err = await res.json();
-        alert(err.error || "Failed to save plan");
+        const err = await res.json().catch(() => ({}));
+        toast.error(extractApiError(err, "Failed to save plan", res.status).message);
       }
     } finally {
       setSaving(false);
@@ -381,10 +401,15 @@ export default function SettingsPage() {
       setDeletingPlanId(id);
       try {
         const res = await fetch(`/api/plans/${id}`, { method: "DELETE" });
-        if (res.ok) await fetchPlans();
-        else alert("Failed to delete");
+        if (res.ok) {
+          await fetchPlans();
+          toast.success("Plan deactivated.");
+        } else {
+          const raw = await res.json().catch(() => ({}));
+          toast.error(extractApiError(raw, "Failed to delete plan", res.status).message);
+        }
       } catch {
-        alert("Failed to delete");
+        toast.error("Failed to delete plan");
       } finally {
         setDeletingPlanId((current) => (current === id ? null : current));
       }

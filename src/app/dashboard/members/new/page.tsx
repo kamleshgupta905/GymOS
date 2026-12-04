@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, User, CreditCard, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { createLogger } from "@/lib/logger";
 import { triggerMemberUpdate } from "@/lib/sidebar-events";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,11 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { SelectNative } from "@/components/ui/select-native";
 import { CheckboxInput } from "@/components/ui/checkbox-input";
+import {
+  WorkspaceUpgradeNotice,
+  extractApiError,
+  useWorkspaceAccess,
+} from "@/components/saas/WorkspaceUpgradeNotice";
 
 const logger = createLogger("dashboard-members");
 
@@ -34,7 +40,10 @@ function NewMemberForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const leadId = searchParams.get("leadId");
+  const workspaceAccess = useWorkspaceAccess();
   const [loading, setLoading] = useState(false);
+  const [blockedState, setBlockedState] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const untouchedDefaultsRef = useRef<{
     admissionFee: boolean;
@@ -93,6 +102,7 @@ function NewMemberForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setSubmitError(null);
 
     try {
       const response = await fetch("/api/members", {
@@ -114,14 +124,23 @@ function NewMemberForm() {
           }).catch(() => {});
         }
         triggerMemberUpdate();
+        toast.success(`${created.name ?? "Member"} added successfully!`);
         router.push(`/dashboard/members/${created.id}`);
       } else {
-        const error = await response.json();
-        alert(error.error || "Failed to create member");
+        const raw = await response.json().catch(() => ({}));
+        const parsed = extractApiError(raw, "Failed to create member", response.status);
+        if (parsed.blockedState) {
+          setBlockedState(parsed.blockedState);
+        }
+        setSubmitError(parsed.message);
+        toast.error(parsed.message);
+        window.scrollTo({ top: 0, behavior: "smooth" });
       }
     } catch (error) {
       logger.error("Error creating member:", error as Error);
-      alert("Failed to create member");
+      const msg = "Could not create member. Please check your connection and try again.";
+      setSubmitError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -193,6 +212,12 @@ function NewMemberForm() {
     return planAmount + admissionFee + ptFee;
   };
 
+  const upgradeState =
+    blockedState ??
+    (workspaceAccess.loaded && !workspaceAccess.canMutateWorkspace
+      ? workspaceAccess.state
+      : null);
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -210,6 +235,17 @@ function NewMemberForm() {
           </p>
         </div>
       </div>
+
+      <WorkspaceUpgradeNotice state={upgradeState} />
+
+      {submitError && !upgradeState && (
+        <div
+          role="alert"
+          className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800"
+        >
+          {submitError}
+        </div>
+      )}
 
       {/* Form */}
       <form onSubmit={handleSubmit} autoComplete="off" className="space-y-6">
@@ -598,16 +634,24 @@ function NewMemberForm() {
         </div>
 
         {/* Actions */}
-        <div className="flex justify-end gap-3">
+        <div className="flex flex-wrap items-center justify-end gap-3">
           <Link
             href="/dashboard/members"
             className="inline-flex items-center justify-center px-5 py-2.5 border border-border rounded-lg hover:bg-muted transition-colors text-sm font-medium"
           >
             Cancel
           </Link>
+          {upgradeState === "TRIAL_EXPIRED" || upgradeState === "SUBSCRIPTION_EXPIRED" ? (
+            <Link
+              href="/dashboard/billing"
+              className="inline-flex items-center justify-center px-6 py-2.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg transition-colors text-sm font-semibold"
+            >
+              Take Subscription to Add Member
+            </Link>
+          ) : null}
           <Button
             type="submit"
-            disabled={loading}
+            disabled={loading || (workspaceAccess.loaded && !workspaceAccess.canMutateWorkspace)}
             className="px-6 py-2.5 bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed font-semibold"
           >
             {loading ? "Creating..." : "Create Member"}

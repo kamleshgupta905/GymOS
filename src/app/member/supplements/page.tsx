@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { ExternalLink, Loader2, FileText } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrency } from "@/lib/utils";
@@ -61,7 +62,7 @@ export default function MemberSupplementsPage() {
           productName,
         });
       } else {
-        alert(d.message ?? "No reference link on file. Ask the front desk.");
+        toast.info(d.message ?? "No reference link on file. Ask the front desk.");
       }
     } finally {
       setRefLoading(null);

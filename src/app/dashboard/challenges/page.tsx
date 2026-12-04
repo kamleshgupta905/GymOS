@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useCallback } from 'react';
+import { toast } from "sonner";
 import { createLogger } from "@/lib/logger";
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 import { Button } from "@/components/ui/button";
@@ -78,7 +79,7 @@ export default function ChallengesPage() {
       setChallenges(normalized);
     } catch (error) {
       logger.error('Error fetching challenges:', error as Error);
-      alert('Failed to load challenges');
+      toast.error('Failed to load challenges');
     } finally {
       setLoading(false);
     }
@@ -95,7 +96,7 @@ export default function ChallengesPage() {
       setLeaderboard(Array.isArray(list) ? list : []);
     } catch (error) {
       logger.error('Error fetching leaderboard:', error as Error);
-      alert('Failed to load leaderboard');
+      toast.error('Failed to load leaderboard');
     } finally {
       setLoading(false);
     }

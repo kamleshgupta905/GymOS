@@ -15,6 +15,7 @@ import { toStorageErrorResponse } from "@/lib/storage/tenant-storage-service";
 import {
   extendAccountTrialBySuperAdmin,
   getPlatformOverview,
+  grantComplimentaryAccessBySuperAdmin,
   listAllSaasPlansForPlatform,
   listPlatformAuditAndSecurityLogs,
   listPlatformGyms,
@@ -23,7 +24,9 @@ import {
   listPlatformSupportTickets,
   listPlatformUpiPayments,
   parsePagination,
+  revokeAccountAccessBySuperAdmin,
   setAccountSuspensionBySuperAdmin,
+  setOwnerUserActiveBySuperAdmin,
   signProofUrlForSuperAdmin,
   upsertCommercialPlanBySuperAdmin,
 } from "./service";
@@ -32,7 +35,7 @@ const subActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("EXTEND_TRIAL"),
     accountId: z.string().uuid(),
-    extraHours: z.number().int().min(1).max(720),
+    extraHours: z.number().int().min(1).max(8760),
     reason: z.string().trim().min(3).max(500),
   }),
   z.object({
@@ -43,6 +46,24 @@ const subActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("UNSUSPEND"),
     accountId: z.string().uuid(),
+    reason: z.string().trim().min(3).max(500),
+  }),
+  z.object({
+    action: z.literal("GRANT_COMPLIMENTARY_PLAN"),
+    accountId: z.string().uuid(),
+    planId: z.string().trim().min(1).max(120),
+    durationDays: z.number().int().min(1).max(3650),
+    reason: z.string().trim().min(3).max(500),
+  }),
+  z.object({
+    action: z.literal("REVOKE_ACCESS"),
+    accountId: z.string().uuid(),
+    reason: z.string().trim().min(3).max(500),
+  }),
+  z.object({
+    action: z.literal("SET_USER_ACTIVE"),
+    userId: z.string().trim().min(1).max(120),
+    isActive: z.boolean(),
     reason: z.string().trim().min(3).max(500),
   }),
 ]);
@@ -134,6 +155,36 @@ export async function platformSubscriptionsPostHandler(request: NextRequest) {
       return NextResponse.json({ success: true, account: updated });
     }
 
+    if (parsed.data.action === "GRANT_COMPLIMENTARY_PLAN") {
+      const result = await grantComplimentaryAccessBySuperAdmin({
+        accountId: parsed.data.accountId,
+        actorUserId: actor.userId,
+        planId: parsed.data.planId,
+        durationDays: parsed.data.durationDays,
+        reason: parsed.data.reason,
+      });
+      return NextResponse.json({ success: true, ...result });
+    }
+
+    if (parsed.data.action === "REVOKE_ACCESS") {
+      const updated = await revokeAccountAccessBySuperAdmin({
+        accountId: parsed.data.accountId,
+        actorUserId: actor.userId,
+        reason: parsed.data.reason,
+      });
+      return NextResponse.json({ success: true, account: updated });
+    }
+
+    if (parsed.data.action === "SET_USER_ACTIVE") {
+      const updatedUser = await setOwnerUserActiveBySuperAdmin({
+        targetUserId: parsed.data.userId,
+        actorUserId: actor.userId,
+        isActive: parsed.data.isActive,
+        reason: parsed.data.reason,
+      });
+      return NextResponse.json({ success: true, user: updatedUser });
+    }
+
     const updated = await setAccountSuspensionBySuperAdmin({
       accountId: parsed.data.accountId,
       actorUserId: actor.userId,
@@ -142,8 +193,25 @@ export async function platformSubscriptionsPostHandler(request: NextRequest) {
     });
     return NextResponse.json({ success: true, account: updated });
   } catch (err) {
-    if (err instanceof Error && err.message === "ACCOUNT_NOT_FOUND") {
-      return ApiErrors.notFound("Account");
+    if (err instanceof Error) {
+      if (err.message === "ACCOUNT_NOT_FOUND") {
+        return ApiErrors.notFound("Account");
+      }
+      if (err.message === "PLAN_NOT_FOUND") {
+        return ApiErrors.notFound("Plan");
+      }
+      if (err.message === "USER_NOT_FOUND") {
+        return ApiErrors.notFound("User");
+      }
+      if (err.message === "INTERNAL_TRIAL_PLAN_LOCKED") {
+        return ApiErrors.forbidden("Cannot grant internal trial plan as a complimentary commercial plan");
+      }
+      if (err.message === "SELF_DEACTIVATION_FORBIDDEN") {
+        return ApiErrors.forbidden("Super Admin cannot deactivate their own account");
+      }
+      if (err.message === "SUPER_ADMIN_PROTECTED") {
+        return ApiErrors.forbidden("Cannot deactivate another Super Admin account");
+      }
     }
     throw err;
   }

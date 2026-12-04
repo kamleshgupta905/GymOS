@@ -18,6 +18,7 @@ import { SelectNative } from "@/components/ui/select-native";
 import { CheckboxInput } from "@/components/ui/checkbox-input";
 import { useActionQueue } from "@/hooks/use-action-queue";
 import { toast } from "sonner";
+import { extractApiError } from "@/components/saas/WorkspaceUpgradeNotice";
 import { Edit, FileText, Filter, Loader2, Save, Trash2, X } from "lucide-react";
 import {
   getCategoryBadge,
@@ -148,12 +149,13 @@ export const ExpensesPanel = forwardRef<ExpensesPanelHandle, ExpensesPanelProps>
           if (response.ok) {
             await fetchExpenses();
             handleCloseForm();
+            toast.success("Expense updated.");
           } else {
             const errorData = await response.json().catch(() => ({
               error: `HTTP ${response.status}: ${response.statusText}`,
             }));
             logger.error("Failed to update expense:", errorData as Error);
-            alert(errorData.error || "Failed to save expense");
+            toast.error(extractApiError(errorData, "Failed to save expense", response.status).message);
           }
           return;
         }
@@ -254,12 +256,12 @@ export const ExpensesPanel = forwardRef<ExpensesPanelHandle, ExpensesPanelProps>
           if (created > 0) {
             await fetchExpenses();
             handleCloseForm();
-            alert(
+            toast.success(
               `Successfully created ${created} expense${created > 1 ? "s" : ""}${failed > 0 ? ` (${failed} failed)` : ""}`,
             );
           } else {
-            alert(
-              `Failed to create expenses. ${failed > 0 ? `${failed} failed.` : ""} Check console for details.`,
+            toast.error(
+              `Failed to create expenses. ${failed > 0 ? `${failed} failed.` : ""}`.trim(),
             );
           }
         } else {
@@ -283,17 +285,18 @@ export const ExpensesPanel = forwardRef<ExpensesPanelHandle, ExpensesPanelProps>
           if (response.ok) {
             await fetchExpenses();
             handleCloseForm();
+            toast.success("Expense saved.");
           } else {
             const errorData = await response.json().catch(() => ({
               error: `HTTP ${response.status}: ${response.statusText}`,
             }));
             logger.error("Failed to create expense:", errorData as Error);
-            alert(errorData.error || "Failed to save expense");
+            toast.error(extractApiError(errorData, "Failed to save expense", response.status).message);
           }
         }
       } catch (error) {
         logger.error("Error saving expense:", error as Error);
-        alert("Failed to save expense");
+        toast.error("Failed to save expense");
       } finally {
         setSubmitting(false);
       }

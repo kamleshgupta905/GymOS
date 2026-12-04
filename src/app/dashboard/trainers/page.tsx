@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
+import { toast } from "sonner";
 import { createLogger } from "@/lib/logger";
 import { DashboardPageHeader } from "@/components/dashboard/dashboard-page-header";
 import { StatCard } from "@/components/dashboard/stat-card";
@@ -71,7 +72,7 @@ export default function TrainersPage() {
       setSummary(data.summary);
     } catch (error) {
       logger.error('Error fetching commissions:', error as Error);
-      alert('Failed to load commissions');
+      toast.error('Failed to load commissions');
     } finally {
       setLoading(false);
     }
@@ -91,10 +92,11 @@ export default function TrainersPage() {
 
         if (!response.ok) throw new Error('Failed to mark as paid');
 
+        toast.success('Commission marked as paid.');
         await fetchCommissions();
       } catch (error) {
         logger.error('Error marking commission as paid:', error as Error);
-        alert('Failed to mark commission as paid');
+        toast.error('Failed to mark commission as paid');
       } finally {
         setPayingCommissionId((current) => (current === commissionId ? null : current));
       }

@@ -336,6 +336,37 @@ export async function getPlatformOverview(prismaClient: PrismaClient = defaultPr
   };
 }
 
+type AccountSubPreviewRow = {
+  id: string;
+  status: string;
+  currentPeriodEnd: Date | null;
+  activatedByPaymentId: string | null;
+  SaasPlan: {
+    id: string;
+    slug: string;
+    name: string;
+    priceInr: Prisma.Decimal | number;
+  };
+};
+
+function summarizeActivePlan(subs: AccountSubPreviewRow[]) {
+  const chosen = subs.find((s) => s.status === "ACTIVE") ?? subs[0] ?? null;
+  if (!chosen) return null;
+  return {
+    id: chosen.SaasPlan.id,
+    slug: chosen.SaasPlan.slug,
+    name: chosen.SaasPlan.name,
+    priceInr: Number(chosen.SaasPlan.priceInr),
+    subscriptionId: chosen.id,
+    subscriptionStatus: chosen.status,
+    currentPeriodEnd: chosen.currentPeriodEnd?.toISOString() ?? null,
+    isComplimentary:
+      chosen.status === "ACTIVE" &&
+      chosen.activatedByPaymentId === null &&
+      chosen.SaasPlan.slug !== TRIAL_PRO_48H_SLUG,
+  };
+}
+
 export async function listPlatformGyms(params: {
   page: number;
   limit: number;
@@ -379,6 +410,18 @@ export async function listPlatformGyms(params: {
             name: true,
             status: true,
             trialExpiresAt: true,
+            SaasSubscription: {
+              where: { status: { in: ["ACTIVE", "TRIAL"] } },
+              orderBy: { createdAt: "desc" },
+              take: 3,
+              select: {
+                id: true,
+                status: true,
+                currentPeriodEnd: true,
+                activatedByPaymentId: true,
+                SaasPlan: { select: { id: true, slug: true, name: true, priceInr: true } },
+              },
+            },
           },
         },
         _count: { select: { Member: true } },
@@ -402,6 +445,7 @@ export async function listPlatformGyms(params: {
         name: g.Account.name,
         status: g.Account.status,
         trialExpiresAt: g.Account.trialExpiresAt?.toISOString() ?? null,
+        activePlan: summarizeActivePlan(g.Account.SaasSubscription),
       },
     })),
     pagination: {
@@ -461,6 +505,19 @@ export async function listPlatformOwners(params: {
             name: true,
             status: true,
             trialExpiresAt: true,
+            _count: { select: { Gym: true } },
+            SaasSubscription: {
+              where: { status: { in: ["ACTIVE", "TRIAL"] } },
+              orderBy: { createdAt: "desc" },
+              take: 3,
+              select: {
+                id: true,
+                status: true,
+                currentPeriodEnd: true,
+                activatedByPaymentId: true,
+                SaasPlan: { select: { id: true, slug: true, name: true, priceInr: true } },
+              },
+            },
           },
         },
       },
@@ -480,6 +537,8 @@ export async function listPlatformOwners(params: {
         name: row.Account.name,
         status: row.Account.status,
         trialExpiresAt: row.Account.trialExpiresAt?.toISOString() ?? null,
+        gymCount: row.Account._count.Gym,
+        activePlan: summarizeActivePlan(row.Account.SaasSubscription),
       },
     })),
     pagination: {
@@ -534,6 +593,10 @@ export async function listPlatformSubscriptions(params: {
     items: items.map((s) => ({
       id: s.id,
       status: s.status,
+      isComplimentary:
+        s.status === "ACTIVE" &&
+        s.activatedByPaymentId === null &&
+        s.SaasPlan.slug !== TRIAL_PRO_48H_SLUG,
       currentPeriodStart: s.currentPeriodStart?.toISOString() ?? null,
       currentPeriodEnd: s.currentPeriodEnd?.toISOString() ?? null,
       createdAt: s.createdAt.toISOString(),
@@ -567,7 +630,7 @@ export async function extendAccountTrialBySuperAdmin(params: {
   prismaClient?: PrismaClient;
 }) {
   const db = params.prismaClient ?? defaultPrisma;
-  const hours = Math.min(720, Math.max(1, Math.trunc(params.extraHours)));
+  const hours = Math.min(8760, Math.max(1, Math.trunc(params.extraHours)));
 
   return db.$transaction(async (tx) => {
     const account = await tx.account.findUnique({
@@ -714,6 +777,229 @@ export async function setAccountSuspensionBySuperAdmin(params: {
         entityId: account.id,
         details: {
           nextStatus: updated.status,
+          reason: params.reason.trim(),
+        },
+      },
+    });
+
+    return updated;
+  });
+}
+
+export async function grantComplimentaryAccessBySuperAdmin(params: {
+  accountId: string;
+  actorUserId: string;
+  planId: string;
+  durationDays: number;
+  reason: string;
+  prismaClient?: PrismaClient;
+}) {
+  const db = params.prismaClient ?? defaultPrisma;
+  const days = Math.min(3650, Math.max(1, Math.trunc(params.durationDays)));
+
+  return db.$transaction(async (tx) => {
+    const account = await tx.account.findUnique({
+      where: { id: params.accountId },
+      select: { id: true, name: true, status: true },
+    });
+    if (!account) {
+      throw new Error("ACCOUNT_NOT_FOUND");
+    }
+
+    const plan = await tx.saasPlan.findUnique({
+      where: { id: params.planId },
+      select: { id: true, slug: true, name: true, priceInr: true },
+    });
+    if (!plan) {
+      throw new Error("PLAN_NOT_FOUND");
+    }
+    if (plan.slug === TRIAL_PRO_48H_SLUG) {
+      throw new Error("INTERNAL_TRIAL_PLAN_LOCKED");
+    }
+
+    const clockRows =
+      typeof tx.$queryRaw === "function"
+        ? await tx
+            .$queryRaw<Array<{ dbNow: Date; periodEnd?: Date }>>(
+              Prisma.sql`
+                SELECT
+                  NOW()::timestamptz AS "dbNow",
+                  (NOW() + (${days}::int * INTERVAL '1 day'))::timestamptz AS "periodEnd"
+              `,
+            )
+            .catch(() => [])
+        : [];
+
+    const dbNow = clockRows?.[0]?.dbNow ? new Date(clockRows[0].dbNow) : new Date();
+    const periodEnd = clockRows?.[0]?.periodEnd
+      ? new Date(clockRows[0].periodEnd)
+      : new Date(dbNow.getTime() + days * 86_400_000);
+
+    await tx.saasSubscription.updateMany({
+      where: {
+        accountId: account.id,
+        status: { in: ["ACTIVE", "TRIAL", "PENDING_VERIFICATION"] },
+      },
+      data: { status: "EXPIRED" },
+    });
+
+    const subscription = await tx.saasSubscription.create({
+      data: {
+        accountId: account.id,
+        planId: plan.id,
+        status: "ACTIVE",
+        currentPeriodStart: dbNow,
+        currentPeriodEnd: periodEnd,
+        activatedByPaymentId: null,
+      },
+      include: {
+        SaasPlan: { select: { id: true, slug: true, name: true, priceInr: true } },
+      },
+    });
+
+    const updatedAccount = await tx.account.update({
+      where: { id: account.id },
+      data: {
+        status: "ACTIVE",
+        suspendedAt: null,
+        suspensionReason: null,
+      },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        userId: params.actorUserId,
+        action: "platform_complimentary_access_granted",
+        entityType: "Account",
+        entityId: account.id,
+        details: {
+          planId: plan.id,
+          planSlug: plan.slug,
+          planName: plan.name,
+          durationDays: days,
+          currentPeriodEnd: periodEnd.toISOString(),
+          previousAccountStatus: account.status,
+          subscriptionId: subscription.id,
+          reason: params.reason.trim(),
+        },
+      },
+    });
+
+    return {
+      account: updatedAccount,
+      subscription: {
+        id: subscription.id,
+        status: subscription.status,
+        isComplimentary: true,
+        currentPeriodStart: subscription.currentPeriodStart?.toISOString() ?? null,
+        currentPeriodEnd: subscription.currentPeriodEnd?.toISOString() ?? null,
+        planName: subscription.SaasPlan.name,
+      },
+    };
+  });
+}
+
+export async function revokeAccountAccessBySuperAdmin(params: {
+  accountId: string;
+  actorUserId: string;
+  reason: string;
+  prismaClient?: PrismaClient;
+}) {
+  const db = params.prismaClient ?? defaultPrisma;
+
+  return db.$transaction(async (tx) => {
+    const account = await tx.account.findUnique({
+      where: { id: params.accountId },
+      select: { id: true, status: true },
+    });
+    if (!account) {
+      throw new Error("ACCOUNT_NOT_FOUND");
+    }
+
+    const clockRows =
+      typeof tx.$queryRaw === "function"
+        ? await tx.$queryRaw<Array<{ dbNow: Date }>>(Prisma.sql`SELECT NOW()::timestamptz AS "dbNow"`).catch(() => [])
+        : [];
+    const dbNow = clockRows?.[0]?.dbNow ? new Date(clockRows[0].dbNow) : new Date();
+
+    await tx.saasSubscription.updateMany({
+      where: {
+        accountId: account.id,
+        status: { in: ["ACTIVE", "TRIAL", "PENDING_VERIFICATION"] },
+      },
+      data: {
+        status: "EXPIRED",
+        currentPeriodEnd: dbNow,
+      },
+    });
+
+    const updated = await tx.account.update({
+      where: { id: account.id },
+      data: {
+        status: "EXPIRED",
+        suspendedAt: null,
+        suspensionReason: null,
+      },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        userId: params.actorUserId,
+        action: "platform_access_revoked",
+        entityType: "Account",
+        entityId: account.id,
+        details: {
+          previousAccountStatus: account.status,
+          resultingAccountStatus: updated.status,
+          reason: params.reason.trim(),
+        },
+      },
+    });
+
+    return updated;
+  });
+}
+
+export async function setOwnerUserActiveBySuperAdmin(params: {
+  targetUserId: string;
+  actorUserId: string;
+  isActive: boolean;
+  reason: string;
+  prismaClient?: PrismaClient;
+}) {
+  if (params.targetUserId === params.actorUserId) {
+    throw new Error("SELF_DEACTIVATION_FORBIDDEN");
+  }
+  const db = params.prismaClient ?? defaultPrisma;
+
+  return db.$transaction(async (tx) => {
+    const target = await tx.user.findUnique({
+      where: { id: params.targetUserId },
+      select: { id: true, email: true, isActive: true, isSuperAdmin: true },
+    });
+    if (!target) {
+      throw new Error("USER_NOT_FOUND");
+    }
+    if (target.isSuperAdmin) {
+      throw new Error("SUPER_ADMIN_PROTECTED");
+    }
+
+    const updated = await tx.user.update({
+      where: { id: target.id },
+      data: { isActive: params.isActive },
+      select: { id: true, name: true, email: true, isActive: true },
+    });
+
+    await tx.auditLog.create({
+      data: {
+        userId: params.actorUserId,
+        action: params.isActive ? "platform_user_activated" : "platform_user_deactivated",
+        entityType: "User",
+        entityId: target.id,
+        details: {
+          email: target.email,
+          previousActive: target.isActive,
+          isActive: params.isActive,
           reason: params.reason.trim(),
         },
       },

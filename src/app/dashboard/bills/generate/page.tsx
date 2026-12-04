@@ -4,12 +4,14 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, FileText, AlertCircle, Loader2 } from "lucide-react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { createLogger } from "@/lib/logger";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { SelectNative } from "@/components/ui/select-native";
 import { CheckboxInput } from "@/components/ui/checkbox-input";
+import { extractApiError } from "@/components/saas/WorkspaceUpgradeNotice";
 
 const logger = createLogger("dashboard-bills");
 
@@ -143,14 +145,16 @@ export default function GenerateBillPage() {
 
       if (response.ok) {
         const data = await response.json();
+        toast.success("Bill generated successfully.");
         router.push(`/dashboard/bills/${data.id}`);
       } else {
-        const error = await response.json();
-        alert(error.error || "Failed to generate bill");
+        const raw = await response.json().catch(() => ({}));
+        const parsed = extractApiError(raw, "Failed to generate bill", response.status);
+        toast.error(parsed.message);
       }
     } catch (error) {
       logger.error("Error generating bill:", error as Error);
-      alert("Failed to generate bill");
+      toast.error("Failed to generate bill. Please try again.");
     } finally {
       setLoading(false);
     }
