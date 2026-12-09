@@ -283,6 +283,8 @@ export async function getYoupiAndroidPairing() {
 }
 
 export type YoupiPaymentAvailability = {
+  provider?: "YOUPI_PG" | "PAYLUMA";
+  mode?: string;
   state: "READY" | "VERIFICATION_OFFLINE" | "UNREACHABLE" | "NOT_CONFIGURED";
   available: boolean;
   message: string;
@@ -296,15 +298,15 @@ export async function getYoupiPaymentAvailability(options?: {
 }): Promise<YoupiPaymentAvailability> {
   let cfg: YoupiPgLiveConfig;
   try { cfg = assertYoupiPgLiveConfig(options?.envOverride); }
-  catch { return { state: "NOT_CONFIGURED", available: false, message: "UPI payments are not configured yet. Please contact GymOS support." }; }
+  catch { return { provider: "YOUPI_PG", state: "NOT_CONFIGURED", available: false, message: "UPI payments are not configured yet. Please contact GymOS support." }; }
   try {
     const pinnedAddress = await resolveAndValidatePinnedSandboxAddress(new URL(cfg.baseUrl).hostname, options?.dnsLookupImpl);
     const response = await (options?.transport ?? defaultPinnedHttpsRequest)({ method: "GET", endpointUrl: `${cfg.baseUrl}/api/v1/checkout/server-health?merchantId=${encodeURIComponent(cfg.merchantId)}`, pinnedAddress, headers: { Accept: "application/json" }, timeoutMs: 4000 });
     if (response.status !== 200 || Buffer.byteLength(response.rawText, "utf8") > YOUPI_MAX_WEBHOOK_BYTES) throw new Error("Unavailable");
     const health = z.object({ smsHealthy: z.boolean(), isFalseNarrative: z.boolean().optional() }).parse(JSON.parse(response.rawText));
-    if (health.smsHealthy && health.isFalseNarrative !== true) return { state: "READY", available: true, message: "UPI payments are available." };
-    return { state: "VERIFICATION_OFFLINE", available: false, message: "UPI payments are paused because bank payment verification is disconnected. Please contact GymOS support. Checkout will resume automatically when the connection is restored." };
-  } catch { return { state: "UNREACHABLE", available: false, message: "UPI checkout is temporarily unavailable. Please try again shortly or contact GymOS support." }; }
+    if (health.smsHealthy && health.isFalseNarrative !== true) return { provider: "YOUPI_PG", state: "READY", available: true, message: "UPI payments are available." };
+    return { provider: "YOUPI_PG", state: "VERIFICATION_OFFLINE", available: false, message: "UPI payments are paused because bank payment verification is disconnected. Please contact GymOS support. Checkout will resume automatically when the connection is restored." };
+  } catch { return { provider: "YOUPI_PG", state: "UNREACHABLE", available: false, message: "UPI checkout is temporarily unavailable. Please try again shortly or contact GymOS support." }; }
 }
 
 function verifySha256Signature(

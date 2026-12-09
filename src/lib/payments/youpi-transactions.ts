@@ -6,8 +6,10 @@ import { toDateOnlyIST } from "@/lib/date-only";
 import { clearWorkspaceSampleDataIfActive } from "@/lib/demo/workspace-sample-data";
 import { resolveOrCreateGymPlan } from "@/lib/services/plan-resolution";
 import { createLogger } from "@/lib/logger";
-import { processYoupiPgLiveWebhook } from "@/lib/saas/payment-orders";
-import { SaasPaymentProviderError } from "@/lib/saas/payment-provider";
+import { processPaylumaLiveWebhook, processYoupiPgLiveWebhook } from "@/lib/saas/payment-orders";
+import { SaasPaymentProviderConfigError, SaasPaymentProviderError } from "@/lib/saas/payment-provider";
+import { isPaylumaConfigured, PaylumaSaasProvider } from "@/lib/saas/payluma/provider";
+import { readEnvVar } from "@/lib/prisma-env";
 
 const logger = createLogger("youpi-transactions");
 
@@ -134,6 +136,7 @@ function serializeTransaction(row: {
   utrNumber: string | null;
   youpiPaymentId: string | null;
   checkoutUrl: string | null;
+  rawPayload?: Prisma.JsonValue | null;
   customerName: string | null;
   customerPhone: string | null;
   appliedPaymentId: string | null;
@@ -143,13 +146,35 @@ function serializeTransaction(row: {
   Member?: { id: string; name: string; phone: string; nextRenewalDate: Date | null; status: string } | null;
   Plan?: { id: string; name: string; durationDays: number; price: Prisma.Decimal | number | string } | null;
 }) {
+  const raw =
+    row.rawPayload && typeof row.rawPayload === "object" && !Array.isArray(row.rawPayload)
+      ? (row.rawPayload as Record<string, unknown>)
+      : null;
+  const provider =
+    typeof raw?.provider === "string"
+      ? raw.provider
+      : row.youpiPaymentId?.startsWith("ord_")
+        ? "PAYLUMA"
+        : "YOUPI_PG";
+  const upiLink =
+    typeof raw?.upi_link === "string" && raw.upi_link.toLowerCase().startsWith("upi://")
+      ? raw.upi_link
+      : null;
+  const amountPayable =
+    typeof raw?.amount_payable === "number" && Number.isFinite(raw.amount_payable)
+      ? raw.amount_payable
+      : null;
+
   return {
     id: row.id,
     gymId: row.gymId,
     orderId: row.orderId,
     memberId: row.memberId,
     planId: row.planId,
+    provider,
     amount: Number(row.amount),
+    amountPayable,
+    upiLink,
     status: row.status,
     utrNumber: row.utrNumber,
     youpiPaymentId: row.youpiPaymentId,
@@ -169,6 +194,28 @@ function serializeTransaction(row: {
   };
 }
 
+function resolveMemberCallbackOrigin(returnUrl?: string | null): string | null {
+  for (const candidate of [
+    returnUrl ?? undefined,
+    readEnvVar("NEXTAUTH_URL"),
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : undefined,
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
+  ]) {
+    if (!candidate) continue;
+    try {
+      const parsed = new URL(candidate.trim());
+      if (parsed.protocol === "https:" && parsed.hostname !== "localhost") {
+        return parsed.origin;
+      }
+    } catch {
+      // Ignore malformed candidates
+    }
+  }
+  return null;
+}
+
 export async function createYoupiPaymentOrder(input: {
   gymId: string;
   actorUserId: string;
@@ -179,11 +226,12 @@ export async function createYoupiPaymentOrder(input: {
   customerPhone?: string | null;
   returnUrl?: string | null;
 }) {
+  const usePayluma = isPaylumaConfigured();
   const cfg = getYoupiServerConfig();
-  if (!cfg.baseUrl || !cfg.apiKey || !cfg.merchantId) {
+  if (!usePayluma && (!cfg.baseUrl || !cfg.apiKey || !cfg.merchantId)) {
     throw new YoupiTransactionError(
       "YOUPI_NOT_CONFIGURED",
-      "YouPI-PG gateway environment variables are missing.",
+      "Payment gateway environment variables are missing.",
       503,
     );
   }
@@ -219,84 +267,142 @@ export async function createYoupiPaymentOrder(input: {
   const customerName = input.customerName?.trim() || member.name;
   const customerPhone = input.customerPhone?.trim() || member.phone;
 
-  let gatewayRes: Response;
-  try {
-    gatewayRes = await fetch(`${cfg.baseUrl}/api/v1/payments`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "X-Merchant-Id": cfg.merchantId,
-        "X-Merchant-Key": cfg.apiKey,
-        "Idempotency-Key": orderId,
-      },
-      body: JSON.stringify({
+  let youpiPaymentId: string | null = null;
+  let checkoutUrl: string | null = null;
+  let gatewayJson: Record<string, unknown> = {};
+
+  if (usePayluma) {
+    try {
+      const origin = resolveMemberCallbackOrigin(input.returnUrl);
+      const payluma = new PaylumaSaasProvider();
+      const session = await payluma.createLiveOrder({
         orderId,
-        amount: resolvedAmount.toFixed(2),
+        accountId: input.gymId,
+        planSlug: plan.id,
+        planName: plan.name,
+        amountInr: resolvedAmount,
+        amountPaise: Math.round(resolvedAmount * 100),
         currency: "INR",
-        method: "UPI",
+        idempotencyKey: orderId,
         description: `${plan.name} — ${member.name}`,
-        customer: {
-          name: customerName,
-          phone: customerPhone,
-        },
-        ...(input.returnUrl ? { returnUrl: input.returnUrl } : {}),
-        metadata: {
+        customerName,
+        ...(origin
+          ? {
+              redirectUrl: input.returnUrl && input.returnUrl.startsWith(origin)
+                ? input.returnUrl
+                : `${origin}/dashboard/payments?payluma_order=${encodeURIComponent(orderId)}`,
+              cancelUrl: `${origin}/dashboard/payments`,
+              notifyUrl: `${origin}/api/webhooks/payluma`,
+            }
+          : {}),
+        notes: {
           source: "gym_member_checkout",
           gymId: input.gymId,
           memberId: member.id,
           planId: plan.id,
           orderId,
         },
-      }),
-      signal: AbortSignal.timeout(15000),
-    });
-  } catch (err) {
-    logger.warn("YouPI-PG member order request failed", {
-      error: err instanceof Error ? err.message : String(err),
-    });
-    throw new YoupiTransactionError(
-      "YOUPI_UNREACHABLE",
-      "Could not connect to YouPI-PG gateway. Please try again shortly.",
-      502,
-    );
-  }
-
-  const gatewayJson = (await gatewayRes.json().catch(() => ({}))) as Record<string, unknown>;
-  if (!gatewayRes.ok) {
-    if (gatewayRes.status === 503 && gatewayJson.code === "OBSERVERS_UNHEALTHY") {
+      });
+      youpiPaymentId = session.providerSessionId;
+      checkoutUrl = session.checkoutUrl;
+      gatewayJson = {
+        provider: "PAYLUMA",
+        id: session.providerSessionId,
+        checkout_url: session.checkoutUrl,
+        upi_link: session.upiLink,
+        amount_payable: session.amountPayableInr,
+        expires_at: session.expiresAt,
+      };
+    } catch (err) {
+      if (err instanceof SaasPaymentProviderError || err instanceof SaasPaymentProviderConfigError) {
+        throw new YoupiTransactionError(err.code, err.message, err.statusCode);
+      }
       throw new YoupiTransactionError(
-        "PAYMENT_VERIFICATION_OFFLINE",
-        "UPI payments are paused because bank payment verification is disconnected. Please contact GymOS support. No payment was started.",
-        503,
+        "PAYLUMA_ORDER_FAILED",
+        "Could not create Payluma payment order.",
+        502,
       );
     }
-    const errMsg =
-      typeof gatewayJson.error === "string"
-        ? gatewayJson.error
-        : `YouPI-PG returned HTTP ${gatewayRes.status}`;
-    throw new YoupiTransactionError(
-      "YOUPI_ORDER_FAILED",
-      errMsg,
-      gatewayRes.status >= 400 && gatewayRes.status < 500 ? 400 : 502,
-    );
-  }
+  } else {
+    let gatewayRes: Response;
+    try {
+      gatewayRes = await fetch(`${cfg.baseUrl}/api/v1/payments`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Merchant-Id": cfg.merchantId,
+          "X-Merchant-Key": cfg.apiKey,
+          "Idempotency-Key": orderId,
+        },
+        body: JSON.stringify({
+          orderId,
+          amount: resolvedAmount.toFixed(2),
+          currency: "INR",
+          method: "UPI",
+          description: `${plan.name} — ${member.name}`,
+          customer: {
+            name: customerName,
+            phone: customerPhone,
+          },
+          ...(input.returnUrl ? { returnUrl: input.returnUrl } : {}),
+          metadata: {
+            source: "gym_member_checkout",
+            gymId: input.gymId,
+            memberId: member.id,
+            planId: plan.id,
+            orderId,
+          },
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+    } catch (err) {
+      logger.warn("YouPI-PG member order request failed", {
+        error: err instanceof Error ? err.message : String(err),
+      });
+      throw new YoupiTransactionError(
+        "YOUPI_UNREACHABLE",
+        "Could not connect to YouPI-PG gateway. Please try again shortly.",
+        502,
+      );
+    }
 
-  const youpiPaymentId =
-    typeof gatewayJson.paymentId === "string"
-      ? gatewayJson.paymentId
-      : typeof gatewayJson.id === "string"
-        ? gatewayJson.id
+    gatewayJson = (await gatewayRes.json().catch(() => ({}))) as Record<string, unknown>;
+    if (!gatewayRes.ok) {
+      if (gatewayRes.status === 503 && gatewayJson.code === "OBSERVERS_UNHEALTHY") {
+        throw new YoupiTransactionError(
+          "PAYMENT_VERIFICATION_OFFLINE",
+          "UPI payments are paused because bank payment verification is disconnected. Please contact GymOS support. No payment was started.",
+          503,
+        );
+      }
+      const errMsg =
+        typeof gatewayJson.error === "string"
+          ? gatewayJson.error
+          : `YouPI-PG returned HTTP ${gatewayRes.status}`;
+      throw new YoupiTransactionError(
+        "YOUPI_ORDER_FAILED",
+        errMsg,
+        gatewayRes.status >= 400 && gatewayRes.status < 500 ? 400 : 502,
+      );
+    }
+
+    youpiPaymentId =
+      typeof gatewayJson.paymentId === "string"
+        ? gatewayJson.paymentId
+        : typeof gatewayJson.id === "string"
+          ? gatewayJson.id
+          : null;
+
+    const rawCheckoutUrl =
+      typeof gatewayJson.checkoutUrl === "string" ? gatewayJson.checkoutUrl : null;
+    checkoutUrl = rawCheckoutUrl
+      ? rawCheckoutUrl.startsWith("http")
+        ? rawCheckoutUrl
+        : `${cfg.baseUrl}${rawCheckoutUrl.startsWith("/") ? "" : "/"}${rawCheckoutUrl}`
+      : youpiPaymentId
+        ? `${cfg.baseUrl}/checkout/${encodeURIComponent(youpiPaymentId)}`
         : null;
-
-  const rawCheckoutUrl =
-    typeof gatewayJson.checkoutUrl === "string" ? gatewayJson.checkoutUrl : null;
-  const checkoutUrl = rawCheckoutUrl
-    ? rawCheckoutUrl.startsWith("http")
-      ? rawCheckoutUrl
-      : `${cfg.baseUrl}${rawCheckoutUrl.startsWith("/") ? "" : "/"}${rawCheckoutUrl}`
-    : youpiPaymentId
-      ? `${cfg.baseUrl}/checkout/${encodeURIComponent(youpiPaymentId)}`
-      : null;
+  }
 
   await clearWorkspaceSampleDataIfActive(input.gymId, { excludeMemberId: member.id });
 
@@ -332,9 +438,58 @@ async function syncPendingMemberTransaction(row: {
   status: PaymentTransactionStatus;
   youpiPaymentId: string | null;
   appliedPaymentId: string | null;
+  rawPayload?: Prisma.JsonValue | null;
 }): Promise<boolean> {
   if (row.status !== PaymentTransactionStatus.PENDING || row.appliedPaymentId || !row.youpiPaymentId) {
     return false;
+  }
+
+  const rawObj =
+    row.rawPayload && typeof row.rawPayload === "object" && !Array.isArray(row.rawPayload)
+      ? (row.rawPayload as Record<string, unknown>)
+      : null;
+  const isPaylumaOrder =
+    rawObj?.provider === "PAYLUMA" || row.youpiPaymentId.startsWith("ord_");
+
+  if (isPaylumaOrder) {
+    if (!isPaylumaConfigured()) return false;
+    try {
+      const remote = await new PaylumaSaasProvider().fetchLiveOrderStatus(row.youpiPaymentId);
+      const expectedPaise = Math.round(Number(row.amount) * 100);
+      if (
+        !remote ||
+        !remote.normalizedEvent ||
+        remote.orderId !== row.orderId ||
+        remote.paymentId !== row.youpiPaymentId ||
+        remote.amountPaise !== expectedPaise
+      ) {
+        return false;
+      }
+      if (remote.normalizedEvent === "OBSERVED_SUCCESS") {
+        await settleYoupiTransaction({
+          orderId: row.orderId,
+          targetStatus: "OBSERVED_SUCCESS",
+          utrNumber: remote.utrReference,
+          rawPayload: {
+            provider: "PAYLUMA",
+            ...remote,
+            completedAt: remote.completedAt?.toISOString() ?? null,
+          } as unknown as Prisma.InputJsonValue,
+          expectedGymId: row.gymId,
+        });
+        return true;
+      }
+      if (remote.normalizedEvent === "EXPIRED" || remote.normalizedEvent === "CANCELLED") {
+        const updated = await prisma.paymentTransaction.updateMany({
+          where: { id: row.id, appliedPaymentId: null, status: PaymentTransactionStatus.PENDING },
+          data: { status: PaymentTransactionStatus.EXPIRED },
+        });
+        return updated.count > 0;
+      }
+      return false;
+    } catch {
+      return false;
+    }
   }
 
   const cfg = getYoupiServerConfig();
@@ -817,4 +972,94 @@ export async function processYoupiMemberWebhook(rawBody: string, headers: Header
     data: { rawPayload: payload as Prisma.InputJsonValue },
   });
   return { statusCode: 200, body: { success: true, orderId, ignoredEvent: rawEvent } };
+}
+
+export async function processPaylumaMemberWebhook(
+  rawBody: string,
+  headers: Headers,
+  provider?: PaylumaSaasProvider,
+) {
+  const payluma = provider ?? new PaylumaSaasProvider();
+  const headerRecord = Object.fromEntries(headers.entries());
+
+  let verified;
+  try {
+    verified = await payluma.verifyAndParseWebhook({
+      rawBody,
+      headers: headerRecord,
+    });
+  } catch (err) {
+    if (err instanceof SaasPaymentProviderError || err instanceof SaasPaymentProviderConfigError) {
+      return {
+        statusCode: err.statusCode,
+        body: { success: false, code: err.code, error: err.message },
+      };
+    }
+    throw err;
+  }
+
+  const txRow = await prisma.paymentTransaction.findFirst({
+    where: { orderId: verified.orderId },
+    select: { id: true, status: true, appliedPaymentId: true, amount: true },
+  });
+
+  if (!txRow) {
+    try {
+      const saasResult = await processPaylumaLiveWebhook({
+        rawBody,
+        headers: headerRecord,
+        provider: payluma,
+      });
+      return { statusCode: 200, body: { success: true, scope: "saas", ...saasResult } };
+    } catch (err) {
+      if (err instanceof SaasPaymentProviderError && err.code !== "UNKNOWN_ORDER") {
+        return {
+          statusCode: err.statusCode,
+          body: { success: false, scope: "saas", code: err.code, error: err.message },
+        };
+      }
+      return { statusCode: 404, body: { success: false, error: "Order not found" } };
+    }
+  }
+
+  if (Math.round(Number(txRow.amount) * 100) !== verified.amountPaise) {
+    return {
+      statusCode: 409,
+      body: {
+        success: false,
+        code: "AMOUNT_MISMATCH",
+        error: "Payluma webhook amount does not match member payment order.",
+      },
+    };
+  }
+
+  if (verified.normalizedEvent === "OBSERVED_SUCCESS") {
+    const settled = await settleYoupiTransaction({
+      orderId: verified.orderId,
+      targetStatus: "OBSERVED_SUCCESS",
+      utrNumber: verified.utrReference,
+      rawPayload: {
+        provider: "PAYLUMA",
+        rawEvent: verified.rawEventName,
+        providerSessionId: verified.providerSessionId,
+        utr: verified.utrReference,
+      } as Prisma.InputJsonValue,
+    });
+    return { statusCode: 200, body: { success: true, ...settled } };
+  }
+
+  if (verified.normalizedEvent === "EXPIRED" || verified.normalizedEvent === "CANCELLED") {
+    if (!txRow.appliedPaymentId) {
+      await prisma.paymentTransaction.updateMany({
+        where: { id: txRow.id, appliedPaymentId: null, status: PaymentTransactionStatus.PENDING },
+        data: { status: PaymentTransactionStatus.EXPIRED },
+      });
+    }
+    return { statusCode: 200, body: { success: true, orderId: verified.orderId, status: "EXPIRED" } };
+  }
+
+  return {
+    statusCode: 200,
+    body: { success: true, orderId: verified.orderId, event: verified.rawEventName },
+  };
 }

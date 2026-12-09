@@ -135,7 +135,15 @@ export function SuperAdminOverview({
             <div className="min-w-0">
               <p className="text-[11px] font-medium text-muted-foreground">UPI Gateway</p>
               <p className="truncate text-xs font-semibold">
-                {gateway.isLoading ? "Checking…" : gatewayOnline ? "Phone Online" : "Offline"}
+                {gateway.isLoading
+                  ? "Checking…"
+                  : gatewayOnline
+                    ? gateway.data?.provider === "PAYLUMA"
+                      ? gateway.data.mode === "test"
+                        ? "Payluma Test"
+                        : "Payluma Active"
+                      : "Phone Online"
+                    : "Offline"}
               </p>
             </div>
           </div>

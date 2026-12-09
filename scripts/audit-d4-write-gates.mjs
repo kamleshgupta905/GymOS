@@ -31,6 +31,7 @@ const EXEMPT_EXACT_ROUTES = new Set([
   "src/app/api/storage/signed-url/route.ts",
   "src/app/api/health/route.ts",
   "src/app/api/cron/daily-overdue-report/route.ts",
+  "src/app/api/webhooks/payluma/route.ts",
   "src/app/api/webhooks/razorpay/route.ts",
   "src/app/api/webhooks/youpi-pg/route.ts",
 ]);

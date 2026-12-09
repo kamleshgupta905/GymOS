@@ -42,6 +42,8 @@ export function PaymentGatewaySetup() {
       setBusy(false);
     }
   }
+  const isPayluma = availability?.provider === "PAYLUMA";
+
   return (
     <section className="space-y-4 rounded-xl border bg-card p-5 shadow-xs transition-all">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -54,7 +56,9 @@ export function PaymentGatewaySetup() {
             }`}
           />
           <h2 className="text-base font-semibold">
-            Connect the payment verification phone
+            {isPayluma
+              ? "Payluma Direct UPI Gateway"
+              : "Connect the payment verification phone"}
           </h2>
         </div>
         <span
@@ -64,34 +68,71 @@ export function PaymentGatewaySetup() {
               : "border-amber-500/35 bg-amber-500/10 text-amber-700"
           }`}
         >
-          {availability?.available ? "Online" : "Offline"}
+          {availability?.available
+            ? isPayluma && availability.mode === "test"
+              ? "Test Mode Online"
+              : "Online"
+            : "Offline"}
         </span>
       </div>
       <p className="text-sm text-muted-foreground">
-        {availability?.available
-          ? "Bank verification is online. UPI checkout is available."
-          : "Bank verification is offline. Pair the Android phone that receives credit notifications for the platform’s receiving bank account."}
+        {isPayluma
+          ? availability?.message ||
+            "Payluma is configured for direct UPI payment verification."
+          : availability?.available
+            ? "Bank verification is online. UPI checkout is available."
+            : "Bank verification is offline. Pair the Android phone that receives credit notifications for the platform’s receiving bank account."}
       </p>
-      <label className="flex items-start gap-2.5 rounded-lg border bg-muted/30 p-3 text-xs sm:text-sm cursor-pointer">
-        <input
-          type="checkbox"
-          checked={acknowledged}
-          onChange={(e) => setAcknowledged(e.target.checked)}
-          className="mt-0.5 h-4 w-4 shrink-0"
-        />
-        <span>
-          I authorize this phone to send bank payment notifications to the GymOS
-          payment gateway for payment verification.
-        </span>
-      </label>
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" disabled={!acknowledged || busy} onClick={() => void prepare()}>
-          {busy ? "Preparing…" : "Show phone pairing QR"}
-        </Button>
-        <Button size="sm" variant="outline" onClick={() => void mutate()}>
-          Check connection
-        </Button>
-      </div>
+      {isPayluma ? (
+        <div className="space-y-3 rounded-lg border bg-muted/30 p-3.5 text-xs text-muted-foreground">
+          <p>
+            Webhook endpoint:{" "}
+            <code className="rounded bg-background px-1.5 py-0.5 font-mono text-foreground">
+              /api/webhooks/payluma
+            </code>
+          </p>
+          <p>
+            Manage live/test keys, website approval, and bank alerts directly in your{" "}
+            <a
+              href="https://payluma.in/dashboard/onboarding"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-primary underline"
+            >
+              Payluma Dashboard
+            </a>
+            .
+          </p>
+          <div>
+            <Button size="sm" variant="outline" onClick={() => void mutate()}>
+              Check connection
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <label className="flex items-start gap-2.5 rounded-lg border bg-muted/30 p-3 text-xs sm:text-sm cursor-pointer">
+            <input
+              type="checkbox"
+              checked={acknowledged}
+              onChange={(e) => setAcknowledged(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0"
+            />
+            <span>
+              I authorize this phone to send bank payment notifications to the GymOS
+              payment gateway for payment verification.
+            </span>
+          </label>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" disabled={!acknowledged || busy} onClick={() => void prepare()}>
+              {busy ? "Preparing…" : "Show phone pairing QR"}
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => void mutate()}>
+              Check connection
+            </Button>
+          </div>
+        </>
+      )}
       {error && (
         <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
           {error}

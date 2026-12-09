@@ -20,6 +20,10 @@ import {
   SaasPaymentProviderError,
 } from "@/lib/saas/payment-provider";
 import { getYoupiPgPublicLiveStatus } from "@/lib/saas/youpi-pg/config";
+import {
+  getPaylumaPublicStatus,
+  isPaylumaConfigured,
+} from "@/lib/saas/payluma/provider";
 
 const createLiveOrderSchema = z
   .object({
@@ -43,7 +47,11 @@ export async function GET(request: NextRequest) {
 
   const [orders, providerStatus] = await Promise.all([
     listLiveYoupiOrdersForAccount({ accountId }),
-    Promise.resolve(getYoupiPgPublicLiveStatus()),
+    Promise.resolve(
+      isPaylumaConfigured()
+        ? getPaylumaPublicStatus()
+        : getYoupiPgPublicLiveStatus(),
+    ),
   ]);
 
   return NextResponse.json({

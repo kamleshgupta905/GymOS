@@ -18,6 +18,7 @@ jest.mock("@/lib/prisma", () => ({
 
 jest.mock("@/lib/saas/payment-orders", () => ({
   processYoupiPgLiveWebhook: jest.fn(async () => null),
+  processPaylumaLiveWebhook: jest.fn(async () => null),
 }));
 
 import { prisma } from "@/lib/prisma";

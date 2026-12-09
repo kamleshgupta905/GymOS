@@ -27,17 +27,41 @@ function getConfiguredYoupiOrigin(): string | null {
   }
 }
 
+function getConfiguredPaylumaOrigins(): string[] {
+  const key = (process.env.PAYLUMA_API_KEY ?? "").trim();
+  const enabled = (process.env.PAYLUMA_ENABLED ?? "").trim().toLowerCase();
+  if (enabled === "false" || !key) return [];
+  const origins = ["https://payluma.in", "https://pay.payluma.in"];
+  const rawBase = (process.env.PAYLUMA_BASE_URL ?? "").trim();
+  if (rawBase) {
+    try {
+      const parsed = new URL(rawBase);
+      if (parsed.protocol === "https:" && !origins.includes(parsed.origin)) {
+        origins.push(parsed.origin);
+      }
+    } catch {
+      // Ignore invalid override
+    }
+  }
+  return origins;
+}
+
 export function buildContentSecurityPolicy(): string {
   const youpiOrigin = getConfiguredYoupiOrigin();
-  const extraOrigins = youpiOrigin ? ` ${youpiOrigin}` : "";
+  const paylumaOrigins = getConfiguredPaylumaOrigins();
+  const scriptExtras = youpiOrigin ? ` ${youpiOrigin}` : "";
+  const frameExtras = [youpiOrigin, ...paylumaOrigins]
+    .filter((o): o is string => Boolean(o))
+    .map((o) => ` ${o}`)
+    .join("");
   const directives = [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline' ${TURNSTILE_ORIGIN}${extraOrigins}${isLocalDev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'unsafe-inline' ${TURNSTILE_ORIGIN}${scriptExtras}${isLocalDev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https:",
     "font-src 'self' data:",
     "connect-src 'self' https: wss:",
-    `frame-src 'self' ${TURNSTILE_ORIGIN}${extraOrigins}`,
+    `frame-src 'self' ${TURNSTILE_ORIGIN}${frameExtras}`,
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -52,7 +76,14 @@ export function buildContentSecurityPolicy(): string {
 export function applySecurityHeaders(response: NextResponse): NextResponse {
   const headers = response.headers;
   const youpiOrigin = getConfiguredYoupiOrigin();
-  const paymentPolicy = youpiOrigin ? `payment=(self "${youpiOrigin}")` : "payment=(self)";
+  const paylumaOrigins = getConfiguredPaylumaOrigins();
+  const paymentOrigins = [youpiOrigin, ...paylumaOrigins].filter(
+    (o): o is string => Boolean(o),
+  );
+  const paymentPolicy =
+    paymentOrigins.length > 0
+      ? `payment=(self ${paymentOrigins.map((o) => `"${o}"`).join(" ")})`
+      : "payment=(self)";
 
   headers.set("Content-Security-Policy", buildContentSecurityPolicy());
   headers.set("X-Content-Type-Options", "nosniff");

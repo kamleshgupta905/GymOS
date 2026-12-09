@@ -627,13 +627,17 @@ export function OwnerBillingConsole({
         >
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center justify-between gap-2 text-base">
-              <span>YouPI-PG Live Checkout Ready — {liveCheckoutSession.planName}</span>
+              <span>
+                {paymentAvailability.data?.provider === "PAYLUMA"
+                  ? `Payluma UPI Checkout Ready — ${liveCheckoutSession.planName}`
+                  : `YouPI-PG Live Checkout Ready — ${liveCheckoutSession.planName}`}
+              </span>
               <Badge variant="default">
                 ₹{liveCheckoutSession.amountInr.toLocaleString("en-IN")}
               </Badge>
             </CardTitle>
             <CardDescription>
-              Pay via PhonePe, Google Pay, Paytm, or BHIM. Your subscription activates automatically as soon as YouPI-PG confirms payment.
+              Pay via PhonePe, Google Pay, Paytm, or BHIM. Your subscription activates automatically as soon as payment is confirmed.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap items-center gap-3">

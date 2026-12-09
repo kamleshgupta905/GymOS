@@ -23,9 +23,12 @@ export interface YoupiTransactionResult {
   id: string;
   orderId: string;
   planId: string;
+  provider?: string;
   status: string;
   utrNumber: string | null;
   amount: number;
+  amountPayable?: number | null;
+  upiLink?: string | null;
   checkoutUrl: string | null;
   youpiPaymentId: string | null;
   memberName: string | null;
@@ -39,7 +42,7 @@ export function YoupiCheckoutButton({
   amount,
   customerName,
   customerPhone,
-  label = "Pay via YouPI-PG (Instant UPI)",
+  label,
   disabled = false,
   className,
   onPaid,
@@ -55,6 +58,9 @@ export function YoupiCheckoutButton({
   onPaid?: (tx: YoupiTransactionResult) => void;
 }) {
   const availability = usePaymentAvailability();
+  const isPayluma = availability.data?.provider === "PAYLUMA";
+  const resolvedLabel =
+    label ?? (isPayluma ? "Pay via UPI (Payluma)" : "Pay via YouPI-PG (Instant UPI)");
   const isGatewayPaused = Boolean(availability.data && !availability.data.available);
   const [creating, setCreating] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(false);
@@ -157,7 +163,12 @@ export function YoupiCheckoutButton({
       setTx(created);
       setActiveOrderId(created.orderId);
 
-      if (typeof window !== "undefined" && typeof window.Youpi?.pay === "function") {
+      const useLegacyModal =
+        created.provider !== "PAYLUMA" &&
+        typeof window !== "undefined" &&
+        typeof window.Youpi?.pay === "function";
+
+      if (useLegacyModal && window.Youpi?.pay) {
         window.Youpi.pay({
           orderId: created.orderId,
           order_id: created.orderId,
@@ -193,13 +204,13 @@ export function YoupiCheckoutButton({
         const popup = window.open(created.checkoutUrl, "_blank", "noopener,noreferrer");
         if (!popup) {
           setPopupNotice(
-            "Popup blocked by browser. Click 'Open YouPI Checkout Window' below to pay.",
+            "Popup blocked by browser. Click 'Open UPI Payment Page' below to pay.",
           );
         }
       }
     } catch {
-      setError("Network error contacting YouPI-PG checkout.");
-      toast.error("Network error contacting YouPI-PG checkout.");
+      setError("Network error contacting UPI checkout.");
+      toast.error("Network error contacting UPI checkout.");
     } finally {
       setCreating(false);
     }
@@ -207,13 +218,15 @@ export function YoupiCheckoutButton({
 
   return (
     <div className="space-y-3">
-      <Script
-        src={`${DEFAULT_YOUPI_BASE_URL}/youpi.js`}
-        strategy="afterInteractive"
-        data-api-url={DEFAULT_YOUPI_BASE_URL}
-        data-portal-url={DEFAULT_YOUPI_BASE_URL}
-        data-name="Gym OS"
-      />
+      {!isPayluma && (
+        <Script
+          src={`${DEFAULT_YOUPI_BASE_URL}/youpi.js`}
+          strategy="afterInteractive"
+          data-api-url={DEFAULT_YOUPI_BASE_URL}
+          data-portal-url={DEFAULT_YOUPI_BASE_URL}
+          data-name="Gym OS"
+        />
+      )}
 
       {isGatewayPaused && (
         <div
@@ -246,7 +259,7 @@ export function YoupiCheckoutButton({
         ) : (
           <QrCode className="h-4 w-4 mr-2" />
         )}
-        {label}
+        {resolvedLabel}
       </Button>
 
       {error && (
@@ -282,16 +295,32 @@ export function YoupiCheckoutButton({
               </button>
             </div>
           </div>
-          {tx.checkoutUrl && (
-            <a
-              href={tx.checkoutUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 underline font-medium"
-            >
-              Open YouPI Checkout Window <ExternalLink className="h-3 w-3" />
-            </a>
+          {typeof tx.amountPayable === "number" && (
+            <p className="text-foreground font-medium">
+              Pay exact amount: <span className="font-mono font-bold">₹{tx.amountPayable.toFixed(2)}</span> (auto-matched by Payluma)
+            </p>
           )}
+          <div className="flex flex-wrap items-center gap-3">
+            {tx.checkoutUrl && (
+              <a
+                href={tx.checkoutUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 underline font-medium"
+              >
+                {tx.provider === "PAYLUMA" ? "Open UPI Payment Page" : "Open YouPI Checkout Window"}{" "}
+                <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
+            {tx.upiLink && (
+              <a
+                href={tx.upiLink}
+                className="inline-flex items-center gap-1 text-primary underline font-medium"
+              >
+                Open UPI App Directly <ExternalLink className="h-3 w-3" />
+              </a>
+            )}
+          </div>
         </div>
       )}
 

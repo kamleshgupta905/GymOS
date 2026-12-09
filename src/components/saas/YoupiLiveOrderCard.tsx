@@ -161,20 +161,25 @@ export function YoupiLiveOrderCard({
     }
   }
 
+  const isPayluma =
+    providerStatus?.provider === "PAYLUMA" ||
+    availability.data?.provider === "PAYLUMA";
+  const gatewayLabel = isPayluma ? "Payluma" : "YouPI-PG";
+
   return (
     <Card className="border-emerald-500/30">
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-base">
             <Zap className="h-4 w-4 text-emerald-500" />
-            YouPI-PG Instant UPI Auto-Tracking
+            {gatewayLabel} Instant UPI Auto-Tracking
           </CardTitle>
           <Badge variant={upiAvailable ? "default" : "secondary"}>
             {upiAvailable ? "UPI AVAILABLE" : "UPI PAUSED"}
           </Badge>
         </div>
         <CardDescription>
-          Pay via YouPI-PG dynamic checkout. Payment status is tracked automatically via webhook — no manual UTR or screenshot upload required.
+          Pay via {gatewayLabel} dynamic UPI checkout. Payment status is tracked automatically via webhook — no manual UTR or screenshot upload required.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -215,10 +220,10 @@ export function YoupiLiveOrderCard({
               {creating ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
-                  Starting YouPI-PG Checkout...
+                  Starting {gatewayLabel} Checkout...
                 </>
               ) : (
-                `Pay Instantly via YouPI-PG (${selectedPlanSlug || "Select Plan"})`
+                `Pay Instantly via ${gatewayLabel} (${selectedPlanSlug || "Select Plan"})`
               )}
             </Button>
           )}
@@ -264,7 +269,7 @@ export function YoupiLiveOrderCard({
                   {order.checkoutUrl && order.status === "PENDING" && (
                     <Button asChild size="sm" variant="outline">
                       <a href={order.checkoutUrl} target="_blank" rel="noopener noreferrer">
-                        Open YouPI-PG Checkout
+                        Open {order.provider === "PAYLUMA" ? "Payluma" : "YouPI-PG"} Checkout
                         <ExternalLink className="h-3.5 w-3.5 ml-1" />
                       </a>
                     </Button>

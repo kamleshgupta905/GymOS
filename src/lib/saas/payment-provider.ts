@@ -1,6 +1,6 @@
 import type { SaasPaymentOrderStatus } from "@prisma/client";
 
-export type SaasPaymentProviderName = "YOUPI_PG";
+export type SaasPaymentProviderName = "YOUPI_PG" | "PAYLUMA";
 
 export const ALLOWED_SAAS_PAYMENT_ORDER_TRANSITIONS: Readonly<
   Record<SaasPaymentOrderStatus, readonly SaasPaymentOrderStatus[]>

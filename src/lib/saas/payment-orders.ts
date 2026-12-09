@@ -24,6 +24,8 @@ import {
 } from "./payment-provider";
 import { getYoupiPgPublicLiveStatus } from "./youpi-pg/config";
 import { YoupiPgLiveProvider, YoupiPgSandboxProvider } from "./youpi-pg/provider";
+import { isPaylumaConfigured, PaylumaSaasProvider } from "./payluma/provider";
+import { readEnvVar } from "../prisma-env";
 import { emitSaasLifecycleNotification } from "./notifications";
 import { UTR_FORMAT_RE } from "./upi-payments";
 
@@ -1253,9 +1255,32 @@ export async function listSandboxOrdersForPlatform(params: {
   };
 }
 
+function resolvePublicSiteOrigin(returnUrl?: string | null): string | null {
+  const candidates = [
+    returnUrl ?? undefined,
+    readEnvVar("NEXTAUTH_URL"),
+    process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : undefined,
+    process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : undefined,
+  ];
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    try {
+      const parsed = new URL(candidate.trim());
+      if (parsed.protocol === "https:" && parsed.hostname !== "localhost") {
+        return parsed.origin;
+      }
+    } catch {
+      // Ignore invalid candidates
+    }
+  }
+  return null;
+}
+
 /**
- * Live YouPI-PG Checkout Order Creation (Instant Auto-Tracking & Auto-Activation).
- * Creates an `isSandbox: false` SaasPaymentOrder bound to the YouPI-PG session and checkoutUrl.
+ * Live Instant UPI Checkout Order Creation (Payluma / YouPI-PG).
+ * Creates an `isSandbox: false` SaasPaymentOrder bound to the gateway session and checkoutUrl.
  */
 export async function createLiveYoupiSaasOrder(params: {
   accountId: string;
@@ -1263,10 +1288,12 @@ export async function createLiveYoupiSaasOrder(params: {
   planIdentifier: string;
   returnUrl?: string | null;
   prismaClient?: PrismaClient;
-  provider?: YoupiPgLiveProvider;
+  provider?: YoupiPgLiveProvider | PaylumaSaasProvider;
 }): Promise<SaasPaymentOrderDTO> {
   const db = params.prismaClient ?? defaultPrisma;
-  const provider = params.provider ?? new YoupiPgLiveProvider();
+  const provider =
+    params.provider ??
+    (isPaylumaConfigured() ? new PaylumaSaasProvider() : new YoupiPgLiveProvider());
 
   await requireAccountOwnerOrSuperAdmin({
     accountId: params.accountId,
@@ -1497,17 +1524,41 @@ export async function createLiveYoupiSaasOrder(params: {
   }
 
   try {
-    const providerResult = await provider.createLiveOrder({
-      orderId: createdOrder.id,
-      accountId: createdOrder.accountId,
-      planSlug: createdOrder.SaasPlan.slug,
-      planName: createdOrder.SaasPlan.name,
-      amountInr: Number(createdOrder.expectedAmountInr),
-      amountPaise: createdOrder.expectedAmountPaise,
-      currency: "INR",
-      idempotencyKey: createdOrder.idempotencyKey,
-      returnUrl: params.returnUrl,
-    });
+    const publicOrigin =
+      provider.providerName === "PAYLUMA"
+        ? resolvePublicSiteOrigin(params.returnUrl)
+        : null;
+    const providerResult =
+      provider instanceof PaylumaSaasProvider
+        ? await provider.createLiveOrder({
+            orderId: createdOrder.id,
+            accountId: createdOrder.accountId,
+            planSlug: createdOrder.SaasPlan.slug,
+            planName: createdOrder.SaasPlan.name,
+            amountInr: Number(createdOrder.expectedAmountInr),
+            amountPaise: createdOrder.expectedAmountPaise,
+            currency: "INR",
+            idempotencyKey: createdOrder.idempotencyKey,
+            returnUrl: params.returnUrl,
+            ...(publicOrigin
+              ? {
+                  redirectUrl: `${publicOrigin}/dashboard/billing?payluma_order=${encodeURIComponent(createdOrder.id)}`,
+                  cancelUrl: `${publicOrigin}/dashboard/billing`,
+                  notifyUrl: `${publicOrigin}/api/webhooks/payluma`,
+                }
+              : {}),
+          })
+        : await provider.createLiveOrder({
+            orderId: createdOrder.id,
+            accountId: createdOrder.accountId,
+            planSlug: createdOrder.SaasPlan.slug,
+            planName: createdOrder.SaasPlan.name,
+            amountInr: Number(createdOrder.expectedAmountInr),
+            amountPaise: createdOrder.expectedAmountPaise,
+            currency: "INR",
+            idempotencyKey: createdOrder.idempotencyKey,
+            returnUrl: params.returnUrl,
+          });
 
     const updated = await db.$transaction(async (tx) => {
       await acquireOrderLockInTx(tx, `saas_order_webhook:${createdOrder.id}`);
@@ -1594,7 +1645,7 @@ export async function createLiveYoupiSaasOrder(params: {
 export async function listLiveYoupiOrdersForAccount(params: {
   accountId: string;
   prismaClient?: PrismaClient;
-  provider?: YoupiPgLiveProvider;
+  provider?: YoupiPgLiveProvider | PaylumaSaasProvider;
 }): Promise<SaasPaymentOrderDTO[]> {
   const db = params.prismaClient ?? defaultPrisma;
   let rows = await db.saasPaymentOrder.findMany({
@@ -1611,14 +1662,31 @@ export async function listLiveYoupiOrdersForAccount(params: {
     .filter((r) => r.status === "PENDING" && Boolean(r.providerSessionId))
     .slice(0, 3);
 
-  if (pendingSyncRows.length > 0 && (params.provider || getYoupiPgPublicLiveStatus().liveEnabled)) {
-    const provider = params.provider ?? new YoupiPgLiveProvider();
+  const paylumaEnabled = isPaylumaConfigured();
+  const youpiEnabled = getYoupiPgPublicLiveStatus().liveEnabled;
+
+  if (pendingSyncRows.length > 0 && (params.provider || paylumaEnabled || youpiEnabled)) {
+    let cachedYoupi: YoupiPgLiveProvider | null = null;
+    let cachedPayluma: PaylumaSaasProvider | null = null;
     let anySynced = false;
 
     for (const pending of pendingSyncRows) {
       if (!pending.providerSessionId) continue;
+      const isPaylumaOrder =
+        pending.provider === "PAYLUMA" || pending.providerSessionId.startsWith("ord_");
+      const activeProvider =
+        params.provider ??
+        (isPaylumaOrder
+          ? paylumaEnabled
+            ? (cachedPayluma ??= new PaylumaSaasProvider())
+            : null
+          : youpiEnabled
+            ? (cachedYoupi ??= new YoupiPgLiveProvider())
+            : null);
+      if (!activeProvider) continue;
+
       try {
-        const remote = await provider.fetchLiveOrderStatus(pending.providerSessionId);
+        const remote = await activeProvider.fetchLiveOrderStatus(pending.providerSessionId);
         if (
           !remote ||
           !remote.normalizedEvent ||
@@ -1643,7 +1711,7 @@ export async function listLiveYoupiOrdersForAccount(params: {
             tx,
             dbNow,
             order: fresh,
-            provider: provider.providerName,
+            provider: activeProvider.providerName,
             deliveryId: null,
             eventType: `LIVE_SYNC_${remote.rawStatus}`,
             eventTimestamp: remote.completedAt ?? dbNow,
@@ -1863,6 +1931,9 @@ async function applyLiveYoupiOrderEventInTx(params: {
     if (order.status === "PENDING") {
       nextStatus = "RECONCILIATION_REQUIRED";
       nextSettlementState = "MANUAL_REVIEW";
+    } else if (order.status === "VERIFIED" && params.provider === "PAYLUMA") {
+      nextStatus = "RECONCILIATION_REQUIRED";
+      nextSettlementState = "PAYLUMA_REVERTED";
     }
   } else if (
     params.normalizedEvent === "FAILED" ||
@@ -1938,34 +2009,11 @@ async function applyLiveYoupiOrderEventInTx(params: {
   };
 }
 
-/**
- * Processes cryptographically verified live YouPI-PG webhook notifications.
- * Instantly activates the workspace subscription when OBSERVED_SUCCESS or RECONCILED arrives.
- */
-export async function processYoupiPgLiveWebhook(params: {
-  rawBody: string;
-  headers: Record<string, string | undefined>;
-  prismaClient?: PrismaClient;
-  provider?: YoupiPgLiveProvider;
-  nowMs?: number;
-}): Promise<{
-  accepted: true;
-  duplicate: boolean;
-  orderId: string;
-  previousStatus: SaasPaymentOrderStatus;
-  status: SaasPaymentOrderStatus;
-  subscriptionActivated: boolean;
-  subscriptionId: string | null;
-}> {
-  const db = params.prismaClient ?? defaultPrisma;
-  const provider = params.provider ?? new YoupiPgLiveProvider();
-
-  const verified = await provider.verifyAndParseWebhook({
-    rawBody: params.rawBody,
-    headers: params.headers,
-    nowMs: params.nowMs,
-  });
-
+async function finalizeVerifiedLiveWebhookTx(params: {
+  db: PrismaClient;
+  verified: Awaited<ReturnType<YoupiPgLiveProvider["verifyAndParseWebhook"]>>;
+}) {
+  const { db, verified } = params;
   return db.$transaction(async (tx) => {
     await acquireOrderLockInTx(tx, `saas_order_webhook:${verified.orderId}`);
     const dbNow = await readDbNow(tx);
@@ -2003,7 +2051,7 @@ export async function processYoupiPgLiveWebhook(params: {
     if (order.isSandbox) {
       throw new SaasPaymentProviderError(
         "SANDBOX_MODE_MISMATCH",
-        "Live YouPI-PG webhook cannot mutate a sandbox order",
+        "Live payment webhook cannot mutate a sandbox order",
         409,
       );
     }
@@ -2051,4 +2099,65 @@ export async function processYoupiPgLiveWebhook(params: {
       utrReference: verified.utrReference,
     });
   });
+}
+
+/**
+ * Processes cryptographically verified live YouPI-PG webhook notifications.
+ * Instantly activates the workspace subscription when OBSERVED_SUCCESS or RECONCILED arrives.
+ */
+export async function processYoupiPgLiveWebhook(params: {
+  rawBody: string;
+  headers: Record<string, string | undefined>;
+  prismaClient?: PrismaClient;
+  provider?: YoupiPgLiveProvider;
+  nowMs?: number;
+}): Promise<{
+  accepted: true;
+  duplicate: boolean;
+  orderId: string;
+  previousStatus: SaasPaymentOrderStatus;
+  status: SaasPaymentOrderStatus;
+  subscriptionActivated: boolean;
+  subscriptionId: string | null;
+}> {
+  const db = params.prismaClient ?? defaultPrisma;
+  const provider = params.provider ?? new YoupiPgLiveProvider();
+
+  const verified = await provider.verifyAndParseWebhook({
+    rawBody: params.rawBody,
+    headers: params.headers,
+    nowMs: params.nowMs,
+  });
+
+  return finalizeVerifiedLiveWebhookTx({ db, verified });
+}
+
+/**
+ * Processes cryptographically verified Payluma webhook notifications for SaaS orders.
+ */
+export async function processPaylumaLiveWebhook(params: {
+  rawBody: string;
+  headers: Record<string, string | undefined>;
+  prismaClient?: PrismaClient;
+  provider?: PaylumaSaasProvider;
+  nowMs?: number;
+}): Promise<{
+  accepted: true;
+  duplicate: boolean;
+  orderId: string;
+  previousStatus: SaasPaymentOrderStatus;
+  status: SaasPaymentOrderStatus;
+  subscriptionActivated: boolean;
+  subscriptionId: string | null;
+}> {
+  const db = params.prismaClient ?? defaultPrisma;
+  const provider = params.provider ?? new PaylumaSaasProvider();
+
+  const verified = await provider.verifyAndParseWebhook({
+    rawBody: params.rawBody,
+    headers: params.headers,
+    nowMs: params.nowMs,
+  });
+
+  return finalizeVerifiedLiveWebhookTx({ db, verified });
 }
