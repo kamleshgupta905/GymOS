@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { ArrowRight, Check, MapPin, Users } from "lucide-react";
 import type { CommercialPlanDTO } from "@/lib/saas/subscriptions";
+import { resolveCommercialPlanFeatures } from "@/lib/saas/plan-features";
 
 export function PricingPlansSection({
   plans,
@@ -152,7 +153,7 @@ export function PricingPlansSection({
                 </div>
 
                 <ul className="mt-5 space-y-2.5">
-                  {plan.features.map((feat) => (
+                  {resolveCommercialPlanFeatures(plan).map((feat) => (
                     <li
                       key={feat}
                       className="flex items-start gap-2 text-[12.5px] leading-relaxed text-muted-foreground"

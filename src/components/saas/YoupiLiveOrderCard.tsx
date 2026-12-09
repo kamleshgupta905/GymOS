@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { usePaymentAvailability } from "./payment-availability";
-import { CheckCircle2, ExternalLink, Loader2, RefreshCw, Zap } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronUp, ExternalLink, Loader2, RefreshCw, Zap } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -34,19 +34,37 @@ type YoupiLiveStatus = {
   reason?: string;
 };
 
-function liveStatusLabel(status: string, gatewayLabel: string): string {
+function liveStatusLabel(status: string): string {
   switch (status) {
     case "CREATED":
     case "PENDING":
-      return `Waiting for UPI payment — detects automatically via ${gatewayLabel} webhook`;
+      return "Waiting for UPI payment — activates automatically once paid";
     case "VERIFIED":
-      return "Payment confirmed automatically — plan activated";
+      return "Payment confirmed — subscription active";
     case "FAILED":
-      return "Payment failed — you can retry immediately";
+      return "Payment failed — you can retry anytime";
     case "EXPIRED":
-      return "Checkout window expired — start a new order";
+      return "Checkout window expired";
     case "CANCELLED":
-      return "Cancelled — ready to retry";
+      return "Cancelled";
+    default:
+      return status;
+  }
+}
+
+function statusBadgeLabel(status: string): string {
+  switch (status) {
+    case "CREATED":
+    case "PENDING":
+      return "Pending";
+    case "VERIFIED":
+      return "Paid";
+    case "FAILED":
+      return "Failed";
+    case "EXPIRED":
+      return "Expired";
+    case "CANCELLED":
+      return "Cancelled";
     default:
       return status;
   }
@@ -54,11 +72,15 @@ function liveStatusLabel(status: string, gatewayLabel: string): string {
 
 export function YoupiLiveOrderCard({
   selectedPlanSlug,
+  selectedPlanName,
+  selectedPlanPriceInr,
   canManageBilling,
   disabledPlanReason,
   onOrderVerified,
 }: {
   selectedPlanSlug: string;
+  selectedPlanName?: string;
+  selectedPlanPriceInr?: number;
   canManageBilling: boolean;
   disabledPlanReason?: string | null;
   onOrderVerified?: () => void;
@@ -69,6 +91,7 @@ export function YoupiLiveOrderCard({
   const [orders, setOrders] = React.useState<YoupiLiveOrderItem[]>([]);
   const [loading, setLoading] = React.useState(false);
   const [creating, setCreating] = React.useState(false);
+  const [showPastAttempts, setShowPastAttempts] = React.useState(false);
   const [feedback, setFeedback] = React.useState<{ type: "ok" | "err"; text: string } | null>(null);
   const verifiedNotifiedRef = React.useRef<Set<string>>(new Set());
 
@@ -104,7 +127,7 @@ export function YoupiLiveOrderCard({
     (o) => o.status === "CREATED" || o.status === "PENDING",
   );
 
-  // Instant live status polling while awaiting YouPI-PG webhook
+  // Automatic polling while awaiting UPI completion
   React.useEffect(() => {
     if (!hasPendingOrder) return;
     const timer = setInterval(() => {
@@ -112,6 +135,11 @@ export function YoupiLiveOrderCard({
     }, 3000);
     return () => clearInterval(timer);
   }, [hasPendingOrder, loadOrders]);
+
+  const isPayluma =
+    providerStatus?.provider === "PAYLUMA" ||
+    availability.data?.provider === "PAYLUMA";
+  const gatewayLabel = isPayluma ? "Payluma" : "Instant";
 
   async function handleStartInstantCheckout() {
     if (!selectedPlanSlug) {
@@ -132,16 +160,12 @@ export function YoupiLiveOrderCard({
       });
       const data = await res.json().catch(() => ({}));
       const activeGatewayLabel =
-        data?.order?.provider === "PAYLUMA" ||
-        providerStatus?.provider === "PAYLUMA" ||
-        availability.data?.provider === "PAYLUMA"
-          ? "Payluma"
-          : "YouPI-PG";
+        data?.order?.provider === "PAYLUMA" || isPayluma ? "Payluma" : "UPI";
       if (!res.ok) {
         if (data.code === "PAYMENT_VERIFICATION_OFFLINE") void availability.mutate();
         setFeedback({
           type: "err",
-          text: data.error || `Could not start ${activeGatewayLabel} checkout`,
+          text: data.error || `Could not start ${activeGatewayLabel} checkout.`,
         });
         return;
       }
@@ -150,42 +174,67 @@ export function YoupiLiveOrderCard({
         setFeedback({
           type: "ok",
           text: popup
-            ? `${activeGatewayLabel} checkout ready. Complete payment with your UPI PIN — subscription activates automatically without UTR or screenshot.`
-            : `${activeGatewayLabel} checkout created (browser blocked popup). Click 'Open ${activeGatewayLabel} Checkout' below to pay.`,
+            ? "UPI payment page opened in a new tab. Your subscription activates automatically right after payment."
+            : "Checkout ready below. Click 'Open UPI Payment Page' to complete your payment.",
         });
       } else {
         setFeedback({
           type: "ok",
-          text: `${activeGatewayLabel} checkout ready. Complete payment with your UPI PIN — subscription activates automatically without UTR or screenshot.`,
+          text: "Checkout ready. Complete payment with your UPI app — your subscription activates automatically.",
         });
       }
       await loadOrders();
     } catch {
-      setFeedback({ type: "err", text: "Could not connect to the payment service. Please retry or contact GymOS support." });
+      setFeedback({ type: "err", text: "Could not connect to the payment service. Please retry or contact support." });
     } finally {
       setCreating(false);
     }
   }
 
-  const isPayluma =
-    providerStatus?.provider === "PAYLUMA" ||
-    availability.data?.provider === "PAYLUMA";
-  const gatewayLabel = isPayluma ? "Payluma" : "YouPI-PG";
+  const activeOrVerifiedOrders = React.useMemo(
+    () =>
+      orders.filter(
+        (o) =>
+          o.status === "PENDING" ||
+          o.status === "CREATED" ||
+          o.status === "OBSERVED_SUCCESS" ||
+          o.status === "VERIFIED",
+      ),
+    [orders],
+  );
+  const pastAttemptOrders = React.useMemo(
+    () =>
+      orders.filter(
+        (o) =>
+          o.status !== "PENDING" &&
+          o.status !== "CREATED" &&
+          o.status !== "OBSERVED_SUCCESS" &&
+          o.status !== "VERIFIED",
+      ),
+    [orders],
+  );
+  const displayedOrders = showPastAttempts ? orders : activeOrVerifiedOrders;
+
+  const ctaPlanSummary = selectedPlanName
+    ? selectedPlanPriceInr
+      ? `Pay ₹${selectedPlanPriceInr.toLocaleString("en-IN")} (${selectedPlanName})`
+      : `Pay for ${selectedPlanName}`
+    : "Select a Plan Above";
 
   return (
-    <Card className="border-emerald-500/30">
-      <CardHeader>
+    <Card className="border-emerald-500/25">
+      <CardHeader className="pb-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-base">
             <Zap className="h-4 w-4 text-emerald-500" />
-            {gatewayLabel} Instant UPI Auto-Tracking
+            Instant UPI Checkout
           </CardTitle>
           <Badge variant={upiAvailable ? "default" : "secondary"}>
-            {upiAvailable ? "UPI AVAILABLE" : "UPI PAUSED"}
+            {upiAvailable ? `${gatewayLabel} UPI Ready` : "UPI Paused"}
           </Badge>
         </div>
         <CardDescription>
-          Pay via {gatewayLabel} dynamic UPI checkout. Payment status is tracked automatically via webhook — no manual UTR or screenshot upload required.
+          Pay using GPay, PhonePe, Paytm, or BHIM. Your plan activates automatically right after payment.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -208,7 +257,7 @@ export function YoupiLiveOrderCard({
           </p>
         )}
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
           {canManageBilling && (
             <Button
               type="button"
@@ -226,63 +275,88 @@ export function YoupiLiveOrderCard({
               {creating ? (
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
-                  Starting {gatewayLabel} Checkout...
+                  Opening Checkout...
                 </>
               ) : (
-                `Pay Instantly via ${gatewayLabel} (${selectedPlanSlug || "Select Plan"})`
+                ctaPlanSummary
               )}
             </Button>
           )}
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             size="sm"
             disabled={loading}
             onClick={() => void loadOrders()}
           >
-            <RefreshCw className={`h-3.5 w-3.5 mr-1 ${loading ? "animate-spin" : ""}`} />
-            Check Status
+            <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
+            Refresh Status
           </Button>
+          {pastAttemptOrders.length > 0 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-xs text-muted-foreground"
+              onClick={() => setShowPastAttempts((prev) => !prev)}
+            >
+              {showPastAttempts ? (
+                <>
+                  Hide past attempts ({pastAttemptOrders.length})
+                  <ChevronUp className="h-3.5 w-3.5 ml-1" />
+                </>
+              ) : (
+                <>
+                  Show past attempts ({pastAttemptOrders.length})
+                  <ChevronDown className="h-3.5 w-3.5 ml-1" />
+                </>
+              )}
+            </Button>
+          )}
         </div>
 
-        {orders.length > 0 && (
-          <div className="space-y-2 border-t pt-3">
-            {orders.map((order) => (
-              <div key={order.id} className="rounded-lg border p-3 text-xs space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold">
-                    {order.planName || order.planSlug} • ₹{order.expectedAmountInr.toLocaleString("en-IN")} {order.currency}
-                  </span>
-                  <div className="flex items-center gap-1.5">
+        {displayedOrders.length > 0 && (
+          <div className="space-y-2.5 border-t pt-3">
+            {displayedOrders.map((order) => (
+              <div
+                key={order.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card/60 px-3.5 py-2.5 text-xs"
+              >
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-foreground">
+                      {order.planName || order.planSlug} • ₹{order.expectedAmountInr.toLocaleString("en-IN")}
+                    </span>
                     {order.status === "VERIFIED" ? (
                       <Badge className="bg-emerald-500 text-slate-950">
                         <CheckCircle2 className="h-3 w-3 mr-1" />
-                        VERIFIED
+                        Paid
                       </Badge>
                     ) : (
-                      <Badge variant={order.status === "FAILED" || order.status === "REJECTED" ? "destructive" : "secondary"}>
-                        {order.status}
+                      <Badge
+                        variant={
+                          order.status === "FAILED" || order.status === "REJECTED"
+                            ? "destructive"
+                            : "secondary"
+                        }
+                      >
+                        {statusBadgeLabel(order.status)}
                       </Badge>
                     )}
                   </div>
-                </div>
-                <p className="text-muted-foreground">
-                  {liveStatusLabel(order.status, order.provider === "PAYLUMA" ? "Payluma" : "YouPI-PG")}
-                </p>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-mono text-[11px] text-muted-foreground">
-                    Order: {order.id}
-                    {order.utrReference ? ` | UTR: ${order.utrReference}` : ""}
+                  <p className="text-muted-foreground">
+                    {liveStatusLabel(order.status)}
+                    {order.utrReference ? ` • UTR: ${order.utrReference}` : ""}
                   </p>
-                  {order.checkoutUrl && order.status === "PENDING" && (
-                    <Button asChild size="sm" variant="outline">
-                      <a href={order.checkoutUrl} target="_blank" rel="noopener noreferrer">
-                        Open {order.provider === "PAYLUMA" ? "Payluma" : "YouPI-PG"} Checkout
-                        <ExternalLink className="h-3.5 w-3.5 ml-1" />
-                      </a>
-                    </Button>
-                  )}
                 </div>
+                {order.checkoutUrl && order.status === "PENDING" && (
+                  <Button asChild size="sm" variant="default">
+                    <a href={order.checkoutUrl} target="_blank" rel="noopener noreferrer">
+                      Open UPI Payment Page
+                      <ExternalLink className="h-3.5 w-3.5 ml-1.5" />
+                    </a>
+                  </Button>
+                )}
               </div>
             ))}
           </div>

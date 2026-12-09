@@ -3,11 +3,32 @@
 import { PaymentAvailabilityNotice, usePaymentAvailability } from "./payment-availability";
 
 import * as React from "react";
-import { AlertTriangle, Building2, CheckCircle2, CreditCard, FileUp, LifeBuoy, QrCode, Send, ShieldCheck, Users } from "lucide-react";
+import {
+  AlertTriangle,
+  Building2,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  CreditCard,
+  ExternalLink,
+  FileUp,
+  LifeBuoy,
+  Mail,
+  MessageCircle,
+  QrCode,
+  Send,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
 import type {
   AccountSubscriptionOverview,
   CommercialPlanDTO,
 } from "@/lib/saas/subscriptions";
+import {
+  formatWorkspaceEntitlementLabel,
+  resolveCommercialPlanFeatures,
+} from "@/lib/saas/plan-features";
 import { Button } from "@/components/ui/button";
 import { YoupiLiveOrderCard } from "@/components/saas/YoupiLiveOrderCard";
 import { YoupiSandboxOrderCard } from "@/components/saas/YoupiSandboxOrderCard";
@@ -97,6 +118,11 @@ export function OwnerBillingConsole({
   const upiAvailable = paymentAvailability.data?.available === true && !paymentAvailability.error;
   const [tickets, setTickets] = React.useState(initialTickets);
   const [selectedPlanSlug, setSelectedPlanSlug] = React.useState(resolvedDefaultSlug);
+  const selectedPlanObj = React.useMemo(
+    () => paidPlans.find((plan) => plan.slug === selectedPlanSlug) ?? null,
+    [paidPlans, selectedPlanSlug],
+  );
+  const [manualUtrExpanded, setManualUtrExpanded] = React.useState(false);
 
   function handleCycleChange(nextCycle: "monthly" | "yearly") {
     setBillingCycle(nextCycle);
@@ -409,14 +435,22 @@ export function OwnerBillingConsole({
   }
 
   const { entitlement, usage } = overview;
+  const activePeriodEndLabel =
+    overview.currentSubscription?.status === "ACTIVE" &&
+    overview.currentSubscription.currentPeriodEnd
+      ? new Date(overview.currentSubscription.currentPeriodEnd).toLocaleDateString("en-IN", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        })
+      : null;
 
   return (
     <div className="space-y-6">
-      <p className="text-sm"><a className="text-primary underline" href="https://wa.me/919315515700" target="_blank" rel="noopener noreferrer">WhatsApp support: +91 93155 15700</a> · <a className="text-primary underline" href="mailto:kamleshg9569@gmail.com">kamleshg9569@gmail.com</a></p>
       <PaymentAvailabilityNotice isSuperAdmin={isSuperAdmin} />
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-border/80 bg-card/80 p-5 shadow-sm">
         <div className="space-y-1.5">
-          <h1 className="text-2xl font-bold tracking-tight">Subscription</h1>
+          <h1 className="text-2xl font-bold tracking-tight">Subscription & Plans</h1>
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <span>
               Workspace: <strong className="text-foreground">{accountName}</strong>
@@ -424,8 +458,14 @@ export function OwnerBillingConsole({
             <span aria-hidden="true">•</span>
             <span>Status:</span>
             <Badge variant={entitlement.canMutateWorkspace ? "default" : "destructive"}>
-              {isSuperAdmin ? "SUPER_ADMIN · FULL_ACCESS" : entitlement.state}
+              {formatWorkspaceEntitlementLabel(entitlement.state, isSuperAdmin)}
             </Badge>
+            {activePeriodEndLabel && (
+              <>
+                <span aria-hidden="true">•</span>
+                <span>Valid until {activePeriodEndLabel}</span>
+              </>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -453,7 +493,13 @@ export function OwnerBillingConsole({
       </div>
 
       {overview.entitlement.canMutateWorkspace && overview.currentSubscription?.status === "ACTIVE" && overview.currentSubscription && overview.currentSubscription.priceInr > 1 && (
-        <p className="rounded-lg border p-4 text-sm">Your paid plan is active. <a href="/dashboard/communications" className="font-medium underline">Connect WhatsApp</a> to start sending member messages.</p>
+        <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-4 py-3 text-sm">
+          Your paid plan is active.{" "}
+          <a href="/dashboard/communications" className="font-medium underline">
+            Connect WhatsApp
+          </a>{" "}
+          to automate member reminders and receipts.
+        </p>
       )}
 
       {statusMessage && (
@@ -476,20 +522,20 @@ export function OwnerBillingConsole({
 
       {!canManageBilling && (
         <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
-          Only the workspace Owner can select plans or submit SaaS UPI billing updates. You can still view plan status and submit support tickets below.
+          Only the workspace Owner can choose a plan or make subscription payments. You can still view current usage and submit support requests below.
         </div>
       )}
 
       {!isSuperAdmin && !entitlement.canMutateWorkspace && entitlement.state !== "SUSPENDED" && (
         <p role="status" className="rounded-lg border bg-muted/40 px-4 py-3 text-sm">
-          Choose a plan to restore access to member and payment updates.
+          Choose a plan below to restore member updates and payment collection.
         </p>
       )}
 
       {!isSuperAdmin && entitlement.state === "ACTIVE_TRIAL" && (
         <p role="status" className="rounded-lg border border-primary/25 bg-primary/5 px-4 py-2.5 text-xs text-foreground">
-          48-hour free trial includes <strong>1 gym location</strong> and up to{" "}
-          <strong>10 members</strong>. Upgrade to a Monthly or 1-Year plan below to unlock higher capacity.
+          Your 48-hour free trial includes <strong>1 gym branch</strong> and up to{" "}
+          <strong>10 active members</strong>. Upgrade anytime below to unlock full capacity.
         </p>
       )}
 
@@ -546,7 +592,7 @@ export function OwnerBillingConsole({
         </div>
       )}
 
-      <div className="grid gap-3 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-3">
         {visiblePlans.map((plan) => {
           const isCurrent =
             overview.currentSubscription?.planSlug === plan.slug &&
@@ -558,68 +604,101 @@ export function OwnerBillingConsole({
           const equivalentMonthly = isYearly
             ? Math.round(plan.priceInr / 12)
             : null;
+          const features = resolveCommercialPlanFeatures(plan);
+
           return (
             <Card
               key={plan.slug}
-              className={`flex flex-col justify-between transition-all ${
-                isSelected
-                    ? "border-primary/70 ring-1 ring-primary/60 bg-primary/[0.04]"
-                    : "hover:border-primary/35"
+              className={`flex h-full flex-col justify-between transition-all ${
+                isSelected || isPopular
+                  ? "border-primary/70 ring-1 ring-primary/50 bg-primary/[0.03]"
+                  : "hover:border-primary/40"
               }`}
             >
-              <CardHeader>
-                <div className="flex items-center justify-between gap-2">
-                  <CardTitle className="text-lg">{plan.name}</CardTitle>
-                  <div className="flex items-center gap-1.5">
-                    {isPopular && !isCurrent && <Badge variant="secondary">Popular</Badge>}
-                    {isCurrent && <Badge>Current Plan</Badge>}
+              <div>
+                <CardHeader className="pb-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <CardTitle className="text-lg">{plan.name}</CardTitle>
+                    <div className="flex items-center gap-1.5">
+                      {isPopular && !isCurrent && <Badge variant="secondary">Popular</Badge>}
+                      {isCurrent && <Badge>Current Plan</Badge>}
+                    </div>
                   </div>
-                </div>
-                <CardDescription>{plan.description}</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-5">
-                <div className="space-y-1">
-                  <div className="flex items-baseline gap-1">
-                    <span className="text-3xl font-bold tracking-tight">
-                      ₹{plan.priceInr.toLocaleString("en-IN")}
-                    </span>
-                    <span className="text-xs font-normal text-muted-foreground">
-                      {isYearly ? "/ 1 year (365 days)" : `/ ${plan.billingCycleDays} days`}
-                    </span>
-                  </div>
-                  {equivalentMonthly !== null && (
-                    <p className="text-[11px] font-medium text-emerald-700">
-                      ≈ ₹{equivalentMonthly.toLocaleString("en-IN")}/month billed annually
-                    </p>
+                  {plan.description && (
+                    <CardDescription className="min-h-[2.5rem]">{plan.description}</CardDescription>
                   )}
-                </div>
-                <div className="flex flex-wrap gap-2 text-xs text-muted-foreground border-t border-border/70 pt-3">
-                  <span>
-                    {plan.maxMembers === null ? "Unlimited members" : `Up to ${plan.maxMembers} members`}
-                  </span>
-                  <span aria-hidden="true">•</span>
-                  <span>
-                    {plan.maxLocations === null
-                      ? "Unlimited branches"
-                      : `Up to ${plan.maxLocations} branch${plan.maxLocations === 1 ? "" : "es"}`}
-                  </span>
-                </div>
+                </CardHeader>
+                <CardContent className="space-y-4 pb-4">
+                  <div className="space-y-1">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-3xl font-bold tracking-tight">
+                        ₹{plan.priceInr.toLocaleString("en-IN")}
+                      </span>
+                      <span className="text-xs font-normal text-muted-foreground">
+                        {isYearly ? "/ 1 year (365 days)" : `/ ${plan.billingCycleDays} days`}
+                      </span>
+                    </div>
+                    {equivalentMonthly !== null && (
+                      <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                        ≈ ₹{equivalentMonthly.toLocaleString("en-IN")}/month billed annually
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap gap-2 border-y border-border/70 py-2.5 text-xs text-muted-foreground">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                      <Users className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                      {plan.maxMembers === null
+                        ? "Unlimited members"
+                        : `Up to ${plan.maxMembers} members`}
+                    </span>
+                    <span aria-hidden="true">•</span>
+                    <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                      <Building2 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                      {plan.maxLocations === null
+                        ? "Unlimited branches"
+                        : `${plan.maxLocations} branch${plan.maxLocations === 1 ? "" : "es"}`}
+                    </span>
+                  </div>
+
+                  <div className="space-y-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      What&apos;s included
+                    </p>
+                    <ul className="space-y-2">
+                      {features.map((feature) => (
+                        <li
+                          key={feature}
+                          className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground"
+                        >
+                          <Check
+                            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400"
+                            aria-hidden="true"
+                          />
+                          <span>{feature}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </CardContent>
+              </div>
+
+              <div className="px-6 pb-6 pt-2">
                 <Button
                   type="button"
                   disabled={!canManageBilling || busyAction !== null || !upiAvailable}
-                  variant={isSelected ? "default" : "outline"}
+                  variant={isSelected || isPopular ? "default" : "outline"}
                   className="w-full"
                   onClick={() => handleSelectAndOrder(plan.slug)}
                 >
-                  <CreditCard className="h-4 w-4" aria-hidden="true" />
-                  {busyAction === "select-order" && isSelected ? "Opening checkout…" : "Select & Pay via UPI"}
+                  <CreditCard className="h-4 w-4 mr-1.5" aria-hidden="true" />
+                  {busyAction === "select-order" && isSelected
+                    ? "Opening checkout…"
+                    : isCurrent
+                      ? `Renew ₹${plan.priceInr.toLocaleString("en-IN")} via UPI`
+                      : `Pay ₹${plan.priceInr.toLocaleString("en-IN")} via UPI`}
                 </Button>
-                {!canManageBilling && (
-                  <p className="text-[11px] text-amber-600 dark:text-amber-400">
-                    Only the Gym Owner account can start UPI billing checkout.
-                  </p>
-                )}
-              </CardContent>
+              </div>
             </Card>
           );
         })}
@@ -632,11 +711,7 @@ export function OwnerBillingConsole({
         >
           <CardHeader className="pb-3">
             <CardTitle className="flex items-center justify-between gap-2 text-base">
-              <span>
-                {paymentAvailability.data?.provider === "PAYLUMA"
-                  ? `Payluma UPI Checkout Ready — ${liveCheckoutSession.planName}`
-                  : `YouPI-PG Live Checkout Ready — ${liveCheckoutSession.planName}`}
-              </span>
+              <span>UPI Checkout Ready — {liveCheckoutSession.planName}</span>
               <Badge variant="default">
                 ₹{liveCheckoutSession.amountInr.toLocaleString("en-IN")}
               </Badge>
@@ -652,15 +727,11 @@ export function OwnerBillingConsole({
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <CreditCard className="h-4 w-4" aria-hidden="true" />
+                <CreditCard className="h-4 w-4 mr-1.5" aria-hidden="true" />
                 Open UPI Payment Page
+                <ExternalLink className="h-3.5 w-3.5 ml-1.5" aria-hidden="true" />
               </a>
             </Button>
-            {liveCheckoutSession.orderId && (
-              <span className="text-xs text-muted-foreground">
-                Order: <code className="font-mono">{liveCheckoutSession.orderId}</code>
-              </span>
-            )}
           </CardContent>
         </Card>
       )}
@@ -712,6 +783,8 @@ export function OwnerBillingConsole({
         <YoupiLiveOrderCard
           key={youpiOrderRefreshKey}
           selectedPlanSlug={selectedPlanSlug}
+          selectedPlanName={selectedPlanObj?.name}
+          selectedPlanPriceInr={selectedPlanObj?.priceInr}
           canManageBilling={canManageBilling}
           onOrderVerified={() => void refreshOverview()}
         />
@@ -719,65 +792,89 @@ export function OwnerBillingConsole({
 
       {canManageBilling && (
         <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Manual UPI UTR Fallback (Optional)</CardTitle>
-            <CardDescription>
-              Use this only if paying directly to the static UPI QR without {paymentAvailability.data?.provider === "PAYLUMA" ? "Payluma" : "YouPI-PG"} auto-tracking. Uploading a screenshot is optional.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSubmitPayment} className="space-y-4 max-w-xl">
-              <div className="space-y-1.5">
-                <Label htmlFor="utrNumber">UPI UTR / Reference Number</Label>
-                <Input
-                  id="utrNumber"
-                  value={utrNumber}
-                  onChange={(e) => setUtrNumber(e.target.value)}
-                  placeholder="e.g. UTR202611260001"
-                  required
-                  minLength={10}
-                  maxLength={32}
-                />
+          <CardHeader className="py-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle className="text-base">Paid Directly via Manual UPI? (Optional)</CardTitle>
+                <CardDescription>
+                  Submit a 10–32 character UPI UTR reference if you paid manually instead of Instant UPI checkout.
+                </CardDescription>
               </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="proofUpload">Payment Screenshot (Optional, PNG/JPG/WebP &le; 4 MB)</Label>
-                <div className="flex items-center gap-3">
-                  <Input
-                    id="proofUpload"
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={handleUploadProof}
-                    disabled={busyAction !== null}
-                  />
-                  {proofFileName && (
-                    <span className="text-xs text-emerald-600 flex items-center gap-1 shrink-0">
-                      <FileUp className="h-3.5 w-3.5" />
-                      {proofFileName}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="paymentNotes">Notes (Optional)</Label>
-                <Input
-                  id="paymentNotes"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Optional payment note"
-                  maxLength={500}
-                />
-              </div>
-
-              <Button type="submit" disabled={busyAction !== null}>
-                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                {busyAction === "submit-payment"
-                  ? "Submitting UTR..."
-                  : "Submit for Super Admin Verification"}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setManualUtrExpanded((prev) => !prev)}
+              >
+                {manualUtrExpanded || !upiAvailable ? (
+                  <>
+                    Hide Form
+                    <ChevronUp className="h-3.5 w-3.5 ml-1" />
+                  </>
+                ) : (
+                  <>
+                    Submit UTR Reference
+                    <ChevronDown className="h-3.5 w-3.5 ml-1" />
+                  </>
+                )}
               </Button>
-            </form>
-          </CardContent>
+            </div>
+          </CardHeader>
+          {(manualUtrExpanded || !upiAvailable) && (
+            <CardContent className="border-t pt-4">
+              <form onSubmit={handleSubmitPayment} className="space-y-4 max-w-xl">
+                <div className="space-y-1.5">
+                  <Label htmlFor="utrNumber">UPI UTR / Reference Number</Label>
+                  <Input
+                    id="utrNumber"
+                    value={utrNumber}
+                    onChange={(e) => setUtrNumber(e.target.value)}
+                    placeholder="e.g. UTR202611260001"
+                    required
+                    minLength={10}
+                    maxLength={32}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="proofUpload">Payment Screenshot (Optional, PNG/JPG/WebP &le; 4 MB)</Label>
+                  <div className="flex items-center gap-3">
+                    <Input
+                      id="proofUpload"
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={handleUploadProof}
+                      disabled={busyAction !== null}
+                    />
+                    {proofFileName && (
+                      <span className="text-xs text-emerald-600 flex items-center gap-1 shrink-0">
+                        <FileUp className="h-3.5 w-3.5" />
+                        {proofFileName}
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="paymentNotes">Notes (Optional)</Label>
+                  <Input
+                    id="paymentNotes"
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                    placeholder="Optional payment note"
+                    maxLength={500}
+                  />
+                </div>
+
+                <Button type="submit" disabled={busyAction !== null}>
+                  <ShieldCheck className="h-4 w-4 mr-1.5" aria-hidden="true" />
+                  {busyAction === "submit-payment"
+                    ? "Submitting UTR..."
+                    : "Submit for Verification"}
+                </Button>
+              </form>
+            </CardContent>
+          )}
         </Card>
       )}
 
@@ -786,14 +883,12 @@ export function OwnerBillingConsole({
         canManageBilling={canManageBilling}
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Recent SaaS Payments & Verification Status</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {overview.payments.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No subscription payments submitted yet.</p>
-          ) : (
+      {overview.payments.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">Recent Manual Payments</CardTitle>
+          </CardHeader>
+          <CardContent>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
@@ -835,19 +930,37 @@ export function OwnerBillingConsole({
                 </tbody>
               </table>
             </div>
-          )}
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      )}
 
       <Card id="support">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <LifeBuoy className="h-4 w-4" />
-            Workspace Support Center
-          </CardTitle>
-          <CardDescription>
-            Submit billing, onboarding, or account questions directly to Platform Support. Remains available even if your trial has expired.
-          </CardDescription>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="space-y-1">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <LifeBuoy className="h-4 w-4" />
+                Billing & Account Support
+              </CardTitle>
+              <CardDescription>
+                Need help with billing, onboarding, or plan changes? Reach us directly or send a ticket below.
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button asChild size="sm" variant="outline">
+                <a href="https://wa.me/919315515700" target="_blank" rel="noopener noreferrer">
+                  <MessageCircle className="h-3.5 w-3.5 mr-1.5 text-emerald-600" />
+                  WhatsApp (+91 93155 15700)
+                </a>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <a href="mailto:kamleshg9569@gmail.com">
+                  <Mail className="h-3.5 w-3.5 mr-1.5" />
+                  Email Support
+                </a>
+              </Button>
+            </div>
+          </div>
         </CardHeader>
         <CardContent className="space-y-6">
           <form onSubmit={handleCreateTicket} className="space-y-3 max-w-xl">
