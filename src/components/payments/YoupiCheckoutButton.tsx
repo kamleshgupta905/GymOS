@@ -153,7 +153,7 @@ export function YoupiCheckoutButton({
         if (data.code === "PAYMENT_VERIFICATION_OFFLINE") {
           void availability.mutate();
         }
-        const msg = data.error || "Failed to initialize YouPI-PG order.";
+        const msg = data.error || `Failed to initialize ${isPayluma ? "Payluma" : "YouPI-PG"} order.`;
         setError(msg);
         toast.error(msg);
         return;

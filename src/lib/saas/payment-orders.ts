@@ -1501,7 +1501,7 @@ export async function createLiveYoupiSaasOrder(params: {
           toStatus: "CREATED",
           eventTimestamp: dbNow,
           actorUserId: params.actorUserId,
-          reason: "Live YouPI-PG payment order initialized",
+          reason: `Live ${provider.providerName === "PAYLUMA" ? "Payluma" : "YouPI-PG"} payment order initialized`,
           summaryJson: { planSlug: plan.slug, amountPaise, isSandbox: false },
         },
       });
@@ -1593,7 +1593,7 @@ export async function createLiveYoupiSaasOrder(params: {
           fromStatus: "CREATED",
           toStatus: "PENDING",
           actorUserId: params.actorUserId,
-          reason: "Live YouPI-PG payment session registered",
+          reason: `Live ${provider.providerName === "PAYLUMA" ? "Payluma" : "YouPI-PG"} payment session registered`,
           summaryJson: { providerSessionId: providerResult.providerSessionId },
         },
       });
@@ -1911,13 +1911,14 @@ async function applyLiveYoupiOrderEventInTx(params: {
         });
       }
 
+      const gatewayLabel = params.provider === "PAYLUMA" ? "Payluma" : "YouPI-PG";
       await emitSaasLifecycleNotification({
         prismaClient: tx,
         accountId: order.accountId,
         type: "SUBSCRIPTION_VERIFIED",
         dedupeKey: `youpi_live_activated:${order.id}`,
         title: `Subscription active: ${order.SaasPlan.name}`,
-        body: `YouPI-PG payment detected automatically. Your ${order.SaasPlan.name} plan is active until ${periodEnd.toISOString().slice(0, 10)}.`,
+        body: `${gatewayLabel} payment detected automatically. Your ${order.SaasPlan.name} plan is active until ${periodEnd.toISOString().slice(0, 10)}.`,
         actionUrl: "/dashboard/billing",
         metadata: {
           orderId: order.id,
@@ -1960,7 +1961,7 @@ async function applyLiveYoupiOrderEventInTx(params: {
       verifiedAt: nextStatus === "VERIFIED" ? order.verifiedAt ?? dbNow : order.verifiedAt,
       decisionReason:
         nextStatus === "VERIFIED"
-          ? `Instant YouPI-PG ${params.rawEventName} auto-verification`
+          ? `Instant ${params.provider === "PAYLUMA" ? "Payluma" : "YouPI-PG"} ${params.rawEventName} auto-verification`
           : order.decisionReason,
       activatedSubscriptionId,
       lastEventAt: dbNow,
@@ -1986,8 +1987,8 @@ async function applyLiveYoupiOrderEventInTx(params: {
       eventTimestamp: params.eventTimestamp,
       signatureVerified: params.signatureVerified,
       reason: subscriptionActivated
-        ? `Live YouPI-PG payment (${params.rawEventName}) auto-activated subscription.`
-        : `Processed live YouPI-PG ${params.rawEventName}`,
+        ? `Live ${params.provider === "PAYLUMA" ? "Payluma" : "YouPI-PG"} payment (${params.rawEventName}) auto-activated subscription.`
+        : `Processed live ${params.provider === "PAYLUMA" ? "Payluma" : "YouPI-PG"} ${params.rawEventName}`,
       summaryJson: {
         rawEvent: params.rawEventName,
         settlementState: nextSettlementState,

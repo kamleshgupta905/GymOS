@@ -193,12 +193,17 @@ export function OwnerBillingConsole({
         });
         setYoupiOrderRefreshKey((prev: number) => prev + 1);
 
+        const activeGatewayLabel =
+          liveData.order.provider === "PAYLUMA" ||
+          paymentAvailability.data?.provider === "PAYLUMA"
+            ? "Payluma"
+            : "YouPI-PG";
         const popup = window.open(checkoutUrl, "_blank", "noopener,noreferrer");
         setStatusMessage({
           type: "success",
           text: popup
-            ? "YouPI-PG UPI checkout opened in a new tab. Pay using any UPI app and return here for automatic activation."
-            : "YouPI-PG UPI checkout is ready below. Click Open UPI Payment Page to pay.",
+            ? `${activeGatewayLabel} UPI checkout opened in a new tab. Pay using any UPI app and return here for automatic activation.`
+            : `${activeGatewayLabel} UPI checkout is ready below. Click Open UPI Payment Page to pay.`,
         });
 
         setTimeout(() => {
@@ -717,7 +722,7 @@ export function OwnerBillingConsole({
           <CardHeader>
             <CardTitle className="text-base">Manual UPI UTR Fallback (Optional)</CardTitle>
             <CardDescription>
-              Use this only if paying directly to the static UPI QR without YouPI-PG auto-tracking. Uploading a screenshot is optional.
+              Use this only if paying directly to the static UPI QR without {paymentAvailability.data?.provider === "PAYLUMA" ? "Payluma" : "YouPI-PG"} auto-tracking. Uploading a screenshot is optional.
             </CardDescription>
           </CardHeader>
           <CardContent>

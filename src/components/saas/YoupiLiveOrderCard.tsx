@@ -34,11 +34,11 @@ type YoupiLiveStatus = {
   reason?: string;
 };
 
-function liveStatusLabel(status: string): string {
+function liveStatusLabel(status: string, gatewayLabel: string): string {
   switch (status) {
     case "CREATED":
     case "PENDING":
-      return "Waiting for UPI payment — detects automatically via YouPI-PG webhook";
+      return `Waiting for UPI payment — detects automatically via ${gatewayLabel} webhook`;
     case "VERIFIED":
       return "Payment confirmed automatically — plan activated";
     case "FAILED":
@@ -131,11 +131,17 @@ export function YoupiLiveOrderCard({
         body: JSON.stringify({ planId: selectedPlanSlug }),
       });
       const data = await res.json().catch(() => ({}));
+      const activeGatewayLabel =
+        data?.order?.provider === "PAYLUMA" ||
+        providerStatus?.provider === "PAYLUMA" ||
+        availability.data?.provider === "PAYLUMA"
+          ? "Payluma"
+          : "YouPI-PG";
       if (!res.ok) {
         if (data.code === "PAYMENT_VERIFICATION_OFFLINE") void availability.mutate();
         setFeedback({
           type: "err",
-          text: data.error || "Could not start YouPI-PG checkout",
+          text: data.error || `Could not start ${activeGatewayLabel} checkout`,
         });
         return;
       }
@@ -144,13 +150,13 @@ export function YoupiLiveOrderCard({
         setFeedback({
           type: "ok",
           text: popup
-            ? "YouPI-PG checkout ready. Complete payment with your UPI PIN — subscription activates automatically without UTR or screenshot."
-            : "YouPI-PG checkout created (browser blocked popup). Click 'Open YouPI-PG Checkout' below to pay.",
+            ? `${activeGatewayLabel} checkout ready. Complete payment with your UPI PIN — subscription activates automatically without UTR or screenshot.`
+            : `${activeGatewayLabel} checkout created (browser blocked popup). Click 'Open ${activeGatewayLabel} Checkout' below to pay.`,
         });
       } else {
         setFeedback({
           type: "ok",
-          text: "YouPI-PG checkout ready. Complete payment with your UPI PIN — subscription activates automatically without UTR or screenshot.",
+          text: `${activeGatewayLabel} checkout ready. Complete payment with your UPI PIN — subscription activates automatically without UTR or screenshot.`,
         });
       }
       await loadOrders();
@@ -260,7 +266,9 @@ export function YoupiLiveOrderCard({
                     )}
                   </div>
                 </div>
-                <p className="text-muted-foreground">{liveStatusLabel(order.status)}</p>
+                <p className="text-muted-foreground">
+                  {liveStatusLabel(order.status, order.provider === "PAYLUMA" ? "Payluma" : "YouPI-PG")}
+                </p>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-mono text-[11px] text-muted-foreground">
                     Order: {order.id}

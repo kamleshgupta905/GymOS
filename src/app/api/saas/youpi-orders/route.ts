@@ -104,6 +104,10 @@ export async function POST(request: NextRequest) {
         { status: error.statusCode, ...(error.code === "PAYMENT_VERIFICATION_OFFLINE" ? { headers: { "Retry-After": "60", "Cache-Control": "no-store" } } : {}) },
       );
     }
-    throw error;
+    console.error(
+      "[api/saas/youpi-orders] unexpected error:",
+      error instanceof Error ? error.message : String(error),
+    );
+    return ApiErrors.internal("Could not start UPI checkout. Please try again shortly.");
   }
 }

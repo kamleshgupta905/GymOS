@@ -27,6 +27,7 @@ const approved = new Set([
   "20261202000100_member_worker_foundation",
   "20261202000200_member_notifications",
   "20261204000100_yearly_plans_and_trial_limits",
+  "20261209000100_allow_payluma_provider",
 ]);
 const local = readdirSync(new URL("../prisma/migrations/", import.meta.url), { withFileTypes: true })
   .filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
