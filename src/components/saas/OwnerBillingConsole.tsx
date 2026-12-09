@@ -31,7 +31,6 @@ import {
 } from "@/lib/saas/plan-features";
 import { Button } from "@/components/ui/button";
 import { YoupiLiveOrderCard } from "@/components/saas/YoupiLiveOrderCard";
-import { YoupiSandboxOrderCard } from "@/components/saas/YoupiSandboxOrderCard";
 
 export type SupportTicketItem = {
   id: string;
@@ -219,17 +218,12 @@ export function OwnerBillingConsole({
         });
         setYoupiOrderRefreshKey((prev: number) => prev + 1);
 
-        const activeGatewayLabel =
-          liveData.order.provider === "PAYLUMA" ||
-          paymentAvailability.data?.provider === "PAYLUMA"
-            ? "Payluma"
-            : "YouPI-PG";
         const popup = window.open(checkoutUrl, "_blank", "noopener,noreferrer");
         setStatusMessage({
           type: "success",
           text: popup
-            ? `${activeGatewayLabel} UPI checkout opened in a new tab. Pay using any UPI app and return here for automatic activation.`
-            : `${activeGatewayLabel} UPI checkout is ready below. Click Open UPI Payment Page to pay.`,
+            ? "Payluma UPI checkout opened in a new tab. Pay using any UPI app and return here for automatic activation."
+            : "Payluma UPI checkout is ready below. Click Open UPI Payment Page to pay.",
         });
 
         setTimeout(() => {
@@ -243,17 +237,13 @@ export function OwnerBillingConsole({
       }
 
       if (liveData?.code === "PAYMENT_VERIFICATION_OFFLINE") void paymentAvailability.mutate();
-      const isLiveDisabled = liveData?.code === "YOUPI_LIVE_DISABLED";
-
-      if (!isLiveDisabled) {
-        setStatusMessage({
-          type: "error",
-          text:
-            liveData?.error ||
-            "Could not start UPI checkout. Please try again shortly or contact GymOS support.",
-        });
-        return;
-      }
+      setStatusMessage({
+        type: "error",
+        text:
+          liveData?.error ||
+          "Could not start UPI checkout. Please try again shortly or contact GymOS support.",
+      });
+      return;
 
       const selectRes = await fetch("/api/saas/subscription", {
         method: "POST",
@@ -877,11 +867,6 @@ export function OwnerBillingConsole({
           )}
         </Card>
       )}
-
-      <YoupiSandboxOrderCard
-        selectedPlanSlug={selectedPlanSlug}
-        canManageBilling={canManageBilling}
-      />
 
       {overview.payments.length > 0 && (
         <Card>

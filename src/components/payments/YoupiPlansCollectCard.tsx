@@ -42,9 +42,9 @@ export function YoupiPlansCollectCard({ plans }: { plans: PlanItem[] }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Instant Plan Checkout (YouPI-PG)</CardTitle>
+        <CardTitle className="text-base">Instant UPI Plan Checkout</CardTitle>
         <CardDescription>
-          Collect live UPI membership payment directly against any active plan with automatic webhook activation.
+          Collect live Payluma UPI membership payments directly against any active plan with automatic activation.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">

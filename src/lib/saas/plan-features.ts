@@ -42,9 +42,25 @@ function normalizeToken(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 
+const LEGACY_SEED_FEATURES = new Set([
+  "members plans",
+  "qr attendance",
+  "bills receipts",
+  "in app android push",
+  "whatsapp qr connection",
+  "everything in starter",
+  "trainer commissions",
+  "workouts diets",
+  "analytics",
+  "multi branch",
+  "unlimited members",
+  "priority support",
+  "full audit logs",
+]);
+
 /**
  * Returns rich, deduplicated feature bullets for commercial plan cards by combining
- * canonical tier capabilities with any custom feature entries saved on the plan.
+ * canonical tier capabilities with any truly custom feature entries saved on the plan.
  */
 export function resolveCommercialPlanFeatures(
   plan: Pick<CommercialPlanDTO, "slug" | "maxLocations" | "maxMembers" | "features">,
@@ -58,8 +74,7 @@ export function resolveCommercialPlanFeatures(
     .filter(Boolean)
     .filter((item) => {
       const norm = normalizeToken(item);
-      if (!norm || seen.has(norm)) return false;
-      // Avoid short generic fragments when canonical bullets already cover them clearly
+      if (!norm || seen.has(norm) || LEGACY_SEED_FEATURES.has(norm)) return false;
       const alreadyCovered = base.some((existing) => {
         const ex = normalizeToken(existing);
         return ex.includes(norm) || norm.includes(ex);

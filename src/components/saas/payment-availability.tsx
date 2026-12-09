@@ -62,7 +62,7 @@ export function PaymentAvailabilityNotice({
                 href="/super-admin?tab=payments"
                 className="font-medium underline"
               >
-                Pair verification phone →
+                Check Payluma Gateway →
               </Link>
             )}
             <a

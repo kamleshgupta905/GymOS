@@ -76,8 +76,8 @@ export async function sendSaasExpiryWhatsAppReminder(params: {
   const billingLink = `${appUrl}/dashboard/billing?plan=${encodeURIComponent(upgradePlanSlug)}`;
 
   const message = params.was48HourPass
-    ? `GymOS Alert: Aapka 48-hour trial/pass (${params.expiredPlanName}) expire ho gaya hai${params.accountName ? ` (${params.accountName})` : ""}. Workspace writes wapas shuru karne ke liye ${upgradePlanName} (₹${upgradePrice.toLocaleString("en-IN")}/month) YouPI-PG UPI PIN se pay karein: ${billingLink}`
-    : `GymOS Alert: Aapka ${params.expiredPlanName} plan expire ho gaya hai. ${upgradePlanName} (₹${upgradePrice.toLocaleString("en-IN")}/month) par upgrade karne ke liye YouPI-PG se pay karein: ${billingLink}`;
+    ? `GymOS Alert: Aapka 48-hour trial/pass (${params.expiredPlanName}) expire ho gaya hai${params.accountName ? ` (${params.accountName})` : ""}. Workspace writes wapas shuru karne ke liye ${upgradePlanName} (₹${upgradePrice.toLocaleString("en-IN")}/month) UPI se pay karein: ${billingLink}`
+    : `GymOS Alert: Aapka ${params.expiredPlanName} plan expire ho gaya hai. ${upgradePlanName} (₹${upgradePrice.toLocaleString("en-IN")}/month) par upgrade karne ke liye UPI se pay karein: ${billingLink}`;
 
   try {
     const res = await fetch(`${baseUrl}/api/v1/admin/whatsapp/test-message`, {

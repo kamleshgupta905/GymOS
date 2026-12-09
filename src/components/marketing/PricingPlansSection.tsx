@@ -116,7 +116,7 @@ export function PricingPlansSection({
                   )}
                 </div>
                 {plan.description && (
-                  <p className="mt-2.5 text-[12.5px] leading-relaxed text-muted-foreground">
+                  <p className="mt-2.5 min-h-[2.5rem] text-[12.5px] leading-relaxed text-muted-foreground">
                     {plan.description}
                   </p>
                 )}

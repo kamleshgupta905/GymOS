@@ -1,21 +1,18 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
-import { getYoupiPaymentAvailability } from "@/lib/saas/youpi-pg/provider";
-import {
-  getPaylumaPaymentAvailability,
-  isPaylumaConfigured,
-} from "@/lib/saas/payluma/provider";
+import { getPaylumaPaymentAvailability } from "@/lib/saas/payluma/provider";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   const session = await auth();
-  if (!session?.user?.id)
+  if (!session?.user?.id) {
     return NextResponse.json(
-      { error: "Unauthorized" },
-      { status: 401, headers: { "Cache-Control": "no-store" } },
+      { success: false, error: "Unauthorized", code: "UNAUTHORIZED" },
+      { status: 401 },
     );
-  const availability = isPaylumaConfigured()
-    ? await getPaylumaPaymentAvailability()
-    : await getYoupiPaymentAvailability();
+  }
+  const availability = await getPaylumaPaymentAvailability();
   return NextResponse.json(availability, {
     headers: { "Cache-Control": "no-store" },
   });

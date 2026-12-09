@@ -1,23 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Script from "next/script";
 import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, QrCode, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { usePaymentAvailability } from "@/components/saas/payment-availability";
 import { formatCurrency, formatDate } from "@/lib/utils";
-
-const DEFAULT_YOUPI_BASE_URL =
-  process.env.NEXT_PUBLIC_YOUPI_BASE_URL || "https://13-54-6-1.sslip.io";
-
-declare global {
-  interface Window {
-    Youpi?: {
-      pay?: (options: Record<string, unknown>) => void;
-    };
-  }
-}
 
 export interface YoupiTransactionResult {
   id: string;
@@ -58,9 +46,7 @@ export function YoupiCheckoutButton({
   onPaid?: (tx: YoupiTransactionResult) => void;
 }) {
   const availability = usePaymentAvailability();
-  const isPayluma = availability.data?.provider === "PAYLUMA";
-  const resolvedLabel =
-    label ?? (isPayluma ? "Pay via UPI (Payluma)" : "Pay via YouPI-PG (Instant UPI)");
+  const resolvedLabel = label ?? "Pay via UPI (Payluma)";
   const isGatewayPaused = Boolean(availability.data && !availability.data.available);
   const [creating, setCreating] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(false);
@@ -153,7 +139,7 @@ export function YoupiCheckoutButton({
         if (data.code === "PAYMENT_VERIFICATION_OFFLINE") {
           void availability.mutate();
         }
-        const msg = data.error || `Failed to initialize ${isPayluma ? "Payluma" : "YouPI-PG"} order.`;
+        const msg = data.error || "Failed to initialize UPI order.";
         setError(msg);
         toast.error(msg);
         return;
@@ -163,44 +149,7 @@ export function YoupiCheckoutButton({
       setTx(created);
       setActiveOrderId(created.orderId);
 
-      const useLegacyModal =
-        created.provider !== "PAYLUMA" &&
-        typeof window !== "undefined" &&
-        typeof window.Youpi?.pay === "function";
-
-      if (useLegacyModal && window.Youpi?.pay) {
-        window.Youpi.pay({
-          orderId: created.orderId,
-          order_id: created.orderId,
-          paymentId: created.youpiPaymentId ?? undefined,
-          checkoutUrl: created.checkoutUrl ?? undefined,
-          portalUrl: DEFAULT_YOUPI_BASE_URL,
-          apiUrl: DEFAULT_YOUPI_BASE_URL,
-          amount: created.amount,
-          currency: "INR",
-          name: "Gym OS",
-          description: created.planName || "Membership Renewal",
-          customer: {
-            name: customerName || created.memberName || "Member",
-            phone: customerPhone || "",
-          },
-          handler: () => {
-            void pollOrderStatus(created.orderId);
-          },
-          onSuccess: () => {
-            void pollOrderStatus(created.orderId);
-          },
-          onFailed: () => {
-            void pollOrderStatus(created.orderId);
-          },
-          onExpired: () => {
-            void pollOrderStatus(created.orderId);
-          },
-          onClose: () => {
-            void pollOrderStatus(created.orderId);
-          },
-        });
-      } else if (created.checkoutUrl && typeof window !== "undefined") {
+      if (created.checkoutUrl && typeof window !== "undefined") {
         const popup = window.open(created.checkoutUrl, "_blank", "noopener,noreferrer");
         if (!popup) {
           setPopupNotice(
@@ -218,15 +167,6 @@ export function YoupiCheckoutButton({
 
   return (
     <div className="space-y-3">
-      {!isPayluma && (
-        <Script
-          src={`${DEFAULT_YOUPI_BASE_URL}/youpi.js`}
-          strategy="afterInteractive"
-          data-api-url={DEFAULT_YOUPI_BASE_URL}
-          data-portal-url={DEFAULT_YOUPI_BASE_URL}
-          data-name="Gym OS"
-        />
-      )}
 
       {isGatewayPaused && (
         <div
@@ -308,8 +248,7 @@ export function YoupiCheckoutButton({
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 underline font-medium"
               >
-                {tx.provider === "PAYLUMA" ? "Open UPI Payment Page" : "Open YouPI Checkout Window"}{" "}
-                <ExternalLink className="h-3 w-3" />
+                Open UPI Payment Page <ExternalLink className="h-3 w-3" />
               </a>
             )}
             {tx.upiLink && (

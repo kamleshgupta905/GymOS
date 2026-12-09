@@ -74,7 +74,7 @@ export async function runSaasLifecycleSync(
         type: "TRIAL_EXPIRED",
         dedupeKey: `trial_expired:${acc.id}:${acc.trialExpiresAt?.toISOString().slice(0, 13) ?? "none"}`,
         title: "48-Hour Trial Expired — Upgrade to Pro (₹3,499)",
-        body: `Your 48-hour GymOS pass for ${acc.name} has ended. Complete YouPI-PG UPI payment for Pro Multi-Branch (₹3,499/mo) to resume member writes and billing.`,
+        body: `Your 48-hour GymOS pass for ${acc.name} has ended. Complete UPI payment for Pro Multi-Branch (₹3,499/mo) to resume member writes and billing.`,
         actionUrl: "/dashboard/billing?plan=pro-monthly",
       });
       await sendSaasExpiryWhatsAppReminder({
@@ -166,8 +166,8 @@ export async function runSaasLifecycleSync(
           ? "48-Hour Pass Expired — Pay Pro (₹3,499)"
           : "Subscription Expired",
         body: was48HourPass
-          ? `Your 48-hour ₹1 pass (${sub.SaasPlan.name}) ended. Pay Pro Multi-Branch (₹3,499/mo) via YouPI-PG in SaaS Billing to restore workspace write access.`
-          : `Your ${sub.SaasPlan.name} plan expired. Renew via UPI in SaaS Billing to restore workspace write access.`,
+          ? `Your 48-hour pass (${sub.SaasPlan.name}) ended. Pay Pro Multi-Branch (₹3,499/mo) via UPI in Billing to restore workspace write access.`
+          : `Your ${sub.SaasPlan.name} plan expired. Renew via UPI in Billing to restore workspace write access.`,
         actionUrl: "/dashboard/billing?plan=pro-monthly",
       });
       await sendSaasExpiryWhatsAppReminder({

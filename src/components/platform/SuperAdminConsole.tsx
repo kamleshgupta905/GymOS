@@ -3,7 +3,6 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  Activity,
   ArrowLeft,
   Building2,
   CheckCircle2,
@@ -23,7 +22,6 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { SuperAdminSandboxOrdersTab } from "@/components/platform/SuperAdminSandboxOrdersTab";
 import { PaymentGatewaySetup } from "@/components/platform/PaymentGatewaySetup";
 import { SuperAdminOverview } from "@/components/platform/SuperAdminOverview";
 import { SuperAdminPlansTab } from "@/components/platform/SuperAdminPlansTab";
@@ -116,11 +114,6 @@ export function SuperAdminConsole({
         setTotalPages(1);
       } else if (tab === "payments") {
         const res = await fetch(`/api/platform/payments?${qs}`);
-        const d = await res.json();
-        setRows(d.items ?? []);
-        setTotalPages(d.pagination?.totalPages ?? 1);
-      } else if (tab === "sandbox") {
-        const res = await fetch(`/api/platform/sandbox-orders?${qs}`);
         const d = await res.json();
         setRows(d.items ?? []);
         setTotalPages(d.pagination?.totalPages ?? 1);
@@ -283,7 +276,6 @@ export function SuperAdminConsole({
   }> = [
     { id: "overview", label: "Overview", icon: ShieldCheck },
     { id: "payments", label: "UPI & Gateway", icon: CreditCard, badge: pendingPaymentsCount },
-    { id: "sandbox", label: "YouPI Orders", icon: Activity },
     { id: "gyms", label: "Gyms", icon: Building2 },
     { id: "owners", label: "Owners", icon: Users },
     { id: "subscriptions", label: "Subscriptions", icon: Layers },
@@ -578,14 +570,6 @@ export function SuperAdminConsole({
               })
             )}
           </div>
-        )}
-
-        {tab === "sandbox" && (
-          <SuperAdminSandboxOrdersTab
-            rows={rows}
-            onCompleted={handleRefreshAll}
-            onFeedback={setFeedback}
-          />
         )}
 
         {tab === "gyms" && (

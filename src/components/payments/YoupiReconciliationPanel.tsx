@@ -81,10 +81,10 @@ export function YoupiReconciliationPanel({
       <div className="px-4 py-3 border-b border-border bg-muted/30 flex items-center justify-between gap-3">
         <div>
           <h3 className="text-sm sm:text-base font-bold text-card-foreground">
-            YouPI-PG UPI Reconciliation
+            Online UPI Reconciliation
           </h3>
           <p className="text-xs text-muted-foreground">
-            Automated bank-SMS verified UPI orders and Admin manual UTR fallback
+            Automated Payluma UPI orders and Admin manual UTR fallback
           </p>
         </div>
         <Button
@@ -105,7 +105,7 @@ export function YoupiReconciliationPanel({
         </div>
       ) : transactions.length === 0 ? (
         <div className="p-12 text-center text-sm text-muted-foreground">
-          No YouPI-PG UPI checkout transactions yet. Initiate a payment from a member renewal or plans page.
+          No online UPI checkout transactions yet. Initiate a payment from a member renewal or plans page.
         </div>
       ) : (
         <div className="overflow-x-auto">

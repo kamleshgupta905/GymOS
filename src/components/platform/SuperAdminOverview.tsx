@@ -142,7 +142,7 @@ export function SuperAdminOverview({
                       ? gateway.data.mode === "test"
                         ? "Payluma Test"
                         : "Payluma Active"
-                      : "Phone Online"
+                      : "Payluma Online"
                     : "Offline"}
               </p>
             </div>
