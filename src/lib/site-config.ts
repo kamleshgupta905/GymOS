@@ -18,7 +18,7 @@ export const APP_TITLE = `${APP_NAME} — ${APP_TAGLINE}`;
 export const APP_SHARE_DESCRIPTION =
   "Manage gym members, QR check-ins, GST invoices, WhatsApp renewal alerts & instant UPI payments. Start your 48-hour free trial today.";
 
-export const OG_IMAGE_PATH = "/og-gymos-v2.jpg";
+export const OG_IMAGE_PATH = "/og-gymos-v3.jpg";
 
 /** Resolve metadataBase URL safely for Open Graph & WhatsApp link previews. */
 export function getMetadataBaseUrl(): URL {

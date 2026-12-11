@@ -25,6 +25,13 @@ const nextConfig: NextConfig = {
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-store, max-age=0" }] },
       { source: "/member-sw.js", headers: [{ key: "Cache-Control", value: "no-store, max-age=0" }] },
       {
+        source: "/og-gymos-v3.jpg",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+          { key: "Access-Control-Allow-Origin", value: "*" },
+        ],
+      },
+      {
         source: "/og-gymos-v2.jpg",
         headers: [
           { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
