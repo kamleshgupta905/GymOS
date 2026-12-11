@@ -1,8 +1,10 @@
+import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { PublicSiteChrome } from "@/components/public/PublicSiteChrome";
 import { Reveal } from "@/components/marketing/reveal";
+import { buildOgImageMetadata, getMetadataBaseUrl, APP_NAME, OG_IMAGE_PATH } from "@/lib/site-config";
 import {
   ArrowRight,
   BadgeCheck,
@@ -10,6 +12,31 @@ import {
   Dumbbell,
   ShieldCheck,
 } from "lucide-react";
+
+const FEATURES_TITLE = "GymOS Features — QR Attendance, GST Bills, WhatsApp & UPI";
+const FEATURES_DESC =
+  "Explore GymOS tools: member directory, QR check-in, GST invoices, leads & overdue tracking, trainer commissions, and multi-branch control.";
+const FEATURES_ORIGIN = getMetadataBaseUrl().toString().replace(/\/+$/, "");
+
+export const metadata: Metadata = {
+  title: FEATURES_TITLE,
+  description: FEATURES_DESC,
+  openGraph: {
+    type: "website",
+    locale: "en_IN",
+    url: `${FEATURES_ORIGIN}/features`,
+    siteName: APP_NAME,
+    title: FEATURES_TITLE,
+    description: FEATURES_DESC,
+    images: [buildOgImageMetadata(FEATURES_TITLE)],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: FEATURES_TITLE,
+    description: FEATURES_DESC,
+    images: [`${FEATURES_ORIGIN}${OG_IMAGE_PATH}`],
+  },
+};
 
 const FEATURE_GROUPS = [
   {

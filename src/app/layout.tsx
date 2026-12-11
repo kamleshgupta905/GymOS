@@ -10,6 +10,8 @@ import {
   APP_TITLE,
   APP_DESCRIPTION,
   APP_SHARE_DESCRIPTION,
+  OG_IMAGE_PATH,
+  buildOgImageMetadata,
   getMetadataBaseUrl,
 } from "@/lib/site-config";
 
@@ -21,36 +23,28 @@ const inter = Inter({
   display: "swap",
 });
 
-const OG_IMAGE_PATH = "/og-gymos-card.jpg";
+const METADATA_BASE = getMetadataBaseUrl();
+const BASE_URL_ORIGIN = METADATA_BASE.toString().replace(/\/+$/, "");
 
 export const metadata: Metadata = {
-  metadataBase: getMetadataBaseUrl(),
+  metadataBase: METADATA_BASE,
   title: APP_TITLE,
-  description: APP_DESCRIPTION,
+  description: APP_SHARE_DESCRIPTION,
   manifest: "/manifest.webmanifest",
   openGraph: {
     type: "website",
     locale: "en_IN",
-    url: "/",
+    url: `${BASE_URL_ORIGIN}/`,
     siteName: APP_NAME,
     title: APP_TITLE,
     description: APP_SHARE_DESCRIPTION,
-    images: [
-      {
-        url: OG_IMAGE_PATH,
-        secureUrl: `${getMetadataBaseUrl().toString().replace(/\/+$/, "")}${OG_IMAGE_PATH}`,
-        width: 1200,
-        height: 630,
-        type: "image/jpeg",
-        alt: `${APP_NAME} — ${APP_DESCRIPTION}`,
-      },
-    ],
+    images: [buildOgImageMetadata(`${APP_NAME} — ${APP_DESCRIPTION}`)],
   },
   twitter: {
     card: "summary_large_image",
     title: APP_TITLE,
     description: APP_SHARE_DESCRIPTION,
-    images: [OG_IMAGE_PATH],
+    images: [`${BASE_URL_ORIGIN}${OG_IMAGE_PATH}`],
   },
   appleWebApp: {
     capable: true,
@@ -85,6 +79,7 @@ export default async function RootLayout({
   return (
     <html lang="en" className={inter.variable} suppressHydrationWarning>
       <head>
+        <link rel="image_src" href={`${BASE_URL_ORIGIN}${OG_IMAGE_PATH}`} />
         {/* Keep the app light even when an older version saved dark mode. */}
         <script
           dangerouslySetInnerHTML={{

@@ -1,12 +1,34 @@
+import type { Metadata } from "next";
 import { LocaleProvider } from "@/components/i18n/locale-provider";
 import { LanguageSwitcher } from "@/components/i18n/locale-provider";
 import Link from "next/link";
 import { MemberPwa } from "@/components/member/member-pwa";
+import { buildOgImageMetadata, getMetadataBaseUrl, APP_NAME, OG_IMAGE_PATH } from "@/lib/site-config";
 
-export const metadata = {
-  title: "GymOS Member",
+const MEMBER_TITLE = "GymOS Member App — QR Check-in, Workouts, Diets & Dues";
+const MEMBER_DESC =
+  "Install your gym member app to scan QR attendance, view workout & diet plans, book classes, and download payment receipts.";
+const MEMBER_ORIGIN = getMetadataBaseUrl().toString().replace(/\/+$/, "");
+
+export const metadata: Metadata = {
+  title: MEMBER_TITLE,
   manifest: "/member.webmanifest",
-  description: "Book classes, pay dues, and view your membership",
+  description: MEMBER_DESC,
+  openGraph: {
+    type: "website",
+    locale: "en_IN",
+    url: `${MEMBER_ORIGIN}/member`,
+    siteName: APP_NAME,
+    title: MEMBER_TITLE,
+    description: MEMBER_DESC,
+    images: [buildOgImageMetadata(MEMBER_TITLE)],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: MEMBER_TITLE,
+    description: MEMBER_DESC,
+    images: [`${MEMBER_ORIGIN}${OG_IMAGE_PATH}`],
+  },
 };
 
 export default function MemberLayout({

@@ -1,14 +1,41 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { auth } from "@/lib/auth";
 import { PublicSiteChrome } from "@/components/public/PublicSiteChrome";
 import { Reveal } from "@/components/marketing/reveal";
 import { PricingPlansSection } from "@/components/marketing/PricingPlansSection";
+import { buildOgImageMetadata, getMetadataBaseUrl, APP_NAME, OG_IMAGE_PATH } from "@/lib/site-config";
 import {
   getPublicCommercialPlans,
   type CommercialPlanDTO,
 } from "@/lib/saas/subscriptions";
 
 export const dynamic = "force-dynamic";
+
+const PRICING_TITLE = "GymOS Pricing — Plans from ₹999/mo + 48-Hour Free Trial";
+const PRICING_DESC =
+  "Start with a 48-hour free trial (1 branch, up to 10 members). Upgrade anytime to Monthly or 1-Year plans via instant UPI.";
+const ORIGIN = getMetadataBaseUrl().toString().replace(/\/+$/, "");
+
+export const metadata: Metadata = {
+  title: PRICING_TITLE,
+  description: PRICING_DESC,
+  openGraph: {
+    type: "website",
+    locale: "en_IN",
+    url: `${ORIGIN}/pricing`,
+    siteName: APP_NAME,
+    title: PRICING_TITLE,
+    description: PRICING_DESC,
+    images: [buildOgImageMetadata(PRICING_TITLE)],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: PRICING_TITLE,
+    description: PRICING_DESC,
+    images: [`${ORIGIN}${OG_IMAGE_PATH}`],
+  },
+};
 
 const FALLBACK_COMMERCIAL_PLANS: CommercialPlanDTO[] = [
   {

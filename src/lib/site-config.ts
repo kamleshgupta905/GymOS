@@ -5,18 +5,20 @@
 export const APP_NAME = (process.env.NEXT_PUBLIC_APP_NAME || "GymOS").trim();
 
 /** Short descriptor shown beside the app name in chrome. */
-export const APP_TAGLINE = "Multi-Tenant Gym SaaS";
+export const APP_TAGLINE = "Smart Gym Management & UPI Billing";
 
 /** One-line product description for metadata/manifest. */
 export const APP_DESCRIPTION =
-  "GymOS multi-tenant gym management platform for members, plans, billing, QR attendance, and analytics";
+  "GymOS gym management platform for members, plans, GST billing, QR attendance, WhatsApp reminders, and analytics";
 
 /** Full title used in <title> and the PWA manifest. */
-export const APP_TITLE = `${APP_NAME} - ${APP_TAGLINE}`;
+export const APP_TITLE = `${APP_NAME} — ${APP_TAGLINE}`;
 
 /** Canonical social share description (used in Open Graph / WhatsApp / Twitter cards). */
 export const APP_SHARE_DESCRIPTION =
-  "Run gym memberships, QR check-ins, GST invoices, WhatsApp renewal alerts, and instant UPI billing across up to 5 branches.";
+  "Manage gym members, QR check-ins, GST invoices, WhatsApp renewal alerts & instant UPI payments. Start your 48-hour free trial today.";
+
+export const OG_IMAGE_PATH = "/og-gymos-v2.jpg";
 
 /** Resolve metadataBase URL safely for Open Graph & WhatsApp link previews. */
 export function getMetadataBaseUrl(): URL {
@@ -45,6 +47,19 @@ export function getMetadataBaseUrl(): URL {
   }
 
   return new URL("https://gymos-roan.vercel.app");
+}
+
+export function buildOgImageMetadata(altText = `${APP_NAME} — ${APP_TAGLINE}`) {
+  const base = getMetadataBaseUrl().toString().replace(/\/+$/, "");
+  const absoluteUrl = `${base}${OG_IMAGE_PATH}`;
+  return {
+    url: absoluteUrl,
+    secureUrl: absoluteUrl,
+    width: 1200,
+    height: 630,
+    type: "image/jpeg",
+    alt: altText,
+  };
 }
 
 /**
