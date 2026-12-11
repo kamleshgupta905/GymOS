@@ -200,9 +200,9 @@ export function SuperAdminPlansTab({
                 <CardHeader className="px-5 pb-0">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <CardTitle className="truncate text-base">{plan.name}</CardTitle>
+                      <CardTitle className="truncate text-base">{plan.name || plan.slug || "Plan"}</CardTitle>
                       <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
-                        {plan.slug}
+                        {plan.slug ?? ""}
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">

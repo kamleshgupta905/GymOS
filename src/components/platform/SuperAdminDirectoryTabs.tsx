@@ -269,71 +269,76 @@ export function SuperAdminGymsTab({
 
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 motion-safe:animate-[dashboard-enter_200ms_ease-out]">
-      {gyms.map((gym) => {
-        const activePlan = gym.account.activePlan;
-        const hasActivePaid = activePlan?.subscriptionStatus === "ACTIVE";
-        return (
-          <Card
-            key={gym.id}
-            className="gap-3 py-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-sm"
-          >
-            <CardContent className="px-5 space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-sm font-bold text-primary">
-                    {gym.name.charAt(0).toUpperCase()}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-foreground">{gym.name}</p>
-                    <p className="truncate font-mono text-[11px] text-muted-foreground">
-                      /{gym.slug}
-                    </p>
+      {gyms
+        .filter((gym) => Boolean(gym && gym.account))
+        .map((gym) => {
+          const gymName = gym.name || gym.slug || "Gym";
+          const accountName = gym.account?.name ?? "Workspace";
+          const accountStatus = gym.account?.status ?? "TRIAL";
+          const activePlan = gym.account?.activePlan ?? null;
+          const hasActivePaid = activePlan?.subscriptionStatus === "ACTIVE";
+          return (
+            <Card
+              key={gym.id}
+              className="gap-3 py-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-sm"
+            >
+              <CardContent className="px-5 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-sm font-bold text-primary">
+                      {gymName.charAt(0).toUpperCase()}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-foreground">{gymName}</p>
+                      <p className="truncate font-mono text-[11px] text-muted-foreground">
+                        /{gym.slug}
+                      </p>
+                    </div>
                   </div>
-                </div>
-                <Badge
-                  variant="outline"
-                  className={`gap-1.5 text-[10px] ${getStatusPillClasses(gym.account.status)}`}
-                >
-                  <span className={`size-1.5 rounded-full ${getStatusDotClasses(gym.account.status)}`} />
-                  {gym.account.status}
-                </Badge>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 font-medium tabular-nums">
-                  <Users className="size-3.5 text-primary" />
-                  {gym.memberCount} members
-                </span>
-                {activePlan ? (
-                  <span className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-[11px] font-medium">
-                    {activePlan.isComplimentary && (
-                      <Sparkles className="size-3 text-emerald-600" />
-                    )}
-                    {activePlan.name}
-                    {activePlan.isComplimentary ? " (Free)" : ""}
-                  </span>
-                ) : gym.account.trialExpiresAt ? (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-muted-foreground">
-                    <Clock className="size-3" />
-                    {formatShortDate(gym.account.trialExpiresAt)}
-                  </span>
-                ) : null}
-                {gym.isDemo && (
-                  <Badge variant="secondary" className="text-[10px]">
-                    Demo
+                  <Badge
+                    variant="outline"
+                    className={`gap-1.5 text-[10px] ${getStatusPillClasses(accountStatus)}`}
+                  >
+                    <span className={`size-1.5 rounded-full ${getStatusDotClasses(accountStatus)}`} />
+                    {accountStatus}
                   </Badge>
-                )}
-              </div>
+                </div>
 
-              <AccountControlBar
-                accountId={gym.account.id}
-                accountName={gym.account.name}
-                status={gym.account.status}
-                hasActivePaid={hasActivePaid}
-                busyKey={busyKey}
-                onRunAction={runAction}
-                onOpenGrantModal={onOpenGrantModal}
-              />
+                <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 font-medium tabular-nums">
+                    <Users className="size-3.5 text-primary" />
+                    {gym.memberCount} members
+                  </span>
+                  {activePlan ? (
+                    <span className="inline-flex items-center gap-1 rounded-md border bg-card px-2 py-1 text-[11px] font-medium">
+                      {activePlan.isComplimentary && (
+                        <Sparkles className="size-3 text-emerald-600" />
+                      )}
+                      {activePlan.name ?? "Plan"}
+                      {activePlan.isComplimentary ? " (Free)" : ""}
+                    </span>
+                  ) : gym.account?.trialExpiresAt ? (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-muted-foreground">
+                      <Clock className="size-3" />
+                      {formatShortDate(gym.account.trialExpiresAt)}
+                    </span>
+                  ) : null}
+                  {gym.isDemo && (
+                    <Badge variant="secondary" className="text-[10px]">
+                      Demo
+                    </Badge>
+                  )}
+                </div>
+
+                <AccountControlBar
+                  accountId={gym.account.id}
+                  accountName={accountName}
+                  status={accountStatus}
+                  hasActivePaid={hasActivePaid}
+                  busyKey={busyKey}
+                  onRunAction={runAction}
+                  onOpenGrantModal={onOpenGrantModal}
+                />
 
               <div className="flex items-center justify-between border-t pt-2.5 text-xs">
                 <span className="truncate text-muted-foreground">
@@ -398,99 +403,104 @@ export function SuperAdminOwnersTab({
 
   return (
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 motion-safe:animate-[dashboard-enter_200ms_ease-out]">
-      {owners.map((row) => {
-        const activePlan = row.account.activePlan;
-        const hasActivePaid = activePlan?.subscriptionStatus === "ACTIVE";
-        return (
-          <Card
-            key={row.membershipId}
-            className="gap-3 py-4 transition-all duration-200 hover:border-primary/35"
-          >
-            <CardContent className="px-5 space-y-3">
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-sm font-bold text-foreground">
-                    {row.user.name.charAt(0).toUpperCase()}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <p className="truncate font-semibold">{row.user.name}</p>
-                      {row.user.isSuperAdmin && (
-                        <Shield className="size-3.5 shrink-0 text-primary" aria-label="Super Admin" />
-                      )}
+      {owners
+        .filter((row) => Boolean(row && row.user && row.account))
+        .map((row) => {
+          const ownerName = row.user?.name || row.user?.email || "Owner";
+          const accountName = row.account?.name ?? "Workspace";
+          const accountStatus = row.account?.status ?? "TRIAL";
+          const activePlan = row.account?.activePlan ?? null;
+          const hasActivePaid = activePlan?.subscriptionStatus === "ACTIVE";
+          return (
+            <Card
+              key={row.membershipId}
+              className="gap-3 py-4 transition-all duration-200 hover:border-primary/35"
+            >
+              <CardContent className="px-5 space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-sm font-bold text-foreground">
+                      {ownerName.charAt(0).toUpperCase()}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <p className="truncate font-semibold">{ownerName}</p>
+                        {row.user?.isSuperAdmin && (
+                          <Shield className="size-3.5 shrink-0 text-primary" aria-label="Super Admin" />
+                        )}
+                      </div>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {accountName}
+                        {typeof row.account?.gymCount === "number"
+                          ? ` · ${row.account.gymCount} branch${row.account.gymCount === 1 ? "" : "es"}`
+                          : ""}
+                      </p>
                     </div>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {row.account.name}
-                      {typeof row.account.gymCount === "number"
-                        ? ` · ${row.account.gymCount} branch${row.account.gymCount === 1 ? "" : "es"}`
-                        : ""}
-                    </p>
                   </div>
-                </div>
-                <Badge
-                  variant="outline"
-                  className={`gap-1.5 text-[10px] ${getStatusPillClasses(row.account.status)}`}
-                >
-                  <span className={`size-1.5 rounded-full ${getStatusDotClasses(row.account.status)}`} />
-                  {row.account.status}
-                </Badge>
-              </div>
-
-              <div className="space-y-1 text-xs text-muted-foreground">
-                {row.user.email && (
-                  <p className="flex items-center gap-1.5 truncate">
-                    <Mail className="size-3.5 shrink-0" />
-                    <span className="truncate">{row.user.email}</span>
-                  </p>
-                )}
-                {row.user.contactNumber && (
-                  <p className="flex items-center gap-1.5 truncate font-mono">
-                    <Phone className="size-3.5 shrink-0" />
-                    <span>{row.user.contactNumber}</span>
-                  </p>
-                )}
-                {activePlan && (
-                  <p className="inline-flex items-center gap-1 rounded-md border bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-foreground">
-                    {activePlan.isComplimentary && (
-                      <Sparkles className="size-3 text-emerald-600" />
-                    )}
-                    {activePlan.name}
-                    {activePlan.isComplimentary ? " · Free Admin Grant" : ""}
-                  </p>
-                )}
-              </div>
-
-              {!row.user.isSuperAdmin && (
-                <AccountControlBar
-                  accountId={row.account.id}
-                  accountName={row.account.name}
-                  status={row.account.status}
-                  hasActivePaid={hasActivePaid}
-                  busyKey={busyKey}
-                  onRunAction={runAction}
-                  onOpenGrantModal={onOpenGrantModal}
-                />
-              )}
-
-              <div className="flex items-center justify-between border-t pt-2.5 text-[11px] text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5">
-                  <span
-                    className={`size-1.5 rounded-full ${
-                      row.user.isActive ? "bg-emerald-500" : "bg-rose-500"
-                    }`}
-                  />
-                  {row.user.isActive ? "Login active" : "Login disabled"}
-                </span>
-                {!row.user.isSuperAdmin ? (
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 px-2 text-[11px]"
-                    disabled={busyKey !== null}
-                    onClick={() =>
-                      void toggleLogin(row.user.id, !row.user.isActive, row.user.name)
-                    }
+                  <Badge
+                    variant="outline"
+                    className={`gap-1.5 text-[10px] ${getStatusPillClasses(accountStatus)}`}
                   >
+                    <span className={`size-1.5 rounded-full ${getStatusDotClasses(accountStatus)}`} />
+                    {accountStatus}
+                  </Badge>
+                </div>
+
+                <div className="space-y-1 text-xs text-muted-foreground">
+                  {row.user?.email && (
+                    <p className="flex items-center gap-1.5 truncate">
+                      <Mail className="size-3.5 shrink-0" />
+                      <span className="truncate">{row.user.email}</span>
+                    </p>
+                  )}
+                  {row.user?.contactNumber && (
+                    <p className="flex items-center gap-1.5 truncate font-mono">
+                      <Phone className="size-3.5 shrink-0" />
+                      <span>{row.user.contactNumber}</span>
+                    </p>
+                  )}
+                  {activePlan && (
+                    <p className="inline-flex items-center gap-1 rounded-md border bg-muted/40 px-2 py-0.5 text-[11px] font-medium text-foreground">
+                      {activePlan.isComplimentary && (
+                        <Sparkles className="size-3 text-emerald-600" />
+                      )}
+                      {activePlan.name ?? "Plan"}
+                      {activePlan.isComplimentary ? " · Free Admin Grant" : ""}
+                    </p>
+                  )}
+                </div>
+
+                {!row.user?.isSuperAdmin && row.account && (
+                  <AccountControlBar
+                    accountId={row.account.id}
+                    accountName={accountName}
+                    status={accountStatus}
+                    hasActivePaid={hasActivePaid}
+                    busyKey={busyKey}
+                    onRunAction={runAction}
+                    onOpenGrantModal={onOpenGrantModal}
+                  />
+                )}
+
+                <div className="flex items-center justify-between border-t pt-2.5 text-[11px] text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span
+                      className={`size-1.5 rounded-full ${
+                        row.user?.isActive ? "bg-emerald-500" : "bg-rose-500"
+                      }`}
+                    />
+                    {row.user?.isActive ? "Login active" : "Login disabled"}
+                  </span>
+                  {!row.user?.isSuperAdmin && row.user ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className="h-7 px-2 text-[11px]"
+                      disabled={busyKey !== null}
+                      onClick={() =>
+                        void toggleLogin(row.user.id, !row.user.isActive, ownerName)
+                      }
+                    >
                     {row.user.isActive ? (
                       <>
                         <UserX className="size-3" />
@@ -575,50 +585,60 @@ export function SuperAdminSubscriptionsTab({
         <EmptyBox label="No subscriptions matched your filter." />
       ) : (
         <div className="grid gap-3">
-          {subs.map((sub) => (
-            <Card key={sub.id} className="gap-3 py-4 transition-all hover:border-primary/35">
-              <CardContent className="px-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="space-y-1.5 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-foreground">{sub.account.name}</span>
-                    <Badge variant="outline" className={`gap-1.5 text-[10px] ${getStatusPillClasses(sub.status)}`}>
-                      <span className={`size-1.5 rounded-full ${getStatusDotClasses(sub.status)}`} />
-                      {sub.status}
-                    </Badge>
-                    <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-semibold">
-                      {sub.plan.name} · ₹{sub.plan.priceInr.toLocaleString("en-IN")}
-                    </span>
-                    {sub.isComplimentary && (
-                      <Badge className="gap-1 bg-emerald-600/15 text-emerald-700 border-emerald-500/30 text-[10px]" variant="outline">
-                        <Sparkles className="size-3" />
-                        Free Access (Admin)
-                      </Badge>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                    <span className="inline-flex items-center gap-1">
-                      <Building2 className="size-3.5" />
-                      Workspace: <strong className="text-foreground">{sub.account.status}</strong>
-                    </span>
-                    <span className="inline-flex items-center gap-1">
-                      <Calendar className="size-3.5" />
-                      {formatShortDate(sub.currentPeriodStart)} → {formatShortDate(sub.currentPeriodEnd)}
-                    </span>
-                  </div>
-                </div>
+          {subs
+            .filter((sub) => Boolean(sub && sub.account && sub.plan))
+            .map((sub) => {
+              const accountName = sub.account?.name ?? "Workspace";
+              const accountStatus = sub.account?.status ?? "ACTIVE";
+              const planName = sub.plan?.name ?? "Plan";
+              const planPrice = Number(sub.plan?.priceInr ?? 0);
+              return (
+                <Card key={sub.id} className="gap-3 py-4 transition-all hover:border-primary/35">
+                  <CardContent className="px-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-foreground">{accountName}</span>
+                        <Badge variant="outline" className={`gap-1.5 text-[10px] ${getStatusPillClasses(sub.status)}`}>
+                          <span className={`size-1.5 rounded-full ${getStatusDotClasses(sub.status)}`} />
+                          {sub.status}
+                        </Badge>
+                        <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-semibold">
+                          {planName} · ₹{planPrice.toLocaleString("en-IN")}
+                        </span>
+                        {sub.isComplimentary && (
+                          <Badge className="gap-1 bg-emerald-600/15 text-emerald-700 border-emerald-500/30 text-[10px]" variant="outline">
+                            <Sparkles className="size-3" />
+                            Free Access (Admin)
+                          </Badge>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                        <span className="inline-flex items-center gap-1">
+                          <Building2 className="size-3.5" />
+                          Workspace: <strong className="text-foreground">{accountStatus}</strong>
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="size-3.5" />
+                          {formatShortDate(sub.currentPeriodStart)} → {formatShortDate(sub.currentPeriodEnd)}
+                        </span>
+                      </div>
+                    </div>
 
-                <AccountControlBar
-                  accountId={sub.account.id}
-                  accountName={sub.account.name}
-                  status={sub.account.status}
-                  hasActivePaid={sub.status === "ACTIVE"}
-                  busyKey={busyKey}
-                  onRunAction={run}
-                  onOpenGrantModal={onOpenGrantModal}
-                />
-              </CardContent>
-            </Card>
-          ))}
+                    {sub.account && (
+                      <AccountControlBar
+                        accountId={sub.account.id}
+                        accountName={accountName}
+                        status={accountStatus}
+                        hasActivePaid={sub.status === "ACTIVE"}
+                        busyKey={busyKey}
+                        onRunAction={run}
+                        onOpenGrantModal={onOpenGrantModal}
+                      />
+                    )}
+                  </CardContent>
+                </Card>
+              );
+            })}
         </div>
       )}
     </div>
@@ -672,8 +692,8 @@ export function SuperAdminSupportTab({
               </div>
               <p className="line-clamp-2 text-xs text-muted-foreground">{t.message}</p>
               <div className="flex flex-wrap gap-3 text-[11px] text-muted-foreground">
-                {t.Account && <span>Workspace: {t.Account.name}</span>}
-                {t.CreatedByUser && <span>By: {t.CreatedByUser.name}</span>}
+                {t.Account?.name && <span>Workspace: {t.Account.name}</span>}
+                {t.CreatedByUser?.name && <span>By: {t.CreatedByUser.name}</span>}
                 <span>{formatRelativeTime(t.createdAt)}</span>
               </div>
             </div>
@@ -734,19 +754,22 @@ export function SuperAdminAuditTab({
             <p className="py-6 text-center text-xs text-muted-foreground">No audit events recorded.</p>
           ) : (
             <div className="divide-y rounded-xl border">
-              {audits.map((ev) => (
+              {audits.map((ev) => {
+                const actionLabel = (ev.action || "audit_event").replaceAll("_", " ");
+                const entityLabel = ev.entityType || "record";
+                return (
                 <details key={ev.id} className="group px-3.5 py-2.5 text-xs">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="size-2 shrink-0 rounded-full bg-primary" />
                       <div className="min-w-0">
                         <p className="truncate font-semibold text-foreground">
-                          {ev.action.replaceAll("_", " ")}
+                          {actionLabel}
                         </p>
                         <p className="truncate text-[11px] text-muted-foreground">
-                          {ev.entityType}
-                          {ev.gym ? ` · ${ev.gym.name}` : ""}
-                          {ev.user ? ` · ${ev.user.name}` : ""}
+                          {entityLabel}
+                          {ev.gym?.name ? ` · ${ev.gym.name}` : ""}
+                          {ev.user?.name ? ` · ${ev.user.name}` : ""}
                         </p>
                       </div>
                     </div>
@@ -761,7 +784,8 @@ export function SuperAdminAuditTab({
                     </pre>
                   )}
                 </details>
-              ))}
+                );
+              })}
             </div>
           )}
         </CardContent>

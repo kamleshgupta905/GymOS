@@ -60,13 +60,17 @@ export function SuperAdminConsole({
   const [feedback, setFeedback] = React.useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   const [overview, setOverview] = React.useState<OverviewResponse | null>(null);
-  const [rows, setRows] = React.useState<Array<Record<string, unknown>>>([]);
+  const [rowsState, setRowsState] = React.useState<{
+    tab: SuperAdminTabId;
+    items: Array<Record<string, unknown>>;
+  }>({ tab: initialTab, items: [] });
   const [securityEvents, setSecurityEvents] = React.useState<Array<Record<string, unknown>>>([]);
   const [totalPages, setTotalPages] = React.useState(1);
   const [proofPreviewUrl, setProofPreviewUrl] = React.useState<string | null>(null);
   const [rejectReasonMap, setRejectReasonMap] = React.useState<Record<string, string>>({});
   const [actionReason, setActionReason] = React.useState("");
   const [grantTarget, setGrantTarget] = React.useState<ComplimentaryTarget | null>(null);
+  const requestIdRef = React.useRef(0);
 
   const loadOverview = React.useCallback(async () => {
     try {
@@ -80,6 +84,7 @@ export function SuperAdminConsole({
   }, []);
 
   const loadData = React.useCallback(async () => {
+    const reqId = ++requestIdRef.current;
     setLoading(true);
     try {
       const qs = new URLSearchParams({
@@ -91,50 +96,56 @@ export function SuperAdminConsole({
 
       if (tab === "overview") {
         const res = await fetch("/api/platform/overview", { cache: "no-store" });
-        if (res.ok) setOverview(await res.json());
-      } else if (tab === "gyms") {
-        const res = await fetch(`/api/platform/gyms?${qs}`);
-        const d = await res.json();
-        setRows(d.items ?? []);
-        setTotalPages(d.pagination?.totalPages ?? 1);
-      } else if (tab === "owners") {
-        const res = await fetch(`/api/platform/owners?${qs}`);
-        const d = await res.json();
-        setRows(d.items ?? []);
-        setTotalPages(d.pagination?.totalPages ?? 1);
-      } else if (tab === "subscriptions") {
-        const res = await fetch(`/api/platform/subscriptions?${qs}`);
-        const d = await res.json();
-        setRows(d.items ?? []);
-        setTotalPages(d.pagination?.totalPages ?? 1);
-      } else if (tab === "plans") {
-        const res = await fetch("/api/platform/plans");
-        const d = await res.json();
-        setRows(d.plans ?? []);
-        setTotalPages(1);
-      } else if (tab === "payments") {
-        const res = await fetch(`/api/platform/payments?${qs}`);
-        const d = await res.json();
-        setRows(d.items ?? []);
-        setTotalPages(d.pagination?.totalPages ?? 1);
-      } else if (tab === "support") {
-        const res = await fetch(`/api/platform/support?${qs}`);
-        const d = await res.json();
-        setRows(d.items ?? []);
-        setTotalPages(d.pagination?.totalPages ?? 1);
-      } else if (tab === "audit") {
-        const res = await fetch(`/api/platform/audit-logs?${qs}`);
-        const d = await res.json();
-        setRows(d.auditLogs ?? []);
-        setSecurityEvents(d.securityAndErrorEvents ?? []);
-        setTotalPages(d.pagination?.totalPages ?? 1);
+        if (requestIdRef.current !== reqId) return;
+        if (res.ok) {
+          setOverview(await res.json());
+        } else {
+          setFeedback({ type: "err", text: "Failed to load overview metrics" });
+        }
+      } else {
+        const endpointMap: Record<Exclude<SuperAdminTabId, "overview">, string> = {
+          gyms: `/api/platform/gyms?${qs}`,
+          owners: `/api/platform/owners?${qs}`,
+          subscriptions: `/api/platform/subscriptions?${qs}`,
+          plans: "/api/platform/plans",
+          payments: `/api/platform/payments?${qs}`,
+          support: `/api/platform/support?${qs}`,
+          audit: `/api/platform/audit-logs?${qs}`,
+        };
+        const res = await fetch(endpointMap[tab], { cache: "no-store" });
+        const d = await res.json().catch(() => ({}));
+        if (requestIdRef.current !== reqId) return;
+        if (!res.ok) {
+          setRowsState({ tab, items: [] });
+          if (tab === "audit") setSecurityEvents([]);
+          setTotalPages(1);
+          setFeedback({ type: "err", text: d.error || "Failed to load platform records" });
+          return;
+        }
+        if (tab === "plans") {
+          setRowsState({ tab, items: Array.isArray(d.plans) ? d.plans : [] });
+          setTotalPages(1);
+        } else if (tab === "audit") {
+          setRowsState({ tab, items: Array.isArray(d.auditLogs) ? d.auditLogs : [] });
+          setSecurityEvents(Array.isArray(d.securityAndErrorEvents) ? d.securityAndErrorEvents : []);
+          setTotalPages(d.pagination?.totalPages ?? 1);
+        } else {
+          setRowsState({ tab, items: Array.isArray(d.items) ? d.items : [] });
+          setTotalPages(d.pagination?.totalPages ?? 1);
+        }
       }
     } catch {
-      setFeedback({ type: "err", text: "Failed to load platform records" });
+      if (requestIdRef.current === reqId) {
+        setFeedback({ type: "err", text: "Failed to load platform records" });
+      }
     } finally {
-      setLoading(false);
+      if (requestIdRef.current === reqId) {
+        setLoading(false);
+      }
     }
   }, [tab, page, search, statusFilter]);
+
+  const rows = rowsState.tab === tab ? rowsState.items : [];
 
   React.useEffect(() => {
     void loadOverview();
@@ -146,6 +157,9 @@ export function SuperAdminConsole({
 
   const navigateTab = React.useCallback((nextTab: SuperAdminTabId, nextFilter = "") => {
     setFeedback(null);
+    setRowsState({ tab: nextTab, items: [] });
+    setSecurityEvents([]);
+    setTotalPages(1);
     setTab(nextTab);
     setPage(1);
     setStatusFilter(nextFilter);
@@ -572,42 +586,52 @@ export function SuperAdminConsole({
           </div>
         )}
 
-        {tab === "gyms" && (
-          <SuperAdminGymsTab
-            rows={rows}
-            onOpenGrantModal={setGrantTarget}
-            onAccountAction={handleAccountAction}
-          />
-        )}
-        {tab === "owners" && (
-          <SuperAdminOwnersTab
-            rows={rows}
-            onOpenGrantModal={setGrantTarget}
-            onAccountAction={handleAccountAction}
-            onToggleUserActive={handleToggleUserActive}
-          />
-        )}
-        {tab === "subscriptions" && (
-          <SuperAdminSubscriptionsTab
-            rows={rows}
-            actionReason={actionReason}
-            onActionReasonChange={setActionReason}
-            onAccountAction={handleAccountAction}
-            onOpenGrantModal={setGrantTarget}
-          />
-        )}
-        {tab === "plans" && (
-          <SuperAdminPlansTab
-            rows={rows}
-            onCompleted={handleRefreshAll}
-            onFeedback={setFeedback}
-          />
-        )}
-        {tab === "support" && (
-          <SuperAdminSupportTab rows={rows} onUpdateTicket={handleUpdateTicket} />
-        )}
-        {tab === "audit" && (
-          <SuperAdminAuditTab rows={rows} securityEvents={securityEvents} />
+        {loading && tab !== "overview" && rows.length === 0 ? (
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {[1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-36 rounded-xl" />
+            ))}
+          </div>
+        ) : (
+          <>
+            {tab === "gyms" && (
+              <SuperAdminGymsTab
+                rows={rows}
+                onOpenGrantModal={setGrantTarget}
+                onAccountAction={handleAccountAction}
+              />
+            )}
+            {tab === "owners" && (
+              <SuperAdminOwnersTab
+                rows={rows}
+                onOpenGrantModal={setGrantTarget}
+                onAccountAction={handleAccountAction}
+                onToggleUserActive={handleToggleUserActive}
+              />
+            )}
+            {tab === "subscriptions" && (
+              <SuperAdminSubscriptionsTab
+                rows={rows}
+                actionReason={actionReason}
+                onActionReasonChange={setActionReason}
+                onAccountAction={handleAccountAction}
+                onOpenGrantModal={setGrantTarget}
+              />
+            )}
+            {tab === "plans" && (
+              <SuperAdminPlansTab
+                rows={rows}
+                onCompleted={handleRefreshAll}
+                onFeedback={setFeedback}
+              />
+            )}
+            {tab === "support" && (
+              <SuperAdminSupportTab rows={rows} onUpdateTicket={handleUpdateTicket} />
+            )}
+            {tab === "audit" && (
+              <SuperAdminAuditTab rows={rows} securityEvents={securityEvents} />
+            )}
+          </>
         )}
 
         <GrantFreeAccessDialog

@@ -601,7 +601,7 @@ export function SuperAdminOverview({
               </CardTitle>
               <button
                 type="button"
-                onClick={() => onNavigate("sandbox")}
+                onClick={() => onNavigate("payments")}
                 className="text-xs font-semibold text-primary hover:underline"
               >
                 View orders

@@ -1,7 +1,6 @@
 export type SuperAdminTabId =
   | "overview"
   | "payments"
-  | "sandbox"
   | "gyms"
   | "owners"
   | "subscriptions"
@@ -95,8 +94,8 @@ export function formatShortDate(iso: string | null | undefined): string {
   });
 }
 
-export function getStatusPillClasses(status: string): string {
-  const s = status.toUpperCase();
+export function getStatusPillClasses(status: string | null | undefined): string {
+  const s = String(status ?? "").toUpperCase();
   if (s === "ACTIVE" || s === "VERIFIED" || s === "RESOLVED" || s === "COMPLETED" || s === "HEALTHY") {
     return "border-emerald-500/30 bg-emerald-500/12 text-emerald-700";
   }
@@ -112,8 +111,8 @@ export function getStatusPillClasses(status: string): string {
   return "border-border bg-muted text-muted-foreground";
 }
 
-export function getStatusDotClasses(status: string): string {
-  const s = status.toUpperCase();
+export function getStatusDotClasses(status: string | null | undefined): string {
+  const s = String(status ?? "").toUpperCase();
   if (s === "ACTIVE" || s === "VERIFIED" || s === "RESOLVED" || s === "COMPLETED" || s === "HEALTHY") {
     return "bg-emerald-500";
   }
